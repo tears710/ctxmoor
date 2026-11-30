@@ -1,0 +1,6 @@
+{
+  "extends": "@open-workbench/config/tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true
+  }
+}
