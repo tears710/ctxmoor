@@ -3,6 +3,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
+		"build:vercel": "mkdir -p .vercel/output/functions/auth.func && bun build ./src/vercel-entry.ts --target node --format esm --outfile .vercel/output/functions/auth.func/index.mjs --external pg-native && cp vercel/config.json .vercel/output/config.json && cp vercel/auth.func.vc-config.json .vercel/output/functions/auth.func/.vc-config.json",
 		"dev": "bun run --hot src/dev.ts",
 		"start": "bun run src/dev.ts",
 		"check-types": "tsc --noEmit"
