@@ -1,0 +1,17 @@
+{
+	"$schema": "https://openapi.vercel.sh/vercel.json",
+	"rewrites": [
+		{
+			"source": "/api/auth/:path*",
+			"destination": "https://open-workbench-auth-tears710s-projects.vercel.app/api/auth/:path*"
+		},
+		{
+			"source": "/trpc/:path*",
+			"destination": "https://open-workbench-server-tears710s-projects.vercel.app/trpc/:path*"
+		},
+		{
+			"source": "/api/ai",
+			"destination": "https://open-workbench-server-tears710s-projects.vercel.app/api/ai"
+		}
+	]
+}

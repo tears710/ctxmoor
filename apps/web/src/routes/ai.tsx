@@ -44,7 +44,7 @@ function RouteComponent() {
   const [input, setInput] = useState("");
   const { messages, sendMessage, status, setMessages } = useChat({
     transport: new DefaultChatTransport({
-      api: `${ENV.VITE_SERVER_URL}/ai`,
+      api: `${ENV.VITE_SERVER_URL}/api/ai`,
     }),
   });
   const isSending = status === "submitted" || status === "streaming";

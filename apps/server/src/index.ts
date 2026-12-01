@@ -17,7 +17,7 @@ import {
 } from "evlog/better-auth";
 import { createFsDrain } from "evlog/fs";
 import { type EvlogVariables, evlog } from "evlog/hono";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { cors } from "hono/cors";
 
 import { createContext } from "./context";
@@ -79,7 +79,7 @@ app.use(
 	}),
 );
 
-app.post("/ai", async (c) => {
+const aiHandler = async (c: Context<EvlogVariables>) => {
 	const body = await c.req.json();
 	const uiMessages = body.messages || [];
 	const ai = createAILogger(c.get("log"));
@@ -99,7 +99,10 @@ app.post("/ai", async (c) => {
 	return createUIMessageStreamResponse({
 		stream: toUIMessageStream({ stream: result.stream }),
 	});
-});
+};
+
+app.post("/ai", aiHandler);
+app.post("/api/ai", aiHandler);
 
 app.get("/", (c) => {
 	return c.text("OK");
