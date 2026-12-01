@@ -1,5 +1,5 @@
 {
-  "name": "open-workbench",
+  "name": "better-auth",
   "private": true,
   "workspaces": {
     "packages": [

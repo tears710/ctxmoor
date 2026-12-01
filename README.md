@@ -1,4 +1,4 @@
-# open-workbench
+# better-auth
 
 This project was created with [Better-T-Stack](https://github.com/AmanVarshney01/create-better-t-stack), a modern TypeScript stack that combines React, TanStack Router, Hono, TRPC, and more.
 
@@ -131,7 +131,7 @@ For more details, see the guide on [Deploying with Docker Compose](https://www.b
 ## Project Structure
 
 ```
-open-workbench/
+better-auth/
 ├── apps/
 │   ├── web/         # Frontend application (React + TanStack Router)
 │   ├── docs/        # Documentation site (Astro Starlight)
