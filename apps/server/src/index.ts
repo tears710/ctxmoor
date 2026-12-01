@@ -23,8 +23,6 @@ import { cors } from "hono/cors";
 import { createContext } from "./context";
 import { desktopOrigins, ENV } from "./env.server";
 import { auth } from "./services";
-import { mountWorkbench } from "./workbench";
-import { mountWorkbenchAccess } from "./workbench-access";
 
 initLogger({
 	env: { service: "open-workbench-server" },
@@ -59,8 +57,14 @@ app.use(
 
 app.on(["POST", "GET"], "/api/auth/*", async (c) => auth.handler(c.req.raw));
 
-mountWorkbench(app);
-mountWorkbenchAccess(app);
+if (!process.env.VERCEL) {
+	const [{ mountWorkbench }, { mountWorkbenchAccess }] = await Promise.all([
+		import("./workbench"),
+		import("./workbench-access"),
+	]);
+	mountWorkbench(app);
+	mountWorkbenchAccess(app);
+}
 
 app.use(
 	"/trpc/*",

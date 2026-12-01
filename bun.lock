@@ -49,6 +49,7 @@
       "dependencies": {
         "@ai-sdk/devtools": "^1.0.73",
         "@ai-sdk/google": "^4.0.118",
+        "@hono/node-server": "^1.19.19",
         "@hono/trpc-server": "^0.4.2",
         "@open-workbench/api": "workspace:*",
         "@open-workbench/auth": "workspace:*",
@@ -625,7 +626,7 @@
 
     "@pagefind/windows-x64": ["@pagefind/windows-x64@1.6.0", "https://registry.npmmirror.com/@pagefind/windows-x64/-/windows-x64-1.6.0.tgz", { "os": "win32", "cpu": "x64" }, "sha512-cUA2+yXfbymdJllyMjY5YTBwuOgh0/H53Pn5fYKjDnDjk154Ft4U5RVj3TenWySPL/jG6zJfARUWSlyUyXHlZw=="],
 
-    "@polar-sh/adapter-utils": ["@polar-sh/adapter-utils@1.1.1", "https://registry.npmjs.org/@polar-sh/adapter-utils/-/adapter-utils-1.1.1.tgz", { "dependencies": { "@polar-sh/sdk": "1.3.1", "zod": "^4.6.7" } }, "sha512-2HOSxfC1+qr3GMl32ctBDccSV3Xd/vwAhZDZ2bINxFjtj2A1bTS/yar49+CQe4DqKsJidIvr2yEnWL+uZ//fOA=="],
+    "@polar-sh/adapter-utils": ["@polar-sh/adapter-utils@1.1.1", "", { "dependencies": { "@polar-sh/sdk": "1.3.1", "zod": "^4.6.7" } }, "sha512-2HOSxfC1+qr3GMl32ctBDccSV3Xd/vwAhZDZ2bINxFjtj2A1bTS/yar49+CQe4DqKsJidIvr2yEnWL+uZ//fOA=="],
 
     "@polar-sh/better-auth": ["@polar-sh/better-auth@3.0.0", "https://registry.npmmirror.com/@polar-sh/better-auth/-/better-auth-3.0.0.tgz", { "dependencies": { "@polar-sh/adapter-utils": "1.1.1", "@polar-sh/checkout": "0.6.0" }, "peerDependencies": { "@polar-sh/sdk": "^1.3.1", "better-auth": "^1.7.0", "zod": "^3.25.0 || ^4.0.0" } }, "sha512-OctrdMX/EClUYpz2Pu4jCImIPEoZVrmoEcBxP31KXCAb5qyr4WRqAqaYgbtDXzVGQOtGmgM2iLyzcRmMwoE2Lw=="],
 
