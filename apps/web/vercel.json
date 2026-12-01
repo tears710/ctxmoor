@@ -12,6 +12,10 @@
 		{
 			"source": "/api/ai",
 			"destination": "https://open-workbench-server-tears710s-projects.vercel.app/api/ai"
+		},
+		{
+			"source": "/(.*)",
+			"destination": "/index.html"
 		}
 	]
 }
