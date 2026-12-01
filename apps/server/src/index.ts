@@ -58,12 +58,14 @@ app.use(
 app.on(["POST", "GET"], "/api/auth/*", async (c) => auth.handler(c.req.raw));
 
 if (!process.env.VERCEL) {
-	const [{ mountWorkbench }, { mountWorkbenchAccess }] = await Promise.all([
-		import("./workbench"),
-		import("./workbench-access"),
-	]);
-	mountWorkbench(app);
-	mountWorkbenchAccess(app);
+	void (async () => {
+		const [{ mountWorkbench }, { mountWorkbenchAccess }] = await Promise.all([
+			import("./workbench"),
+			import("./workbench-access"),
+		]);
+		mountWorkbench(app);
+		mountWorkbenchAccess(app);
+	})();
 }
 
 app.use(
