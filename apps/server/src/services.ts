@@ -5,7 +5,9 @@ import { installNeonDnsFix } from "@open-workbench/db/dns-fix";
 import { desktopOrigins, ENV } from "./env.server";
 import { polarWebhookHandlers } from "./polar-webhooks";
 
-installNeonDnsFix();
+if (!process.env.VERCEL) {
+	installNeonDnsFix();
+}
 
-export const db = createDb(ENV);
+export const db = createDb(ENV, { neonDnsFix: !process.env.VERCEL });
 export const auth = createAuth(ENV, db, desktopOrigins, polarWebhookHandlers);
