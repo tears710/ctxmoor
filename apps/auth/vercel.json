@@ -1,0 +1,9 @@
+{
+	"$schema": "https://openapi.vercel.sh/vercel.json",
+	"installCommand": "cd ../.. && bun install --registry https://registry.npmjs.org --ignore-scripts",
+	"functions": {
+		"api/[[...route]].ts": {
+			"maxDuration": 10
+		}
+	}
+}

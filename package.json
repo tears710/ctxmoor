@@ -34,6 +34,9 @@
     "check-types": "turbo run check-types",
     "dev:web": "turbo run dev -F web --",
     "dev:server": "turbo run dev -F server --",
+		"dev:auth": "turbo run dev -F auth-server --",
+    "dev:bridge": "turbo run dev -F @open-workbench/workbench --",
+    "test:workbench": "cd apps/workbench && node --test test/*.test.js",
     "db:push": "turbo run db:push -F @open-workbench/db --",
     "db:studio": "turbo run db:studio -F @open-workbench/db --",
     "db:generate": "turbo run db:generate -F @open-workbench/db --",
@@ -48,6 +51,8 @@
     "check": "biome check --write ."
   },
   "dependencies": {
+    "@neon/config": "^1.14.13",
+    "@neon/env": "^2.1.14",
     "zod": "catalog:"
   },
   "devDependencies": {

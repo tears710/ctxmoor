@@ -1,0 +1,92 @@
+---
+title: Polar 支付与 PostHog 分析
+description: 在 open-workbench 中配置 Polar（sandbox）支付与 PostHog 产品分析。
+---
+
+本项目通过 Better Auth 的 Polar 插件接入支付（checkout / customer portal / webhooks），并在 web 与 server 两侧接入 PostHog。所有凭据都是可选项：未配置时功能自动关闭，不影响其余应用。
+
+## Polar（默认 sandbox）
+
+### 1. 准备凭据
+
+在 [sandbox.polar.sh](https://sandbox.polar.sh) 的组织设置中：
+
+1. 创建 Organization Access Token → `POLAR_ACCESS_TOKEN`
+2. 创建 Product（订阅或一次性购买）→ 复制 Product ID → `POLAR_PRODUCT_PRO_ID`（对应 checkout slug `pro`）
+3. 创建 Webhook endpoint，URL 指向 `<server>/api/auth/polar/webhooks`，复制签名密钥 → `POLAR_WEBHOOK_SECRET`
+
+注意：sandbox 与 production 的 token、产品完全隔离。`POLAR_SERVER` 默认 `sandbox`，切生产时改为 `production` 并更换全部凭据。
+
+本地调试 webhook 需要公网可达地址（如 `cloudflared tunnel --url http://localhost:3000`），把隧道地址 + `/api/auth/polar/webhooks` 配到 sandbox 的 webhook endpoint。
+
+### 2. 写入 `apps/server/.env`
+
+```bash
+POLAR_SERVER=sandbox
+POLAR_ACCESS_TOKEN=polar_oat_...
+POLAR_WEBHOOK_SECRET=whsec_...
+POLAR_PRODUCT_PRO_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+# 可选：checkout 成功后跳回 web 的地址，默认基于 CORS_ORIGIN 拼出 /billing?checkout_id={CHECKOUT_ID}
+# POLAR_SUCCESS_URL=http://localhost:3001/billing?checkout_id={CHECKOUT_ID}
+```
+
+`POLAR_SUCCESS_URL` / `POLAR_RETURN_URL` 未设置时默认基于 `CORS_ORIGIN` 拼出 `<web>/billing`，本地与部署环境无需额外配置。
+
+注意：`POLAR_SERVER` 与 `POLAR_PRODUCT_PRO_ID` 在 env schema 中标记为 `@public`——它们的值会出现在 Polar API 响应中，若标记为 sensitive 会被 Varlock 的防泄漏扫描拦截导致接口 500。真正的机密（access token、webhook secret）保持 sensitive。
+
+schema 变更后运行 `bun run env:generate`。
+
+### 3. 行为说明
+
+- 注册时自动创建 Polar customer（`externalId` = 用户 ID）。若 Polar token 无效，注册会失败，因此请确认凭据正确或留空关闭。
+- 登录后进入 `/billing` 页面：`Upgrade to Pro` 发起 checkout（slug `pro`），`Manage billing` 打开 Polar customer portal。
+- Webhook（`POST /api/auth/polar/webhooks`）验签后记录 evlog 日志，并把 `order_paid`、`subscription_active/canceled/revoked` 转发到 PostHog（server 端）。
+- 插件不新增数据库表，无需迁移。
+
+## PostHog
+
+### Web（`apps/web/.env`）
+
+```bash
+VITE_POSTHOG_PROJECT_TOKEN=phc_...
+# EU 区改为 https://eu.i.posthog.com，默认 US
+# VITE_POSTHOG_HOST=https://us.i.posthog.com
+```
+
+使用 `posthog-js`：SPA pageview（history_change）、identified_only profiles；登录后 `identify(userId)`，登出后 `reset()`。封装在 `apps/web/src/lib/analytics.ts`。
+
+当前 web 端事件：
+
+- `sign_up_completed` / `sign_in_completed`：邮箱注册、登录成功后，先 `identify` 再上报（`method: "email"`）
+- `signed_out`：用户菜单退出登录
+- `checkout_started` / `checkout_failed`：发起 Polar checkout（立即发送，避免跳转丢事件）及失败原因
+- `checkout_returned`：带 `checkout_id` 回到 `/billing`，用于观察支付回流
+- `billing_portal_opened` / `billing_portal_failed`：打开 customer portal 及失败原因
+
+### Server（`apps/server/.env`）
+
+```bash
+POSTHOG_PROJECT_TOKEN=phc_...
+# POSTHOG_HOST=https://us.i.posthog.com
+```
+
+使用 `posthog-node`（`apps/server/src/analytics.ts`），进程退出前自动 flush。
+
+当前服务端事件：
+
+- `order_paid`、`subscription_active`、`subscription_canceled`、`subscription_revoked`：Polar webhook 计费事件
+- `workbench_page_viewed`：需要登录的 `/pages/*.html` 工作台页面访问，事件属性包含 `path`、`page`、`surface: "workbench"`
+
+web 与 server 统一使用 Better Auth 的 `user.id` 作为 PostHog `distinctId`。工作台静态页的 CSP 禁止外连 PostHog，因此工作台流量在服务端 `apps/server/src/workbench.ts` 捕获；`captureServerEvent()` 也可用于其他业务事件。
+
+## 验证
+
+```bash
+bun run check-types
+# 配好 POLAR_ACCESS_TOKEN 后：
+curl -X POST http://localhost:3000/api/auth/polar/webhooks   # 未配 token 时 404；配置后无签名请求应被拒绝
+```
+
+1. 注册或登录一次，确认出现 `sign_up_completed` / `sign_in_completed`，且 PostHog 中人员属性带邮箱与姓名。
+2. 打开 `/workbench` 并在几个页面间切换，确认出现 `workbench_page_viewed`，`page` 与访问的 HTML 文件一致。
+3. 登录 web → `/billing` → 用 Polar sandbox 测试卡 `4242 4242 4242 4242` 完成一笔 checkout，随后确认 `checkout_started`、`checkout_returned`（web）与 `order_paid`（server）。

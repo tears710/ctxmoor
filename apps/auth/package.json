@@ -1,0 +1,27 @@
+{
+	"name": "auth-server",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "bun run --hot src/dev.ts",
+		"start": "bun run src/dev.ts",
+		"check-types": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@hono/node-server": "^1.19.19",
+		"@open-workbench/auth": "workspace:*",
+		"@open-workbench/db": "workspace:*",
+		"drizzle-orm": "catalog:",
+		"hono": "^4.13.18",
+		"posthog-node": "^6.2.1",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@open-workbench/config": "workspace:*",
+		"@types/node": "^26.6.6",
+		"typescript": "catalog:"
+	},
+	"engines": {
+		"node": "22.x"
+	}
+}

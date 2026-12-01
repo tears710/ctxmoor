@@ -14,6 +14,8 @@ export default defineConfig({
           items: [
             // Each item here is one entry in the navigation menu.
             { label: "Example Guide", slug: "guides/example" },
+            { label: "Open Workbench 工作台", slug: "guides/workbench" },
+            { label: "Polar 支付与 PostHog 分析", slug: "guides/billing-analytics" },
           ],
         },
         {

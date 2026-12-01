@@ -6,6 +6,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import z from "zod";
 
+import { captureAnalyticsEvent, identifyAnalyticsUser } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 
 import Loader from "./loader";
@@ -30,7 +31,9 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           name: value.name,
         },
         {
-          onSuccess: () => {
+          onSuccess: (ctx) => {
+            identifyAnalyticsUser(ctx.data.user);
+            captureAnalyticsEvent("sign_up_completed", { method: "email" });
             navigate({
               to: "/dashboard",
             });

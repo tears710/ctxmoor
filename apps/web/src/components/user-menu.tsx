@@ -11,6 +11,7 @@ import {
 import { Skeleton } from "@open-workbench/ui/components/skeleton";
 import { Link, useNavigate } from "@tanstack/react-router";
 
+import { captureAnalyticsEvent } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 
 export default function UserMenu() {
@@ -45,6 +46,9 @@ export default function UserMenu() {
               authClient.signOut({
                 fetchOptions: {
                   onSuccess: () => {
+                    captureAnalyticsEvent("signed_out", {
+                      source: "user_menu",
+                    });
                     navigate({
                       to: "/",
                     });

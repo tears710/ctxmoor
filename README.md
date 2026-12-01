@@ -12,7 +12,7 @@ This project was created with [Better-T-Stack](https://github.com/AmanVarshney01
 - **tRPC** - End-to-end type-safe APIs
 - **Bun** - Runtime environment
 - **Drizzle** - TypeScript-first ORM
-- **SQLite/Turso** - Database engine
+- **Neon (Lakebase Postgres)** - Database engine
 - **Authentication** - Better-Auth
 - **Turborepo** - Optimized monorepo build system
 - **Biome** - Linting and formatting
@@ -29,17 +29,24 @@ bun install
 
 ## Database Setup
 
-This project uses SQLite with Drizzle ORM.
+This project uses Neon (Lakebase Postgres) with Drizzle ORM.
 
-1. SQLite stores data in a local file, so no database server is needed. Applying the schema creates the file `DATABASE_URL` points to.
-
-2. Update your `.env` file in the `apps/server` directory with the appropriate connection details if needed.
-
-3. Apply the schema to your database:
+1. The repo is linked to a Neon project via `.neon` and `neon.ts`. Pull the branch's connection strings with:
 
 ```bash
-bun run db:push
+neon env pull --file apps/server/.env
+neon env pull
 ```
+
+`DATABASE_URL` (pooled) is used by the app; `DATABASE_URL_UNPOOLED` (direct) is used for migrations.
+
+2. Apply migrations to your database:
+
+```bash
+bun run db:migrate
+```
+
+Note: on networks where local DNS intercepts `*.neon.tech`, `packages/db/src/dns-fix.ts` resolves Neon hosts via DNS-over-HTTPS so connections reach the real endpoints.
 
 Then, run the development server:
 
@@ -49,6 +56,20 @@ bun run dev
 
 Open [http://localhost:3001](http://localhost:3001) in your browser to see the web application.
 The API is running at [http://localhost:3000](http://localhost:3000).
+
+## Open Workbench 工作台
+
+`apps/workbench` 是完整移植的零依赖静态工作台（19 页 + 本地桥 + 数据刷新）。服务端托管其静态页并把 `/bridge/*` 反代到本机桥，页面访问走 Better Auth 登录门禁。
+
+- `bun run dev` 会同时启动 web(3001)、server(3000) 与 bridge(8765)
+- 首次使用：`cd apps/workbench && node scripts/init.js`（快照占位），`node scripts/refresh.js`（拉真实数据）
+- 入口：http://localhost:3001/workbench （登录后进入驾驶舱）
+- 测试：`bun run test:workbench`（源项目 1575 项测试随包保留）
+- 详见 docs 站点「Open Workbench 工作台」指南
+
+## Payments & Analytics
+
+Polar（sandbox）支付与 PostHog 分析均为可选配置：在 `apps/server/.env` 填入 `POLAR_ACCESS_TOKEN` / `POLAR_WEBHOOK_SECRET` / `POLAR_PRODUCT_PRO_ID`，在 `apps/web/.env` 填入 `VITE_POSTHOG_PROJECT_TOKEN`（server 端另有 `POSTHOG_PROJECT_TOKEN`）。登录后访问 `/billing` 使用 checkout 与 customer portal。详见 docs 站点「Polar 支付与 PostHog 分析」指南。
 
 ## UI Customization
 

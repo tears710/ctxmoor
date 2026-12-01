@@ -1,7 +1,7 @@
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { boolean, integer, pgTable, text } from "drizzle-orm/pg-core";
 
-export const todo = sqliteTable("todo", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  text: text("text").notNull(),
-  completed: integer("completed", { mode: "boolean" }).default(false).notNull(),
+export const todo = pgTable("todo", {
+	id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+	text: text("text").notNull(),
+	completed: boolean("completed").default(false).notNull(),
 });
