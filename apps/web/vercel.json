@@ -3,15 +3,15 @@
 	"rewrites": [
 		{
 			"source": "/api/auth/:path*",
-			"destination": "https://open-workbench-auth-tears710s-projects.vercel.app/api/auth/:path*"
+			"destination": "https://auth.example.com/api/auth/:path*"
 		},
 		{
 			"source": "/trpc/:path*",
-			"destination": "https://open-workbench-server-tears710s-projects.vercel.app/trpc/:path*"
+			"destination": "https://ow-api.example.com/trpc/:path*"
 		},
 		{
 			"source": "/api/ai",
-			"destination": "https://open-workbench-server-tears710s-projects.vercel.app/api/ai"
+			"destination": "https://ow-api.example.com/api/ai"
 		},
 		{
 			"source": "/(.*)",
