@@ -4,11 +4,17 @@ import * as schema from "@open-workbench/db/schema/auth";
 import { checkout, polar, portal, webhooks } from "@polar-sh/better-auth";
 import { createPolarCore } from "@polar-sh/sdk/2026-10";
 import { betterAuth } from "better-auth";
+import { admin } from "better-auth/plugins/admin";
 
 export type AuthConfig = {
 	BETTER_AUTH_URL: string;
 	BETTER_AUTH_SECRET: string;
 	CORS_ORIGIN: string;
+	GITHUB_CLIENT_ID?: string;
+	GITHUB_CLIENT_SECRET?: string;
+	GOOGLE_CLIENT_ID?: string;
+	GOOGLE_CLIENT_SECRET?: string;
+	OAUTH_CALLBACK_BASE_URL?: string;
 	POLAR_ACCESS_TOKEN?: string;
 	POLAR_SERVER?: "sandbox" | "production";
 	POLAR_WEBHOOK_SECRET?: string;
@@ -68,18 +74,47 @@ export function createAuth(
 		.filter(Boolean);
 	const primaryOrigin = corsOrigins[0] ?? env.CORS_ORIGIN;
 	const secureCookies = env.BETTER_AUTH_URL.startsWith("https://");
+	const oauthCallbackBaseURL = (
+		env.OAUTH_CALLBACK_BASE_URL ?? env.BETTER_AUTH_URL
+	).replace(/\/+$/, "");
+	const oauthRedirectURI = (provider: "github" | "google") =>
+		`${oauthCallbackBaseURL}/api/auth/callback/${provider}`;
+
+	const socialProviders = {
+		...(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET
+			? {
+					github: {
+						clientId: env.GITHUB_CLIENT_ID,
+						clientSecret: env.GITHUB_CLIENT_SECRET,
+						redirectURI: oauthRedirectURI("github"),
+					},
+				}
+			: {}),
+		...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+			? {
+					google: {
+						clientId: env.GOOGLE_CLIENT_ID,
+						clientSecret: env.GOOGLE_CLIENT_SECRET,
+						redirectURI: oauthRedirectURI("google"),
+					},
+				}
+			: {}),
+	};
 
 	return betterAuth({
 		database: drizzleAdapter(database, {
 			provider: "pg",
 			schema,
 		}),
-		trustedOrigins: [
-			...corsOrigins,
-			...desktopOrigins,
-			...extraTrustedOrigins,
-		],
+		trustedOrigins: [...corsOrigins, ...desktopOrigins, ...extraTrustedOrigins],
 		emailAndPassword: { enabled: true },
+		socialProviders,
+		account: {
+			accountLinking: {
+				enabled: true,
+				trustedProviders: ["github", "google"],
+			},
+		},
 		secret: env.BETTER_AUTH_SECRET,
 		baseURL: env.BETTER_AUTH_URL,
 		advanced: {
@@ -94,6 +129,7 @@ export function createAuth(
 				{ ...env, CORS_ORIGIN: primaryOrigin },
 				webhookHandlers,
 			),
+			admin(),
 		],
 	});
 }

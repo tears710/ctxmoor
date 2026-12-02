@@ -154,6 +154,7 @@ better-auth/
 - `bun run db:generate`: Generate database client/types
 - `bun run db:migrate`: Run database migrations
 - `bun run db:studio`: Open database studio UI
+- `bun run admin:create -- --email <email> --password <password>`: Create an initial admin user
 - `bun run check`: Run Biome formatting and linting
 - `cd apps/web && bun run desktop:dev`: Start Tauri desktop app in development
 - `cd apps/web && bun run desktop:build`: Build Tauri desktop app

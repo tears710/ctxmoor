@@ -3,6 +3,7 @@ import { Input } from "@open-workbench/ui/components/input";
 import { Label } from "@open-workbench/ui/components/label";
 import { useForm } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
+import { LogIn } from "lucide-react";
 import { toast } from "sonner";
 import z from "zod";
 
@@ -10,13 +11,16 @@ import { captureAnalyticsEvent, identifyAnalyticsUser } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 
 import Loader from "./loader";
+import SocialAuthButtons from "./social-auth-buttons";
 
 export default function SignInForm({
 	onSwitchToSignUp,
 	onSuccess,
+	callbackURL,
 }: {
 	onSwitchToSignUp: () => void;
 	onSuccess?: () => void;
+	callbackURL?: string;
 }) {
 	const navigate = useNavigate({
 		from: "/",
@@ -69,8 +73,20 @@ export default function SignInForm({
 	}
 
 	return (
-		<div className="mx-auto mt-10 w-full max-w-md p-6">
-			<h1 className="mb-6 text-center text-3xl font-bold">Welcome Back</h1>
+		<div className="glass-card hero-ring p-6 sm:p-7">
+			<div className="mb-6 space-y-2.5 text-center">
+				<div className="border-border/60 bg-card/50 text-primary mx-auto grid size-11 place-items-center rounded-2xl border shadow-[inset_0_1px_0_rgb(255_255_255/0.08)]">
+					<LogIn className="size-5" />
+				</div>
+				<h1 className="font-heading text-2xl font-semibold tracking-tight">
+					Welcome back
+				</h1>
+				<p className="text-muted-foreground text-xs">
+					Sign in to continue to your workbench.
+				</p>
+			</div>
+
+			<SocialAuthButtons callbackURL={callbackURL} />
 
 			<form
 				onSubmit={(e) => {
@@ -78,7 +94,7 @@ export default function SignInForm({
 					e.stopPropagation();
 					form.handleSubmit();
 				}}
-				className="space-y-4"
+				className="mt-5 space-y-4"
 			>
 				<div>
 					<form.Field name="email">
@@ -94,7 +110,10 @@ export default function SignInForm({
 									onChange={(e) => field.handleChange(e.target.value)}
 								/>
 								{field.state.meta.errors.map((error) => (
-									<p key={error?.message} className="text-red-500">
+									<p
+										key={error?.message}
+										className="text-destructive text-[11px]"
+									>
 										{error?.message}
 									</p>
 								))}
@@ -117,7 +136,10 @@ export default function SignInForm({
 									onChange={(e) => field.handleChange(e.target.value)}
 								/>
 								{field.state.meta.errors.map((error) => (
-									<p key={error?.message} className="text-red-500">
+									<p
+										key={error?.message}
+										className="text-destructive text-[11px]"
+									>
 										{error?.message}
 									</p>
 								))}
@@ -148,7 +170,7 @@ export default function SignInForm({
 				<Button
 					variant="link"
 					onClick={onSwitchToSignUp}
-					className="text-indigo-600 hover:text-indigo-800"
+					className="text-muted-foreground hover:text-foreground text-xs"
 				>
 					Need an account? Sign Up
 				</Button>

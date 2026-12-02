@@ -1,6 +1,8 @@
 import dns from "node:dns";
 import https from "node:https";
 
+const nativeLookup = dns.lookup.bind(dns) as typeof dns.lookup;
+
 type LookupCallback = (
 	err: NodeJS.ErrnoException | null,
 	address: string | dns.LookupAddress[],
@@ -58,7 +60,7 @@ const neonAwareLookupImpl = (
 	) as LookupCallback;
 	const opts = typeof options === "object" && options !== null ? options : {};
 	if (!needsDohFix(hostname)) {
-		dns.lookup(hostname, opts as dns.LookupOptions, cb as never);
+		nativeLookup(hostname, opts as dns.LookupOptions, cb as never);
 		return;
 	}
 	resolveViaDoh(hostname)
@@ -76,7 +78,7 @@ const neonAwareLookupImpl = (
 };
 
 const neonAwareLookup = Object.assign(neonAwareLookupImpl, {
-	__promisify__: dns.lookup.__promisify__,
+	__promisify__: nativeLookup.__promisify__,
 }) as unknown as typeof dns.lookup;
 
 dns.setDefaultResultOrder("ipv4first");
@@ -84,7 +86,7 @@ dns.setDefaultResultOrder("ipv4first");
 export function installNeonDnsFix(): void {
 	if ((dns.lookup as { __neonDnsFix?: boolean }).__neonDnsFix) return;
 	const patched = Object.assign(neonAwareLookup, {
-		__promisify__: dns.lookup.__promisify__,
+		__promisify__: nativeLookup.__promisify__,
 	}) as typeof dns.lookup & { __neonDnsFix?: boolean };
 	patched.__neonDnsFix = true;
 	dns.lookup = patched;

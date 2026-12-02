@@ -15,6 +15,9 @@ const schema = z.object({
 	OW_HOME: z.string().min(1).optional(),
 	GITHUB_CLIENT_ID: z.string().min(1).optional(),
 	GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
+	GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+	GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+	OAUTH_CALLBACK_BASE_URL: z.string().url().optional(),
 	SMTP_HOST: z.string().min(1).optional(),
 	SMTP_PORT: z.coerce.number().optional(),
 	SMTP_USER: z.string().min(1).optional(),
@@ -34,7 +37,9 @@ const schema = z.object({
 const parsed = schema.parse(process.env);
 const baseURL =
 	parsed.BETTER_AUTH_URL?.replace(/\/+$/, "") ??
-	(parsed.VERCEL_URL ? `https://${parsed.VERCEL_URL}` : "http://localhost:3000");
+	(parsed.VERCEL_URL
+		? `https://${parsed.VERCEL_URL}`
+		: "http://localhost:3000");
 
 export const ENV = { ...parsed, BETTER_AUTH_URL: baseURL };
 

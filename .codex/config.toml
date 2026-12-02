@@ -13,3 +13,7 @@ args = ["-y", "shadcn@latest", "mcp"]
 [mcp_servers.better-auth]
 type = "http"
 url = "https://mcp.better-auth.com/mcp"
+
+[mcp_servers.Neon]
+type = "http"
+url = "https://mcp.neon.tech/mcp"

@@ -5,9 +5,10 @@ import {
 	createRootRouteWithContext,
 	HeadContent,
 	Outlet,
+	useRouterState,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import Header from "@/components/header";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -46,11 +47,29 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 function RootComponent() {
 	const session = authClient.useSession();
 	const user = session.data?.user;
+	const pathname = useRouterState({
+		select: (state) => state.location.pathname,
+	});
+	const mainRef = useRef<HTMLElement>(null);
 
 	useEffect(() => {
 		if (session.isPending) return;
 		identifyAnalyticsUser(user);
 	}, [session.isPending, user]);
+
+	useEffect(() => {
+		if (typeof history !== "undefined") {
+			history.scrollRestoration = "manual";
+		}
+	}, []);
+
+	useEffect(() => {
+		mainRef.current?.scrollTo({ top: 0 });
+		const timeout = window.setTimeout(() => {
+			mainRef.current?.scrollTo({ top: 0 });
+		}, 60);
+		return () => window.clearTimeout(timeout);
+	}, [pathname]);
 
 	return (
 		<>
@@ -61,14 +80,30 @@ function RootComponent() {
 				disableTransitionOnChange
 				storageKey="vite-ui-theme"
 			>
-				<div className="grid h-svh grid-rows-[auto_1fr]">
-					<Header />
-					<Outlet />
+				<div className="relative flex h-svh flex-col overflow-hidden">
+					<div className="app-ambient" aria-hidden="true">
+						<div className="ambient-orb ambient-orb-indigo" />
+						<div className="ambient-orb ambient-orb-cyan" />
+						<div className="ambient-orb ambient-orb-violet" />
+					</div>
+					<div className="relative z-20 shrink-0">
+						<Header />
+					</div>
+					<main
+						ref={mainRef}
+						className="relative z-10 min-h-0 flex-1 overflow-y-auto"
+					>
+						<Outlet />
+					</main>
 				</div>
 				<Toaster richColors />
 			</ThemeProvider>
-			<TanStackRouterDevtools position="bottom-left" />
-			<ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
+			{import.meta.env.DEV ? (
+				<>
+					<TanStackRouterDevtools position="bottom-left" />
+					<ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
+				</>
+			) : null}
 		</>
 	);
 }

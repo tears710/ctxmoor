@@ -1,13 +1,16 @@
 import { z } from "zod";
 
 const schema = z.object({
-	NODE_ENV: z
-		.enum(["development", "production", "test"])
-		.default("production"),
+	NODE_ENV: z.enum(["development", "production", "test"]).default("production"),
 	BETTER_AUTH_SECRET: z.string().min(32),
 	BETTER_AUTH_URL: z.string().url().optional(),
 	CORS_ORIGIN: z.string().min(1),
 	DATABASE_URL: z.string().min(1),
+	GITHUB_CLIENT_ID: z.string().min(1).optional(),
+	GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
+	GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+	GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+	OAUTH_CALLBACK_BASE_URL: z.string().url().optional(),
 	POLAR_ACCESS_TOKEN: z.string().min(1).optional(),
 	POLAR_SERVER: z.enum(["sandbox", "production"]).default("sandbox"),
 	POLAR_WEBHOOK_SECRET: z.string().min(1).optional(),

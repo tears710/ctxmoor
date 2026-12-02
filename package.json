@@ -48,6 +48,7 @@
     "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
     "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
     "auth:generate": "cd apps/server && bun run auth:generate",
+    "admin:create": "cd apps/server && bun --env-file=../auth/.env.local x auth@latest create-admin --config src/services.ts",
     "check": "biome check --write ."
   },
   "dependencies": {
