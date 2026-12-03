@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>ctxmoor Context OS · 目标架构 v2.0</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--bg: #0a0d18;
+			--fg: #e9eafa;
+			--muted: #a1a5bb;
+			--faint: #72788f;
+			--line: rgb(255 255 255 / .11);
+			--panel: rgb(25 29 50 / .70);
+			--well: rgb(5 8 18 / .40);
+			--violet: #a593ff;
+			--cyan: #77d5df;
+			--green: #87d7b1;
+			--rose: #ec99b1;
+			--amber: #e2c183;
+			--shadow: 0 24px 70px -36px rgb(0 0 0 / .9);
+		}
+		[data-theme="light"] {
+			color-scheme: light;
+			--bg: #f1f3fa;
+			--fg: #24283b;
+			--muted: #555d77;
+			--faint: #727a93;
+			--line: rgb(48 55 85 / .14);
+			--panel: rgb(255 255 255 / .77);
+			--well: rgb(232 235 247 / .65);
+			--violet: #6651c9;
+			--cyan: #157f90;
+			--green: #277b5a;
+			--rose: #b34e6c;
+			--amber: #8e6628;
+		}
+		* { box-sizing: border-box; }
+		body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; }
+		button { font: inherit; }
+		button:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
+		body::before { content: ""; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 12% -10%, rgb(129 102 242 / .18), transparent 46%), radial-gradient(ellipse at 88% 30%, rgb(90 194 214 / .09), transparent 42%); }
+		.shell { position: relative; width: min(1800px, 100%); margin: auto; padding: 36px 40px 48px; }
+		.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 30px; }
+		.brand { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 11px; letter-spacing: .06em; }
+		.brand-mark { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 8px; color: var(--violet); background: var(--panel); }
+		h1 { margin: 16px 0 10px; font-size: clamp(28px, 3.4vw, 48px); font-weight: 560; letter-spacing: -.035em; line-height: 1.15; }
+		.lede { max-width: 850px; margin: 0; color: var(--muted); font-size: 15px; }
+		.lede strong { color: var(--fg); font-weight: 500; }
+		.toolbar { display: flex; gap: 8px; flex-shrink: 0; }
+		.tool { padding: 9px 13px; border: 1px solid var(--line); border-radius: 10px; color: var(--fg); background: var(--panel); cursor: pointer; box-shadow: inset 0 1px 0 rgb(255 255 255 / .07); }
+		.tool:hover { border-color: var(--violet); }
+		.stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 26px; }
+		.stat { padding: 5px 9px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); background: rgb(255 255 255 / .025); font-size: 11px; }
+		.stat b { margin-right: 5px; color: var(--fg); font-weight: 500; }
+		.map { display: grid; grid-template-columns: 1fr 1.1fr 1.25fr 1.18fr 1.08fr; gap: 0; padding: 22px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); box-shadow: var(--shadow), inset 0 1px 0 rgb(255 255 255 / .07); backdrop-filter: blur(22px); }
+		.lane { position: relative; min-width: 0; padding: 0 10px; }
+		.lane + .lane { border-left: 1px solid var(--line); }
+		.lane + .lane::before { content: "→"; position: absolute; left: -9px; top: 42px; z-index: 2; display: grid; place-items: center; width: 17px; height: 17px; border: 1px solid var(--line); border-radius: 50%; color: var(--cyan); background: var(--bg); font-size: 11px; }
+		.lane-label { color: var(--faint); font-size: 10px; letter-spacing: .13em; text-transform: uppercase; }
+		h2 { margin: 5px 0 5px; font-size: 17px; font-weight: 550; }
+		.lane-desc { min-height: 42px; margin: 0 0 15px; color: var(--muted); font-size: 11px; }
+		.node { position: relative; width: 100%; margin-top: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; text-align: left; color: var(--fg); background: var(--well); cursor: pointer; transition: border-color 160ms, background 160ms, transform 160ms; }
+		.node:hover { transform: translateY(-2px); border-color: var(--cyan); }
+		.node.active { border-color: var(--violet); background: rgb(142 114 238 / .12); }
+		.node-kicker { color: var(--faint); font-size: 10px; letter-spacing: .04em; }
+		.node-title { margin-top: 5px; font-size: 14px; font-weight: 550; }
+		.node-copy { margin-top: 4px; color: var(--muted); font-size: 11px; }
+		.node-foot { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+		.tag { padding: 2px 5px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); font: 10px/1.4 ui-monospace, monospace; }
+		.node.compact { padding: 11px 12px; }
+		.node.compact .node-title { font-size: 12px; }
+		.node.compact .node-copy { font-size: 10px; }
+		.domain-label { display: flex; align-items: center; gap: 6px; margin: 17px 0 -2px; color: var(--violet); font-size: 10px; letter-spacing: .06em; }
+		.domain-label::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+		.control { margin-top: 14px; padding: 16px; border: 1px solid rgb(165 147 255 / .25); border-radius: 14px; background: linear-gradient(110deg, rgb(143 112 240 / .09), rgb(105 198 219 / .035)); }
+		.control-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+		.control-title { font-size: 16px; font-weight: 550; }
+		.control-copy { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
+		.pill { padding: 4px 7px; border: 1px solid var(--line); border-radius: 99px; color: var(--violet); font-size: 10px; white-space: nowrap; }
+		.control-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+		.control .node { margin: 0; }
+		.formula { margin-top: 13px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 9px; color: var(--violet); background: var(--well); font: 11px/1.7 ui-monospace, SFMono-Regular, monospace; }
+		.bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 20px; }
+		.panel { padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); box-shadow: inset 0 1px 0 rgb(255 255 255 / .06); }
+		.panel h3 { margin: 0 0 5px; font-size: 15px; font-weight: 550; }
+		.panel > p { margin: 0 0 12px; color: var(--muted); font-size: 11px; }
+		.flow { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+		.flow span { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); background: var(--well); font-size: 11px; }
+		.flow i { color: var(--cyan); font-style: normal; }
+		.detail { min-height: 154px; }
+		.detail-kicker { color: var(--violet); font-size: 10px; letter-spacing: .08em; }
+		.detail h3 { margin-top: 5px; font-size: 20px; }
+		.detail p { max-width: 800px; color: var(--muted); font-size: 12px; }
+		.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+		.detail-item { padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--well); }
+		.detail-item span { display: block; color: var(--faint); font-size: 10px; }
+		.detail-item strong { display: block; margin-top: 4px; color: var(--fg); font-size: 11px; font-weight: 450; }
+		.audit { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; color: var(--muted); font-size: 11px; }
+		.audit span { display: flex; align-items: center; gap: 5px; }
+		.audit i { width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+		.footnote { display: flex; justify-content: space-between; gap: 18px; margin-top: 18px; color: var(--faint); font-size: 10px; }
+		a { color: var(--violet); }
+		@media (max-width: 1150px) {
+			.map { grid-template-columns: 1fr 1fr; gap: 20px 0; }
+			.lane:nth-child(3) { border-left: none; }
+			.lane:nth-child(3)::before, .lane:nth-child(5)::before { display: none; }
+			.control-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+		}
+		@media (max-width: 720px) {
+			.shell { padding: 22px 14px 32px; }
+			.top { display: block; }
+			.toolbar { margin-top: 18px; }
+			.map { grid-template-columns: 1fr; padding: 15px; gap: 20px; }
+			.lane { padding: 0; }
+			.lane + .lane { padding-top: 18px; border-left: none; border-top: 1px solid var(--line); }
+			.lane + .lane::before { display: none; }
+			.lane-desc { min-height: auto; }
+			.control-grid, .bottom, .detail-grid { grid-template-columns: 1fr; }
+			.control-head, .footnote { display: block; }
+			.control-head .pill { display: inline-block; margin-top: 8px; }
+			.footnote span { display: block; margin-top: 6px; }
+		}
+		@media (prefers-reduced-motion: reduce) { .node { transition: none; } }
+	</style>
+</head>
+<body>
+	<main class="shell">
+		<header class="top">
+			<div>
+				<div class="brand"><span class="brand-mark">⌘</span> OPEN / WORKBENCH · CONTEXT OS</div>
+				<h1>多 Agent 的上下文与能力控制面</h1>
+				<p class="lede">统一纳管<strong>知识、Skills、MCP 与本地凭据</strong>，按任务最小装配。不是另一个聊天客户端，也不是又一个记忆库。</p>
+				<div class="stats"><span class="stat"><b>01</b>先纳管，再装配</span><span class="stat"><b>02</b>默认拒绝，最小授权</span><span class="stat"><b>03</b>AI 建连接器，确定性运行</span><span class="stat"><b>04</b>加载、拒绝、写回均可回放</span></div>
+			</div>
+			<div class="toolbar"><button class="tool" type="button" id="theme">切换主题</button><button class="tool" type="button" id="reset">查看全局</button></div>
+		</header>
+
+		<section class="map" aria-label="系统业务域架构，点击节点查看职责">
+			<section class="lane">
+				<div class="lane-label">01 / Experience</div><h2>所有者与 Agent</h2><p class="lane-desc">人管理策略与风险，已有 Agent 消费任务能力。</p>
+				<button class="node" data-node="owner"><div class="node-kicker">OWNER</div><div class="node-title">个人所有者 / 开发者</div><div class="node-copy">授权 · 选人格 · 审批 · 回放</div></button>
+				<button class="node" data-node="console"><div class="node-kicker">CONSOLE + CLI</div><div class="node-title">控制面工作台</div><div class="node-copy">本机发现、注册、装配与审计</div></button>
+				<button class="node" data-node="agents"><div class="node-kicker">EXISTING AGENTS</div><div class="node-title">Claude Code · Codex · Cursor</div><div class="node-copy">Qoder / OpenClaw / 其他 MCP 客户端</div><div class="node-foot"><span class="tag">适配，不替代</span></div></button>
+			</section>
+			<section class="lane">
+				<div class="lane-label">02 / Discover</div><h2>发现与能力注册</h2><p class="lane-desc">把散落的 Skills、MCP、来源与凭据句柄变成资产。</p>
+				<button class="node compact" data-node="discovery"><div class="node-title">本机发现</div><div class="node-copy">Agent 配置 · 目录 · CLI · OpenAPI</div></button>
+				<button class="node compact" data-node="skills"><div class="node-title">Skill Registry</div><div class="node-copy">版本 · 来源 · 兼容 Agent · 评测</div></button>
+				<button class="node compact" data-node="mcp"><div class="node-title">MCP Registry</div><div class="node-copy">stdio / HTTP / SSE · 工具清单</div></button>
+				<button class="node compact" data-node="sources"><div class="node-title">来源候选</div><div class="node-copy">文件 / 导出 · API · 网页 · 内部系统</div></button>
+				<div class="domain-label">只发现元数据</div>
+				<button class="node compact" data-node="eval"><div class="node-title">兼容与安全评测</div><div class="node-copy">未注册 / 未评测，不得生产授权</div></button>
+			</section>
+			<section class="lane">
+				<div class="lane-label">03 / Compile</div><h2>知识与连接器编译</h2><p class="lane-desc">AI 构建采集契约，确定性系统验证与运行。</p>
+				<button class="node" data-node="connector"><div class="node-kicker">AI CONNECTOR COMPILER</div><div class="node-title">Connector Studio</div><div class="node-copy">Discover → Infer → Generate<br />Dry-run → Certify → Promote</div><div class="node-foot"><span class="tag">SourceRecipe</span><span class="tag">fixtures</span></div></button>
+				<button class="node compact" data-node="access"><div class="node-title">C0 文件 · C1 标准协议</div><div class="node-copy">C2 浏览器 · C3 捕获兜底 · C4 社区</div></button>
+				<button class="node compact" data-node="knowledge"><div class="node-kicker">KNOWLEDGE PLANE</div><div class="node-title">L0 原样 → L1 实体 / 事件</div><div class="node-copy">不可变证据 · 幂等 · 身份归一</div></button>
+				<button class="node compact" data-node="index"><div class="node-title">L2 索引 · Claim · 时间线</div><div class="node-copy">raw / wiki 分离 · 多通道检索 · 可重建</div></button>
+			</section>
+			<section class="lane">
+				<div class="lane-label">04 / Assemble</div><h2>任务级装配与运行</h2><p class="lane-desc">只为这一件事提供最小知识与能力。</p>
+				<button class="node active" data-node="bundle"><div class="node-kicker">TASK CONTEXT BUNDLE</div><div class="node-title">Context Compiler</div><div class="node-copy">知识切片 + Skills + MCP 工具<br />凭据句柄 + 策略 + TTL</div><div class="node-foot"><span class="tag">cp_204</span><span class="tag">可预览</span></div></button>
+				<button class="node" data-node="gateway"><div class="node-kicker">AGENT GATEWAY</div><div class="node-title">Runtime Broker</div><div class="node-copy">按 Grant + Lease 校验每次工具与数据请求</div><div class="node-foot"><span class="tag">运行时收窄</span></div></button>
+				<button class="node compact" data-node="lease"><div class="node-title">RuntimeLease</div><div class="node-copy">Agent × Pack × Grant × TTL，不可转移</div></button>
+				<button class="node compact" data-node="activation"><div class="node-title">Activation Evidence</div><div class="node-copy">加载 · 引用 · 拒绝 · 写回</div></button>
+			</section>
+			<section class="lane">
+				<div class="lane-label">05 / Govern</div><h2>授权、行动与证据</h2><p class="lane-desc">权限先于执行，裁决和结果都留下证据。</p>
+				<button class="node" data-node="grant"><div class="node-kicker">GRANT GRAPH</div><div class="node-title">AgentGrant + ToolGrant</div><div class="node-copy">Agent × 能力 × 模式 × Scope × TTL</div><div class="node-foot"><span class="tag">默认拒绝</span><span class="tag">只收窄</span></div></button>
+				<button class="node" data-node="vault"><div class="node-kicker">LOCAL TRUST</div><div class="node-title">Vault + Credential Broker</div><div class="node-copy">钥匙串 · 短时句柄 · 轮换 · 撤销</div><div class="node-foot"><span class="tag">0 明文入包</span></div></button>
+				<button class="node compact" data-node="action"><div class="node-title">G1 模板 · G2 标记 · G3 审批</div><div class="node-copy">策略不可由 Agent 自改</div></button>
+				<button class="node compact" data-node="audit"><div class="node-title">动作执行与审计回流</div><div class="node-copy">动作即事件 · traceId · 可回放 / 回滚</div></button>
+			</section>
+		</section>
+
+		<section class="control" aria-label="运行时授权交集">
+			<div class="control-head"><div><div class="control-title">运行时不是“已连接”，而是“此刻被允许”</div><p class="control-copy">每次调用实时取交集；上下文、能力、工具、凭据或策略任一不通过，即拒绝并记录。</p></div><span class="pill">EFFECTIVE AUTHORITY</span></div>
+			<div class="formula">effective = contextScope ∩ capabilityGrant ∩ toolGrant ∩ credentialScope ∩ actionPolicy</div>
+		</section>
+
+		<div class="bottom">
+			<section class="panel detail" aria-live="polite"><div class="detail-kicker" id="detailKicker">SELECTED COMPONENT</div><h3 id="detailTitle">Context Compiler · 任务级装配</h3><p id="detailCopy">按任务组合最小知识与能力，而不是把全库或全部工具交给 Agent。</p><div class="detail-grid"><div class="detail-item"><span>输入</span><strong id="detailInput">任务、证据、能力、Grant、策略</strong></div><div class="detail-item"><span>输出</span><strong id="detailOutput">带 TTL 与引用的 Context Bundle</strong></div></div></section>
+			<section class="panel"><h3>两条闭环，不相互绑死</h3><p>先验证能力纳管的即时价值，再扩展可信上下文与生态。</p><div class="flow"><span>发现能力</span><i>→</i><span>授权收窄</span><i>→</i><span>阻断 / 回放</span></div><div class="flow" style="margin-top: 9px"><span>AI 生成 Recipe</span><i>→</i><span>沙箱验证</span><i>→</i><span>确定性运行</span><i>→</i><span>修复提案</span></div><div class="audit"><span><i></i>L0 不可变</span><span><i></i>凭据不出本机</span><span><i></i>AI 修复不自动发布</span><span><i></i>高风险必须人工</span></div></section>
+		</div>
+		<footer class="footnote"><span>架构 v2.0 · 2026-12-02 · 本地优先，可自托管</span><span><a href="./architecture.md">架构说明</a> · <a href="./product-judgement.md">总判断</a> · <a href="./prototype/index.html">产品原型</a> · 点击架构节点查看职责</span></footer>
+	</main>
+	<script>
+		const details = {
+			owner: ["所有者", "个人所有者 / 多 Agent 开发者", "平台的最终数据主体与授权人。首版只服务个人域，不引入团队复杂 RBAC。", "任务、风险接受度、授权与审批", "策略、Scope、TTL、人工裁决"],
+			console: ["EXPERIENCE", "控制面工作台", "提供本机发现、能力注册、任务装配、凭据托管、审批与回放的统一入口。", "本机元数据、资产、策略、任务", "可视化控制与可回放证据"],
+			agents: ["EXTERNAL CONSUMERS", "已有 Agent 与客户端", "适配 Claude Code、Codex、Cursor、Qoder 等；不拥有其对话与执行 Runtime。", "受控 Bundle、RuntimeLease、工具结果", "受治理的请求、动作与运行轨迹"],
+			discovery: ["DISCOVERY", "本机资产发现", "扫描已授权的 Agent 配置、Skills、MCP、OpenAPI 与 CLI。凭据只记录句柄和风险。", "目录、配置、Manifest、描述文档", "资产候选、版本差异、冲突与风险"],
+			skills: ["CAPABILITY REGISTRY", "Skill Registry", "把 Skills 作为可版本化资产，记录来源、兼容 Agent、签名、评测和生命周期。", "本地目录、Git、Skill 包", "SkillPack、兼容报告、版本证据"],
+			mcp: ["CONNECTION REGISTRY", "MCP Registry", "注册 stdio / HTTP / SSE 服务，按工具而非整个服务授权。", "MCP 配置、服务描述、工具清单", "McpServer、Tool、健康与依赖"],
+			sources: ["SOURCE CANDIDATES", "多来源候选", "优先通用文件与标准协议；浏览器和本地捕获是降级路径，不是默认全量采集。", "文件 / 导出、OpenAPI、MCP、网页", "SourceCandidate 与采集范围"],
+			eval: ["CERTIFICATION", "兼容与安全评测", "能力进入生产前验证引用、口径、提示注入、越权和跨 Agent 兼容。", "SkillPack、McpServer、fixtures", "评估分、限制与发布资格"],
+			connector: ["AI CONNECTOR COMPILER", "Connector Studio", "AI 负责推断与修复；确定性系统负责 Schema、fixtures、幂等、限流与脱敏验证。", "候选来源、样例、认证句柄", "签名、可重放、可回滚 SourceRecipe"],
+			access: ["INGRESS", "C0–C4 分级接入", "P0 只做 C0 通用入口和 C1 标准协议；C2 浏览器后续加入；C3 捕获谨慎兜底。", "已认证 Recipe 与最小凭据", "按契约执行的增量采集"],
+			knowledge: ["KNOWLEDGE PLANE", "L0 原样与 L1 规范", "L0 不可变且可回查；L1 将原始数据归一为实体、事件与关系，可重建。", "原始对象、哈希、来源游标", "RawObject、Entity、Event、Evidence"],
+			index: ["KNOWLEDGE SERVICE", "L2 索引、Claim 与时间线", "raw / wiki 分离；检索结果和 Claim 保留引用与取代关系，不覆盖原始证据。", "L1 实体事件、领域词表", "索引、Claim、时间线与引用"],
+			bundle: ["TASK ASSEMBLY", "Context Compiler · 任务级装配", "按任务组合最小知识与能力，而不是把全库或全部工具交给 Agent。", "任务、证据、能力、Grant、策略", "带 TTL 与引用的 Context Bundle"],
+			gateway: ["RUNTIME CONTROL", "Agent Gateway + Runtime Broker", "每次请求都验证 Pack、Grant 和 Lease；阻断超出范围的数据、工具和动作。", "Agent 请求、ContextPack、AgentGrant", "最小数据 / 工具结果或拒绝原因"],
+			lease: ["RUNTIME CONTROL", "RuntimeLease", "一次任务或调用的短时运行许可，绑定 Agent、Pack、Grant 与 TTL，不能转移。", "有效 Pack、Grant、策略与凭据句柄", "可过期、可撤销、可审计的 Lease"],
+			activation: ["EVIDENCE", "Activation Evidence", "记录上下文是否真正加载、引用、拒绝和写回，避免只统计存储与调用量。", "Pack、Grant、Trace、工具结果", "采纳率、引用覆盖、越权阻断与修复指标"],
+			grant: ["TRUST PLANE", "Grant Graph", "以 Agent × 能力 × 模式 × Scope × TTL 记录可收窄授权；工具权限不得超过能力授权。", "能力、Agent、任务、风险等级", "AgentGrant、ToolGrant、撤销与版本"],
+			vault: ["LOCAL TRUST", "Local Vault + Credential Broker", "明文留在系统钥匙串或加密库，Broker 在本地按授权完成调用。", "CredentialBinding、Grant、TTL", "短时句柄、代理执行、轮换证据"],
+			action: ["ACTION GOVERNANCE", "G1 / G2 / G3 行动治理", "G1 模板放行、G2 标记、G3 人工审批。治理等级不可由 Agent 自改。", "动作、目标、证据、风险与策略", "放行、修改、拒绝或审批请求"],
+			audit: ["EVIDENCE LOOP", "动作执行与审计回流", "动作执行写回 L1 并进入审计；拒绝也保留策略、证据与原因。", "ActionRequest、Grant、执行结果", "事件回流、回放、回滚与导出"]
+		};
+		const nodes = Array.from(document.querySelectorAll("[data-node]"));
+		function select(key) {
+			const detail = details[key];
+			if (!detail) return;
+			nodes.forEach((node) => node.classList.toggle("active", node.dataset.node === key));
+			document.getElementById("detailKicker").textContent = detail[0];
+			document.getElementById("detailTitle").textContent = detail[1];
+			document.getElementById("detailCopy").textContent = detail[2];
+			document.getElementById("detailInput").textContent = detail[3];
+			document.getElementById("detailOutput").textContent = detail[4];
+		}
+		nodes.forEach((node) => node.addEventListener("click", () => select(node.dataset.node)));
+		document.getElementById("reset").addEventListener("click", () => select("bundle"));
+		document.getElementById("theme").addEventListener("click", () => {
+			const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+			document.documentElement.dataset.theme = next;
+		});
+	</script>
+</body>
+</html>
+
