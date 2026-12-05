@@ -12,11 +12,11 @@
   },
   "iconLibrary": "lucide",
   "aliases": {
-    "components": "@open-workbench/ui/components",
-    "utils": "@open-workbench/ui/lib/utils",
-    "hooks": "@open-workbench/ui/hooks",
-    "lib": "@open-workbench/ui/lib",
-    "ui": "@open-workbench/ui/components"
+    "components": "@ctxmoor/ui/components",
+    "utils": "@ctxmoor/ui/lib/utils",
+    "hooks": "@ctxmoor/ui/hooks",
+    "lib": "@ctxmoor/ui/lib",
+    "ui": "@ctxmoor/ui/components"
   },
   "menuColor": "default",
   "menuAccent": "subtle",

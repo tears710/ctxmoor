@@ -1,30 +1,40 @@
-import { Button } from "@open-workbench/ui/components/button";
+import { Button } from "@ctxmoor/ui/components/button";
 import {
 	Card,
 	CardContent,
 	CardDescription,
 	CardHeader,
 	CardTitle,
-} from "@open-workbench/ui/components/card";
-import { Checkbox } from "@open-workbench/ui/components/checkbox";
-import { Input } from "@open-workbench/ui/components/input";
+} from "@ctxmoor/ui/components/card";
+import { Checkbox } from "@ctxmoor/ui/components/checkbox";
+import { Input } from "@ctxmoor/ui/components/input";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { ClipboardList, Loader2, Plus, Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
-import { trpc } from "@/utils/trpc";
+import { authClient } from "@/lib/auth-client";
+import { trpc, trpcClient } from "@/utils/trpc";
 
 type TodoId = number;
 
 export const Route = createFileRoute("/todos")({
 	component: TodosRoute,
+	beforeLoad: async () => {
+		const { data: session } = await authClient.getSession();
+		if (!session) throw redirect({ to: "/login", search: { next: "/todos" } });
+		return { session };
+	},
 });
 
 function TodosRoute() {
+	const { session } = Route.useRouteContext();
 	const [newTodoText, setNewTodoText] = useState("");
 
-	const todos = useQuery(trpc.todo.getAll.queryOptions());
+	const todos = useQuery({
+		queryKey: ["todos", session.user.id],
+		queryFn: () => trpcClient.todo.getAll.query(),
+	});
 	const createMutation = useMutation(
 		trpc.todo.create.mutationOptions({
 			onSuccess: () => {
@@ -95,6 +105,7 @@ function TodosRoute() {
 						className="mb-6 flex items-center gap-2"
 					>
 						<Input
+							maxLength={1000}
 							value={newTodoText}
 							onChange={(e) => setNewTodoText(e.target.value)}
 							placeholder="Add a new task..."

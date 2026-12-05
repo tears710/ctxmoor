@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import SignInForm from "@/components/sign-in-form";
 import SignUpForm from "@/components/sign-up-form";
 import { authClient } from "@/lib/auth-client";
+import { safeNext } from "@/utils/safe-next";
 
 export const Route = createFileRoute("/login")({
 	validateSearch: (search: Record<string, unknown>): { next?: string } => ({
@@ -13,16 +14,11 @@ export const Route = createFileRoute("/login")({
 	component: RouteComponent,
 });
 
-function safeNext(value?: string) {
-	if (!value?.startsWith("/") || value.startsWith("//")) return null;
-	return value;
-}
-
 function RouteComponent() {
 	const [showSignIn, setShowSignIn] = useState(false);
 	const { next } = Route.useSearch();
 	const { data: session } = authClient.useSession();
-	const target = safeNext(next);
+	const target = safeNext(next, window.location.origin);
 
 	useEffect(() => {
 		if (session && target) window.location.replace(target);
@@ -36,7 +32,7 @@ function RouteComponent() {
 						<Command className="size-5" />
 					</div>
 					<p className="font-heading text-sm font-medium tracking-tight">
-						open<span className="text-muted-foreground">/</span>workbench
+						ctxmoor
 					</p>
 				</div>
 
@@ -56,7 +52,7 @@ function RouteComponent() {
 				)}
 
 				<p className="text-muted-foreground/80 mt-6 text-center text-[11px]">
-					Protected by Better Auth · GitHub &amp; Google OAuth ready
+					Protected by Better Auth
 				</p>
 			</div>
 		</div>

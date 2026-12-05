@@ -1,15 +1,16 @@
-import { Button } from "@open-workbench/ui/components/button";
+import { Button } from "@ctxmoor/ui/components/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
+	DropdownMenuGroup,
 	DropdownMenuItem,
 	DropdownMenuLabel,
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
-} from "@open-workbench/ui/components/dropdown-menu";
-import { Input } from "@open-workbench/ui/components/input";
-import { Skeleton } from "@open-workbench/ui/components/skeleton";
-import { cn } from "@open-workbench/ui/lib/utils";
+} from "@ctxmoor/ui/components/dropdown-menu";
+import { Input } from "@ctxmoor/ui/components/input";
+import { Skeleton } from "@ctxmoor/ui/components/skeleton";
+import { cn } from "@ctxmoor/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import {
@@ -34,6 +35,11 @@ import { toast } from "sonner";
 
 import { authClient } from "@/lib/auth-client";
 import { isAdmin, parseRoles } from "@/lib/roles";
+import { correctedAdminPage } from "@/utils/admin-pagination";
+import {
+	adminStatsQueryKey,
+	adminUsersQueryKey,
+} from "@/utils/private-query-cache";
 
 const PAGE_SIZE = 20;
 const dateFormatter = new Intl.DateTimeFormat("en", {
@@ -113,7 +119,8 @@ function AdminPage() {
 	const debouncedSearch = useDebouncedValue(search, 300);
 
 	const usersQuery = useQuery({
-		queryKey: ["admin-users", debouncedSearch, searchField, page],
+		queryKey: [...adminUsersQueryKey(currentUserId), debouncedSearch, searchField, page],
+		enabled: Boolean(currentUserId && isAdmin(currentSession?.user.role)),
 		queryFn: async () => {
 			const { data, error } = await authClient.admin.listUsers({
 				query: {
@@ -138,7 +145,8 @@ function AdminPage() {
 	});
 
 	const statsQuery = useQuery({
-		queryKey: ["admin-user-stats"],
+		queryKey: adminStatsQueryKey(currentUserId),
+		enabled: Boolean(currentUserId && isAdmin(currentSession?.user.role)),
 		queryFn: async () => {
 			const [all, admins, banned] = await Promise.all([
 				authClient.admin.listUsers({
@@ -229,8 +237,8 @@ function AdminPage() {
 		onSuccess: async (message) => {
 			toast.success(message);
 			await Promise.all([
-				queryClient.invalidateQueries({ queryKey: ["admin-users"] }),
-				queryClient.invalidateQueries({ queryKey: ["admin-user-stats"] }),
+				queryClient.invalidateQueries({ queryKey: adminUsersQueryKey(currentUserId) }),
+				queryClient.invalidateQueries({ queryKey: adminStatsQueryKey(currentUserId) }),
 			]);
 		},
 		onError: (error) => {
@@ -255,8 +263,8 @@ function AdminPage() {
 			setCreateUserForm(emptyCreateUserForm);
 			setShowCreateUser(false);
 			await Promise.all([
-				queryClient.invalidateQueries({ queryKey: ["admin-users"] }),
-				queryClient.invalidateQueries({ queryKey: ["admin-user-stats"] }),
+				queryClient.invalidateQueries({ queryKey: adminUsersQueryKey(currentUserId) }),
+				queryClient.invalidateQueries({ queryKey: adminStatsQueryKey(currentUserId) }),
 			]);
 		},
 		onError: (error) => {
@@ -272,11 +280,10 @@ function AdminPage() {
 	const rangeStart = total === 0 ? 0 : page * PAGE_SIZE + 1;
 	const rangeEnd = Math.min((page + 1) * PAGE_SIZE, total);
 
+	const correctedPage = correctedAdminPage(page, PAGE_SIZE, usersQuery);
 	useEffect(() => {
-		if (page > 0 && page >= totalPages) {
-			setPage(Math.max(0, totalPages - 1));
-		}
-	}, [page, totalPages]);
+		if (correctedPage !== page) setPage(correctedPage);
+	}, [page, correctedPage]);
 
 	function refreshAll() {
 		void Promise.all([usersQuery.refetch(), statsQuery.refetch()]);
@@ -624,72 +631,74 @@ function AdminPage() {
 														<MoreHorizontal />
 													</DropdownMenuTrigger>
 													<DropdownMenuContent align="end" className="min-w-48">
-														<DropdownMenuLabel className="truncate">
-															{user.name}
-														</DropdownMenuLabel>
-														<DropdownMenuSeparator />
-														{isSelf ? null : (
-															<>
-																{admin ? (
+														<DropdownMenuGroup>
+															<DropdownMenuLabel className="truncate">
+																{user.name}
+															</DropdownMenuLabel>
+															<DropdownMenuSeparator />
+															{isSelf ? null : (
+																<>
+																	{admin ? (
+																		<DropdownMenuItem
+																			onClick={() => handleDemote(user)}
+																			disabled={actionMutation.isPending}
+																		>
+																			<UserRound />
+																			Remove admin role
+																		</DropdownMenuItem>
+																	) : (
+																		<DropdownMenuItem
+																			onClick={() =>
+																				handleAction({ type: "promote", user })
+																			}
+																			disabled={actionMutation.isPending}
+																		>
+																			<Crown />
+																			Make admin
+																		</DropdownMenuItem>
+																	)}
+																	{banned ? (
+																		<DropdownMenuItem
+																			onClick={() =>
+																				handleAction({ type: "unban", user })
+																			}
+																			disabled={actionMutation.isPending}
+																		>
+																			<CheckCircle2 />
+																			Unban user
+																		</DropdownMenuItem>
+																	) : (
+																		<DropdownMenuItem
+																			onClick={() => handleBan(user)}
+																			disabled={actionMutation.isPending}
+																		>
+																			<Ban />
+																			Ban user
+																		</DropdownMenuItem>
+																	)}
+																</>
+															)}
+															<DropdownMenuItem
+																onClick={() => handleRevokeSessions(user)}
+																disabled={actionMutation.isPending}
+															>
+																<KeyRound />
+																Revoke sessions
+															</DropdownMenuItem>
+															{isSelf ? null : (
+																<>
+																	<DropdownMenuSeparator />
 																	<DropdownMenuItem
-																		onClick={() => handleDemote(user)}
+																		variant="destructive"
+																		onClick={() => handleDelete(user)}
 																		disabled={actionMutation.isPending}
 																	>
-																		<UserRound />
-																		Remove admin role
+																		<Trash2 />
+																		Delete user
 																	</DropdownMenuItem>
-																) : (
-																	<DropdownMenuItem
-																		onClick={() =>
-																			handleAction({ type: "promote", user })
-																		}
-																		disabled={actionMutation.isPending}
-																	>
-																		<Crown />
-																		Make admin
-																	</DropdownMenuItem>
-																)}
-																{banned ? (
-																	<DropdownMenuItem
-																		onClick={() =>
-																			handleAction({ type: "unban", user })
-																		}
-																		disabled={actionMutation.isPending}
-																	>
-																		<CheckCircle2 />
-																		Unban user
-																	</DropdownMenuItem>
-																) : (
-																	<DropdownMenuItem
-																		onClick={() => handleBan(user)}
-																		disabled={actionMutation.isPending}
-																	>
-																		<Ban />
-																		Ban user
-																	</DropdownMenuItem>
-																)}
-															</>
-														)}
-														<DropdownMenuItem
-															onClick={() => handleRevokeSessions(user)}
-															disabled={actionMutation.isPending}
-														>
-															<KeyRound />
-															Revoke sessions
-														</DropdownMenuItem>
-														{isSelf ? null : (
-															<>
-																<DropdownMenuSeparator />
-																<DropdownMenuItem
-																	variant="destructive"
-																	onClick={() => handleDelete(user)}
-																	disabled={actionMutation.isPending}
-																>
-																	<Trash2 />
-																	Delete user
-																</DropdownMenuItem>
-															</>
-														)}
+																</>
+															)}
+														</DropdownMenuGroup>
 													</DropdownMenuContent>
 												</DropdownMenu>
 											</td>

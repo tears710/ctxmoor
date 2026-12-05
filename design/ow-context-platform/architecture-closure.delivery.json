@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "053401fd-6fe4-443a-adf5-403501d0337c",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "./.archify/architecture-ctxmoor-capability-loop-20261205-151643/candidate.json",
+  "output": "./design/ow-context-platform/architecture-closure.html",
+  "specification": {
+    "sha256": "aae56e289afa8c2433865b5ed943505e5d03bd27ea04f4824afd14d93cdac268",
+    "bytes": 7966
+  },
+  "artifact": {
+    "sha256": "addc236aa2bd99da97f148aec6cbc1a4b5452d2df51f26f278c2f46bdc4a15a4",
+    "bytes": 871829
+  }
+}

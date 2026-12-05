@@ -1,6 +1,6 @@
 # Better Auth service (Vercel + Neon)
 
-Minimal public authentication service. It only exposes `/api/auth/*` and `/api/health`; it does not bundle tRPC, AI, or the workbench.
+Minimal public authentication service. It only exposes `/api/auth/*` and `/api/health`; it does not bundle tRPC or AI.
 
 ## Local
 

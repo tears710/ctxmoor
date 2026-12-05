@@ -2,10 +2,10 @@
 
 | 项 | 内容 | 状态 |
 | --- | --- | --- |
-| 版本 | v2.1 · 对齐 Brief v7.1，补首次激活路径，收敛调研证据与授权口径 | ✅ 已交付 |
-| 日期 | 2026-12-03 | ✅ 当前 |
+| 版本 | v2.2 · 架构 v3.0：能力、数据、行动、成长四闭环与身份/授权/状态契约；原型仍为 v7.1 | 🟡 架构补充待评审 |
+| 日期 | 2026-12-05 | ✅ 当前 |
 | 范围 | 总判断、需求 Brief、目标架构、玻璃拟态设计规范、设计 Token、12 主屏可交互原型、视觉截图 | ✅ 已覆盖 |
-| 定位 | 设计基线与评审材料，尚未接入真实 tRPC / MCP 数据 | 🟡 待实现 |
+| 定位 | 设计基线与评审材料；M1 后端、六主屏与个人中心已接真实 tRPC / MCP，隔离接口测试已有证据 | UI/H1 与发布待验收 |
 | 品牌 | 已重命名为 `ctxmoor`（原 `open/workbench` 技术标识）；`Aptor` 因已有同类 AI 自动化官网而暂停采用，详见总判断 | ✅ 已确定 |
 | 证据状态 | 原型闭环可演示；来源接入与 10 分钟激活已验证（2026-12-03），20 人访谈与付费意愿仍待补，见 Brief §1.4 | 🟡 部分已验证 |
 
@@ -16,13 +16,15 @@
 | 交付物 | 路径 | 内容 | 状态 |
 | --- | --- | --- | --- |
 | 总判断 | [`product-judgement.md`](./product-judgement.md) | 竞争扫描、四层上下文、产品边界、AI 原生采集、商业化与验证命题 | ✅ 已完成 |
-| 目标架构 | [`architecture.md`](./architecture.md) · [`architecture.html`](./architecture.html) | 九个系统域、七条主链路、授权交集、对象模型、分阶段架构；20 节点交互图 | ✅ 已完成 |
+| 目标架构 | [`architecture.md`](./architecture.md) · [`architecture.html`](./architecture.html) | v3.0：九个逻辑域、四条闭环、版本化对象与授权、请求/裁决/回执、撤销与留存、分期、11 项验收；保留原 20 节点系统域图 | 🟡 新增契约待评审 |
+| 闭环交互总览 | [`architecture-closure.html`](./architecture-closure.html) | 15 个聚合节点，显式连接授权、运行时校验、凭据边界、裁决、结果与人工反馈；目标设计，不表示已实现 | ✅ 图形校验通过 |
+| 能力闭环待办 | [`m1-dispatch.md`](./m1-dispatch.md) · [`product-backlog.json`](./product-backlog.json) | 22 项能力、44 个执行故事、分期/依赖、H0–H3 门禁、A1–A11 验收覆盖；M1 后端及接线已实施，原始验证见 CTX-8/9，M2/M3 仍待实施 | 整体待 UI/H1 验收 |
 | 需求 Brief | [`requirements-brief.md`](./requirements-brief.md) | 背景、调研证据等级、定位、部署边界、8 条旅程、11 个业务域 FR + 系统非功能、数据模型、接口、治理、指标、里程碑、风险 | ✅ 已完成 |
 | 设计规范 | [`design-spec.md`](./design-spec.md) | 玻璃层级、色彩、字体、间距、布局、组件、动效、无障碍、实现映射 | ✅ 已完成 |
 | 设计 Token | [`tokens.css`](./tokens.css) | 与 `packages/ui/src/styles/globals.css` 对齐的变量与玻璃类 | ✅ 已完成 |
 | 本体标准对齐 | [`ontology-standards.md`](./ontology-standards.md) | OWL / SHACL / SKOS / PROV / ISO 系列调研、差距、决策、目标模型与分期 | ✅ 已增补 |
 | 可交互原型 | [`prototype/index.html`](./prototype/index.html) | 单文件 12 主屏原型，深色 / 浅色、移动端降级、命令面板与交互脚本 | ✅ 已完成 |
-| 视觉截图 | [`prototype/screens/`](./prototype/screens/) · [`architecture-screens/`](./architecture-screens/) | 12 主屏 + 浅色驾驶舱 + 移动端驾驶舱，共 14 张；架构图单独导出 | ✅ 已导出 |
+| 视觉截图 | [`prototype/screens/`](./prototype/screens/) · [`architecture-screens/`](./architecture-screens/) | 原型 14 张截图保留；architecture-screens 为旧版架构参考，不作为 v3.0 新图验收依据 | 历史参考 |
 | 交付索引 | `README.md` | 本文件 | ✅ 已完成 |
 
 ---

@@ -1,12 +1,14 @@
-import { Button } from "@open-workbench/ui/components/button";
+import { Button } from "@ctxmoor/ui/components/button";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowUpRight, CheckIcon, CreditCard, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { captureAnalyticsEvent } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
+import { assertAuthSuccess } from "@/utils/auth-result";
+import { billingQueryKey } from "@/utils/private-query-cache";
 
 export const Route = createFileRoute("/_auth/billing")({
 	validateSearch: (
@@ -19,6 +21,10 @@ export const Route = createFileRoute("/_auth/billing")({
 });
 
 function BillingComponent() {
+	const { data: session } = authClient.useSession();
+	const canAccessBilling = Boolean(
+		session?.user.id && session.user.emailVerified,
+	);
 	const [checkoutPending, setCheckoutPending] = useState(false);
 	const [portalPending, setPortalPending] = useState(false);
 	const { checkout_id: checkoutId } = Route.useSearch();
@@ -31,7 +37,8 @@ function BillingComponent() {
 	}, [checkoutId]);
 
 	const customerState = useQuery({
-		queryKey: ["polar", "customer-state"],
+		queryKey: billingQueryKey(session?.user.id),
+		enabled: canAccessBilling,
 		queryFn: async () => {
 			const { data, error } = await authClient.customer.state();
 			if (error)
@@ -41,14 +48,16 @@ function BillingComponent() {
 	});
 
 	async function handleCheckout() {
+		if (!canAccessBilling || checkoutPending) return;
 		setCheckoutPending(true);
 		try {
+			const result = await authClient.checkout({ slug: "pro" });
+			assertAuthSuccess(result, "Checkout failed to start");
 			captureAnalyticsEvent(
 				"checkout_started",
 				{ slug: "pro" },
 				{ sendInstantly: true },
 			);
-			await authClient.checkout({ slug: "pro" });
 		} catch (error) {
 			captureAnalyticsEvent("checkout_failed", {
 				slug: "pro",
@@ -63,9 +72,11 @@ function BillingComponent() {
 	}
 
 	async function handlePortal() {
+		if (!canAccessBilling || portalPending) return;
 		setPortalPending(true);
 		try {
-			await authClient.customer.portal();
+			const result = await authClient.customer.portal();
+			assertAuthSuccess(result, "Customer portal failed to open");
 			captureAnalyticsEvent("billing_portal_opened");
 		} catch (error) {
 			captureAnalyticsEvent("billing_portal_failed", {
@@ -81,7 +92,9 @@ function BillingComponent() {
 		}
 	}
 
-	const activeSubscriptions = customerState.data?.active_subscriptions ?? [];
+	const activeSubscriptions = canAccessBilling
+		? (customerState.data?.active_subscriptions ?? [])
+		: [];
 
 	return (
 		<div className="mx-auto w-full max-w-5xl px-4 py-10">
@@ -97,6 +110,18 @@ function BillingComponent() {
 					same account you use to sign in.
 				</p>
 			</div>
+
+			{!canAccessBilling ? (
+				<div className="glass-panel mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 text-sm">
+					<p>
+						Verify your email before accessing subscriptions, checkout, or the
+						billing portal.
+					</p>
+					<Button variant="outline" render={<Link to="/settings" />}>
+						Verify email
+					</Button>
+				</div>
+			) : null}
 
 			<div className="grid gap-4 lg:grid-cols-2">
 				<section className="glass-panel flex flex-col rounded-3xl p-6">
@@ -118,18 +143,30 @@ function BillingComponent() {
 					</div>
 
 					<div className="mt-6 flex-1">
-						{customerState.isLoading ? (
+						{!canAccessBilling ? (
+							<p className="text-muted-foreground text-xs/relaxed">
+								Subscription details are available after email verification.
+							</p>
+						) : customerState.isLoading ? (
 							<div className="space-y-2">
 								<div className="bg-muted/60 h-12 animate-pulse rounded-xl" />
 								<div className="bg-muted/40 h-12 animate-pulse rounded-xl" />
 							</div>
 						) : customerState.isError ? (
 							<div className="text-muted-foreground rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-4 text-xs/relaxed">
-								Polar is not configured yet. Set{" "}
-								<code className="rounded bg-black/20 px-1 py-0.5 font-mono text-[10px]">
-									POLAR_ACCESS_TOKEN
-								</code>{" "}
-								on the server to enable billing.
+								<p>
+									{customerState.error.message ||
+										"Failed to load billing details"}
+								</p>
+								<Button
+									variant="outline"
+									size="sm"
+									className="mt-3"
+									onClick={() => void customerState.refetch()}
+									disabled={customerState.isFetching}
+								>
+									Retry
+								</Button>
 							</div>
 						) : activeSubscriptions.length > 0 ? (
 							<ul className="grid gap-2">
@@ -160,7 +197,7 @@ function BillingComponent() {
 					<Button
 						variant="outline"
 						onClick={handlePortal}
-						disabled={portalPending}
+						disabled={portalPending || !canAccessBilling}
 						className="mt-6 w-full justify-between"
 					>
 						{portalPending ? "Opening…" : "Manage billing"}
@@ -187,14 +224,14 @@ function BillingComponent() {
 							Pro
 						</p>
 						<p className="text-muted-foreground mt-2 text-xs/relaxed">
-							The full workbench tier: unlimited AI chat, billing portal, and
-							every connected account in one place.
+							The Pro tier: AI chat with account usage limits, billing portal,
+							and every connected account in one place.
 						</p>
 					</div>
 
 					<ul className="relative mt-6 space-y-2.5 text-xs">
 						{[
-							"Unlimited AI conversations",
+							"AI conversations with account usage limits",
 							"Polar customer portal",
 							"GitHub & Google account linking",
 							"Priority workspace support",
@@ -210,7 +247,7 @@ function BillingComponent() {
 
 					<Button
 						onClick={handleCheckout}
-						disabled={checkoutPending}
+						disabled={checkoutPending || !canAccessBilling}
 						className="relative mt-8 w-full"
 					>
 						{checkoutPending ? "Redirecting…" : "Upgrade to Pro"}

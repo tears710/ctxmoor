@@ -1,4 +1,4 @@
-import { Toaster } from "@open-workbench/ui/components/sonner";
+import { Toaster } from "@ctxmoor/ui/components/sonner";
 import type { QueryClient } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import {
@@ -9,7 +9,8 @@ import {
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { useEffect, useRef } from "react";
-
+import { AppUpdater } from "@/components/app-updater";
+import { FeedbackOutboxFlusher } from "@/components/feedback-outbox-flusher";
 import Header from "@/components/header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { identifyAnalyticsUser } from "@/lib/analytics";
@@ -28,11 +29,11 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 	head: () => ({
 		meta: [
 			{
-				title: "open-workbench",
+				title: "ctxmoor",
 			},
 			{
 				name: "description",
-				content: "open-workbench is a web application",
+				content: "ctxmoor is a web application",
 			},
 		],
 		links: [
@@ -97,6 +98,8 @@ function RootComponent() {
 					</main>
 				</div>
 				<Toaster richColors />
+				<AppUpdater />
+				<FeedbackOutboxFlusher />
 			</ThemeProvider>
 			{import.meta.env.DEV ? (
 				<>

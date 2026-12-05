@@ -1,7 +1,7 @@
 "use client";
 
-import { Button } from "@open-workbench/ui/components/button";
-import { cn } from "@open-workbench/ui/lib/utils";
+import { Button } from "@ctxmoor/ui/components/button";
+import { cn } from "@ctxmoor/ui/lib/utils";
 import {
   MessageScroller as MessageScrollerPrimitive,
   useMessageScroller,

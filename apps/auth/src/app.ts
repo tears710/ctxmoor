@@ -1,5 +1,10 @@
-import { createAuth } from "@open-workbench/auth";
-import { createDb } from "@open-workbench/db";
+import { createAuth } from "@ctxmoor/auth";
+import { PROTOCOL_VERSION } from "@ctxmoor/core/protocol";
+import {
+	CLOUD_SCHEMA_VERSION,
+	PRODUCT_VERSION,
+} from "@ctxmoor/core/version.generated";
+import { createDb } from "@ctxmoor/db";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
@@ -22,6 +27,11 @@ const auth = createAuth(
 		GOOGLE_CLIENT_ID: ENV.GOOGLE_CLIENT_ID,
 		GOOGLE_CLIENT_SECRET: ENV.GOOGLE_CLIENT_SECRET,
 		OAUTH_CALLBACK_BASE_URL: ENV.OAUTH_CALLBACK_BASE_URL,
+		SMTP_HOST: ENV.SMTP_HOST,
+		SMTP_PORT: ENV.SMTP_PORT,
+		SMTP_USER: ENV.SMTP_USER,
+		SMTP_PASS: ENV.SMTP_PASS,
+		SMTP_FROM: ENV.SMTP_FROM,
 		POLAR_ACCESS_TOKEN: ENV.POLAR_ACCESS_TOKEN,
 		POLAR_SERVER: ENV.POLAR_SERVER,
 		POLAR_WEBHOOK_SECRET: ENV.POLAR_WEBHOOK_SECRET,
@@ -51,7 +61,14 @@ app.use(
 app.get("/api/health", async (c) => {
 	try {
 		await db.execute(sql`select 1`);
-		return c.json({ ok: true, db: "ok", baseURL: ENV.BETTER_AUTH_URL });
+		return c.json({
+			ok: true,
+			db: "ok",
+			baseURL: ENV.BETTER_AUTH_URL,
+			productVersion: PRODUCT_VERSION,
+			protocolVersion: PROTOCOL_VERSION,
+			schemaVersion: CLOUD_SCHEMA_VERSION,
+		});
 	} catch (error) {
 		console.error("auth health check failed", error);
 		return c.json({ ok: false, db: "error" }, 503);
@@ -59,5 +76,7 @@ app.get("/api/health", async (c) => {
 });
 
 app.get("/", (c) => c.text("OK"));
+
+app.get("/api/auth/providers", (c) => c.json({ providers: Object.keys(auth.options.socialProviders ?? {}) }));
 
 app.on(["POST", "GET"], "/api/auth/*", (c) => auth.handler(c.req.raw));

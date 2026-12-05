@@ -1,10 +1,10 @@
-import { Button } from "@open-workbench/ui/components/button";
+import { Button } from "@ctxmoor/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@open-workbench/ui/components/dropdown-menu";
+} from "@ctxmoor/ui/components/dropdown-menu";
 import { Moon, Sun } from "lucide-react";
 
 import { useTheme } from "@/components/theme-provider";

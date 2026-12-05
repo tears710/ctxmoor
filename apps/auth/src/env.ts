@@ -11,6 +11,12 @@ const schema = z.object({
 	GOOGLE_CLIENT_ID: z.string().min(1).optional(),
 	GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
 	OAUTH_CALLBACK_BASE_URL: z.string().url().optional(),
+	// Invalid/missing SMTP settings fail when sending, not during auth startup.
+	SMTP_HOST: z.string().optional(),
+	SMTP_PORT: z.coerce.number().optional().catch(undefined),
+	SMTP_USER: z.string().optional(),
+	SMTP_PASS: z.string().optional(),
+	SMTP_FROM: z.string().optional(),
 	POLAR_ACCESS_TOKEN: z.string().min(1).optional(),
 	POLAR_SERVER: z.enum(["sandbox", "production"]).default("sandbox"),
 	POLAR_WEBHOOK_SECRET: z.string().min(1).optional(),

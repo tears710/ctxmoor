@@ -1,4 +1,4 @@
-import type { PolarWebhookHandlers } from "@open-workbench/auth";
+import type { PolarWebhookHandlers } from "@ctxmoor/auth";
 import { log } from "evlog";
 
 import { captureServerEvent } from "./analytics";
@@ -16,7 +16,7 @@ export const polarWebhookHandlers: PolarWebhookHandlers = {
 	},
 	onOrderPaid: async (payload) => {
 		const order = payload.data;
-		captureServerEvent(customerDistinctId(order.customer), "order_paid", {
+		await captureServerEvent(customerDistinctId(order.customer), "order_paid", {
 			orderId: order.id,
 			productId: order.product_id,
 			subscriptionId: order.subscription_id,
@@ -27,7 +27,7 @@ export const polarWebhookHandlers: PolarWebhookHandlers = {
 	},
 	onSubscriptionActive: async (payload) => {
 		const subscription = payload.data;
-		captureServerEvent(
+		await captureServerEvent(
 			customerDistinctId(subscription.customer),
 			"subscription_active",
 			{
@@ -39,7 +39,7 @@ export const polarWebhookHandlers: PolarWebhookHandlers = {
 	},
 	onSubscriptionCanceled: async (payload) => {
 		const subscription = payload.data;
-		captureServerEvent(
+		await captureServerEvent(
 			customerDistinctId(subscription.customer),
 			"subscription_canceled",
 			{
@@ -50,7 +50,7 @@ export const polarWebhookHandlers: PolarWebhookHandlers = {
 	},
 	onSubscriptionRevoked: async (payload) => {
 		const subscription = payload.data;
-		captureServerEvent(
+		await captureServerEvent(
 			customerDistinctId(subscription.customer),
 			"subscription_revoked",
 			{

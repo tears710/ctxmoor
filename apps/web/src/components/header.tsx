@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Command, ExternalLink } from "lucide-react";
+import { Command } from "lucide-react";
 
 import { ModeToggle } from "./mode-toggle";
 import UserMenu from "./user-menu";
@@ -22,7 +22,7 @@ export default function Header() {
 							<Command className="size-4" />
 						</span>
 						<span className="font-heading text-[15px] font-semibold tracking-tight">
-							open<span className="text-muted-foreground">/</span>workbench
+							ctxmoor
 						</span>
 					</Link>
 
@@ -43,13 +43,6 @@ export default function Header() {
 							{label}
 						</Link>
 					))}
-					<a
-						href="/workbench"
-						className="text-muted-foreground hover:bg-card/50 hover:text-foreground flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors"
-					>
-						工作台
-						<ExternalLink className="size-3" />
-					</a>
 				</nav>
 
 				<div className="hidden items-center gap-2 sm:ml-auto sm:flex">

@@ -1,24 +1,26 @@
-import "varlock/auto-load";
+import { fileURLToPath } from "node:url";
 
-import { neon, neonConfig } from "@neondatabase/serverless";
-import { drizzle } from "drizzle-orm/neon-http";
-import { migrate } from "drizzle-orm/neon-http/migrator";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
 
-import { installNeonDnsFix } from "./dns-fix";
+import { type DatabaseConfig, getDatabaseUrl } from "./config";
+import { createDb } from "./index";
 
-installNeonDnsFix();
-neonConfig.fetchFunction = fetch;
-
-const connectionString =
-	process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
-
-if (!connectionString) {
-	throw new Error("DATABASE_URL_UNPOOLED or DATABASE_URL must be set");
+export async function migrateDatabase(env: DatabaseConfig): Promise<void> {
+	const db = createDb({ DATABASE_URL: getDatabaseUrl(env, true) });
+	try {
+		await migrate(db, {
+			migrationsFolder: fileURLToPath(new URL("./migrations", import.meta.url)),
+		});
+	} finally {
+		await db.$client.end();
+	}
 }
 
-const sql = neon(connectionString);
-const db = drizzle({ client: sql });
-
-await migrate(db, { migrationsFolder: "./src/migrations" });
-
-console.log("Migrations applied successfully");
+if (import.meta.main) {
+	await import("varlock/auto-load");
+	await migrateDatabase({
+		DATABASE_URL: process.env.DATABASE_URL,
+		DATABASE_URL_UNPOOLED: process.env.DATABASE_URL_UNPOOLED,
+	});
+	console.log("Migrations applied successfully");
+}

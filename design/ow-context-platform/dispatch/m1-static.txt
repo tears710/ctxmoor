@@ -1,0 +1,24 @@
+reporter/violations ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Some lint rules or assist actions reported some violations.
+  
+  i The following files have violations:
+  
+  - apps/daemon/test/browser-fixture.ts (3 warnings)
+  - apps/daemon/test/m1-smoke.ts (42 warnings, 1 info)
+  
+  i The following lint rules have violations:
+  
+  Rule Name                                   Diagnostics
+  
+  lint/style/noNonNullAssertion               45 (45 warnings)
+  lint/style/useTemplate                      1 (1 info)
+
+Skipped 32 suggested fixes.
+If you wish to apply the suggested (unsafe) fixes, use the command biome check --write --unsafe
+
+Checked 3 files in 1636ms. Fixed 2 files.
+Found 45 warnings.
+Found 1 info.
+
+Checked 61 files in 1772ms. No fixes applied.

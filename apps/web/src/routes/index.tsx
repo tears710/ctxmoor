@@ -1,4 +1,4 @@
-import { Button } from "@open-workbench/ui/components/button";
+import { Button } from "@ctxmoor/ui/components/button";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
@@ -62,7 +62,7 @@ function HomeComponent() {
 					<div className="space-y-5">
 						<h1 className="font-heading text-4xl leading-[1.04] font-semibold tracking-[-0.03em] text-balance sm:text-5xl lg:text-6xl">
 							Ship your next idea from{" "}
-							<span className="text-aurora">one open workbench.</span>
+							<span className="text-aurora">one ctxmoor.</span>
 						</h1>
 						<p className="text-muted-foreground max-w-xl text-sm/relaxed sm:text-base/relaxed">
 							A full-stack starter that already speaks auth, APIs, billing and

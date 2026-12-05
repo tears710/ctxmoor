@@ -1,4 +1,4 @@
-import type { Context as ApiContext } from "@open-workbench/api/context";
+import type { Context as ApiContext } from "@ctxmoor/api/context";
 import type { Context as HonoContext } from "hono";
 
 import { db } from "./services";

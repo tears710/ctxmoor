@@ -1,4 +1,4 @@
-import type { PolarWebhookHandlers } from "@open-workbench/auth";
+import type { PolarWebhookHandlers } from "@ctxmoor/auth";
 import { PostHog } from "posthog-node";
 import { ENV } from "./env";
 
@@ -17,12 +17,37 @@ function customerDistinctId(customer: {
 	return customer.external_id ?? `polar:${customer.id}`;
 }
 
-function captureServerEvent(
+export async function captureServerEvent(
 	distinctId: string,
 	event: string,
 	properties?: Record<string, unknown>,
 ) {
-	posthog?.capture({ distinctId, event, properties });
+	if (!posthog) return;
+	const uuid = crypto.randomUUID();
+	let failed = false;
+	// PostHog 6 reports delivery failures on 'error' instead of rejecting captureImmediate.
+	const unsubscribe = posthog.on("error", (error: unknown) => {
+		if (
+			error &&
+			typeof error === "object" &&
+			"retryExhausted" in error &&
+			"drops" in error &&
+			Array.isArray(error.retryExhausted) &&
+			Array.isArray(error.drops)
+		) {
+			failed ||=
+				error.retryExhausted.includes(uuid) ||
+				error.drops.some((drop) => drop.uuid === uuid);
+		} else {
+			failed = true;
+		}
+	});
+	try {
+		await posthog.captureImmediate({ uuid, distinctId, event, properties });
+		if (failed) throw new Error("Analytics event delivery failed");
+	} finally {
+		unsubscribe();
+	}
 }
 
 export const polarWebhookHandlers: PolarWebhookHandlers = {
@@ -31,7 +56,7 @@ export const polarWebhookHandlers: PolarWebhookHandlers = {
 	},
 	onOrderPaid: async (payload) => {
 		const order = payload.data;
-		captureServerEvent(customerDistinctId(order.customer), "order_paid", {
+		await captureServerEvent(customerDistinctId(order.customer), "order_paid", {
 			orderId: order.id,
 			productId: order.product_id,
 			subscriptionId: order.subscription_id,
@@ -42,7 +67,7 @@ export const polarWebhookHandlers: PolarWebhookHandlers = {
 	},
 	onSubscriptionActive: async (payload) => {
 		const subscription = payload.data;
-		captureServerEvent(
+		await captureServerEvent(
 			customerDistinctId(subscription.customer),
 			"subscription_active",
 			{
@@ -54,7 +79,7 @@ export const polarWebhookHandlers: PolarWebhookHandlers = {
 	},
 	onSubscriptionCanceled: async (payload) => {
 		const subscription = payload.data;
-		captureServerEvent(
+		await captureServerEvent(
 			customerDistinctId(subscription.customer),
 			"subscription_canceled",
 			{
@@ -65,7 +90,7 @@ export const polarWebhookHandlers: PolarWebhookHandlers = {
 	},
 	onSubscriptionRevoked: async (payload) => {
 		const subscription = payload.data;
-		captureServerEvent(
+		await captureServerEvent(
 			customerDistinctId(subscription.customer),
 			"subscription_revoked",
 			{

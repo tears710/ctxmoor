@@ -1,6 +1,6 @@
-import { Button } from "@open-workbench/ui/components/button";
-import { Input } from "@open-workbench/ui/components/input";
-import { Label } from "@open-workbench/ui/components/label";
+import { Button } from "@ctxmoor/ui/components/button";
+import { Input } from "@ctxmoor/ui/components/input";
+import { Label } from "@ctxmoor/ui/components/label";
 import { useForm } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
 import { LogIn } from "lucide-react";
@@ -82,7 +82,7 @@ export default function SignInForm({
 					Welcome back
 				</h1>
 				<p className="text-muted-foreground text-xs">
-					Sign in to continue to your workbench.
+					Sign in to continue to your dashboard.
 				</p>
 			</div>
 

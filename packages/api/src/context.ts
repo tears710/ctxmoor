@@ -1,5 +1,5 @@
-import type { Session } from "@open-workbench/auth";
-import type { Database } from "@open-workbench/db";
+import type { Session } from "@ctxmoor/auth";
+import type { Database } from "@ctxmoor/db";
 
 export type Context = {
   session: Session | null;

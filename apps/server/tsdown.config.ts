@@ -6,6 +6,6 @@ export default defineConfig({
   outDir: "./dist",
   clean: true,
   deps: {
-    alwaysBundle: [/@open-workbench\/.*/],
+    alwaysBundle: [/@ctxmoor\/.*/],
   },
 });

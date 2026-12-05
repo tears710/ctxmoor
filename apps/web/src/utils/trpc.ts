@@ -1,10 +1,12 @@
-import type { AppRouter } from "@open-workbench/api/routers/index";
+import type { AppRouter } from "@ctxmoor/api/routers/index";
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 import { createTRPCClient, httpBatchLink } from "@trpc/client";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { toast } from "sonner";
 
 import { ENV } from "../env";
+
+export { clearSessionQueries } from "./private-query-cache";
 
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "open-workbench",
-  "version": "0.1.0",
-  "identifier": "com.tauri.dev",
+  "productName": "ctxmoor",
+  "version": "../../../package.json",
+  "identifier": "com.ctxmoor.desktop",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:3001",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "open-workbench",
+        "title": "ctxmoor",
         "width": 800,
         "height": 600,
         "resizable": true,
@@ -25,7 +25,8 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["app", "dmg"],
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -35,6 +36,12 @@
     ],
     "android": {
       "debugApplicationIdSuffix": ".debug"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhGMkM0MDM5Nzc0QjcyREQKUldUZGNrdDNPVUFzajQ3ZEEwQm5PaE5WUnY3Z1RkaE9rb1B0UnA3RDRMRjBndnlaUHFOTzRibUsK",
+      "endpoints": ["https://dl.example.com/ctxmoor/latest.json"]
     }
   }
 }

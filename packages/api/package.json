@@ -1,5 +1,5 @@
 {
-  "name": "@open-workbench/api",
+  "name": "@ctxmoor/api",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -9,15 +9,15 @@
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
-    "@open-workbench/auth": "workspace:*",
-    "@open-workbench/db": "workspace:*",
+    "@ctxmoor/auth": "workspace:*",
+    "@ctxmoor/db": "workspace:*",
     "@trpc/client": "catalog:",
     "@trpc/server": "catalog:",
     "drizzle-orm": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@open-workbench/config": "workspace:*",
+    "@ctxmoor/config": "workspace:*",
     "typescript": "catalog:"
   }
 }

@@ -15,9 +15,3 @@ node_modules
 # Not needed by apps/auth
 apps/docs
 apps/web/src-tauri
-apps/workbench/assets
-apps/workbench/data
-apps/workbench/pages
-apps/workbench/prototype-html
-apps/workbench/test
-apps/workbench/tools

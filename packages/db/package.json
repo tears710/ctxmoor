@@ -1,5 +1,5 @@
 {
-  "name": "@open-workbench/db",
+  "name": "@ctxmoor/db",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -20,7 +20,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@open-workbench/config": "workspace:*",
+    "@ctxmoor/config": "workspace:*",
     "@types/pg": "^8.15.5",
     "drizzle-kit": "1.0.0-rc.5",
     "typescript": "catalog:",

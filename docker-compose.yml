@@ -1,4 +1,4 @@
-name: open-workbench
+name: ctxmoor
 
 services:
   server:
@@ -14,8 +14,6 @@ services:
     env_file:
       - path: apps/server/.env
         required: false
-    environment:
-      DATABASE_URL: file:/data/local.db
     healthcheck:
       test:
         [
@@ -28,12 +26,6 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
-    volumes:
-      - type: bind
-        source: ./.data
-        target: /data
-        bind:
-          create_host_path: false
     restart: unless-stopped
 
 # BuildKit makes these available only while install/build commands run.

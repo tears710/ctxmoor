@@ -3,7 +3,7 @@
 <head>
 	<meta charset="UTF-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
-	<title>ctxmoor Context OS · 目标架构 v2.0</title>
+	<title>ctxmoor Context OS · 产品能力闭环架构 v3.0</title>
 	<style>
 		:root {
 			color-scheme: dark;
@@ -102,6 +102,17 @@
 		.audit i { width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
 		.footnote { display: flex; justify-content: space-between; gap: 18px; margin-top: 18px; color: var(--faint); font-size: 10px; }
 		a { color: var(--violet); }
+		.closure { margin-bottom: 26px; }
+		.closure-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 14px; }
+		.closure-head h2 { font-size: 22px; }
+		.closure-head p { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+		.closure-frame { display: block; width: 100%; height: 900px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); }
+		.review-note { padding: 10px 14px; border-left: 3px solid var(--amber); color: var(--muted); background: var(--well); font-size: 12px; }
+		.closure-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+		.closure-grid h3 { margin: 0 0 8px; font-size: 16px; }
+		.closure-grid p { margin: 8px 0; color: var(--muted); font-size: 13px; }
+		.closure-grid strong { color: var(--fg); font-weight: 550; }
+		.section-title { margin: 28px 0 14px; font-size: 22px; }
 		@media (max-width: 1150px) {
 			.map { grid-template-columns: 1fr 1fr; gap: 20px 0; }
 			.lane:nth-child(3) { border-left: none; }
@@ -117,7 +128,10 @@
 			.lane + .lane { padding-top: 18px; border-left: none; border-top: 1px solid var(--line); }
 			.lane + .lane::before { display: none; }
 			.lane-desc { min-height: auto; }
-			.control-grid, .bottom, .detail-grid { grid-template-columns: 1fr; }
+			.control-grid, .bottom, .detail-grid, .closure-grid { grid-template-columns: 1fr; }
+			.closure-head { display: block; }
+			.closure-head .tool { display: inline-block; margin-top: 12px; }
+			.closure-frame { height: 760px; }
 			.control-head, .footnote { display: block; }
 			.control-head .pill { display: inline-block; margin-top: 8px; }
 			.footnote span { display: block; margin-top: 6px; }
@@ -129,20 +143,35 @@
 	<main class="shell">
 		<header class="top">
 			<div>
-				<div class="brand"><span class="brand-mark">⌘</span> OPEN / WORKBENCH · CONTEXT OS</div>
-				<h1>多 Agent 的上下文与能力控制面</h1>
-				<p class="lede">统一纳管<strong>知识、Skills、MCP 与本地凭据</strong>，按任务最小装配。不是另一个聊天客户端，也不是又一个记忆库。</p>
+				<div class="brand"><span class="brand-mark">⌘</span> ctxmoor · CONTEXT OS · v3.0</div>
+				<h1>从能力纳管，到受控执行，再回到证据。</h1>
+				<p class="lede">统一纳管<strong>知识、Skills、MCP 与本地凭据</strong>。每个任务都经过显式授权、版本化预览、短时许可、真实结果与回放；不是另一个聊天客户端。</p>
 				<div class="stats"><span class="stat"><b>01</b>先纳管，再装配</span><span class="stat"><b>02</b>默认拒绝，最小授权</span><span class="stat"><b>03</b>AI 建连接器，确定性运行</span><span class="stat"><b>04</b>加载、拒绝、写回均可回放</span></div>
 			</div>
-			<div class="toolbar"><button class="tool" type="button" id="theme">切换主题</button><button class="tool" type="button" id="reset">查看全局</button></div>
+			<div class="toolbar"><a class="tool" href="#domains-title">模块职责</a><button class="tool" type="button" id="theme">切换主题</button><button class="tool" type="button" id="reset">重置详情</button></div>
 		</header>
 
-		<section class="map" aria-label="系统业务域架构，点击节点查看职责">
+		<section class="closure" aria-labelledby="closure-title">
+			<div class="closure-head">
+				<div><h2 id="closure-title">产品能力闭环总览</h2><p>实线看主链路，安全线看放行条件，虚线看后续知识输入与人工审核提案。</p></div>
+				<a class="tool" href="./architecture-closure.html" target="_blank" rel="noopener">独立打开交互总览</a>
+			</div>
+			<p class="review-note">目标架构 · 待人工审核。S01/S02 的 core 与 daemon 地基已落地；身份/能力运行与业务控制台仍待接线，节点阶段不是上线状态。人类必须经 Better Auth，Owner 口令不能替代登录。</p>
+			<iframe class="closure-frame" src="./architecture-closure.html" title="ctxmoor 产品能力闭环目标架构交互图"></iframe>
+			<div class="closure-grid">
+				<section class="panel"><h3>M1 · 能力纳管闭环</h3><p>登录 → 只读发现 → 固定版本与评测 → 所有者授权 diff → 能力包预览 → Lease → 受控调用 → 成功 / 拒绝证据 → 所有者回放。</p><p><strong>闭合标准：</strong>无微信 / CRM 数据也能完成；复制片段不计激活；越权、撤销、过期与暂停可验证。</p></section>
+				<section class="panel"><h3>M2 · 可信数据闭环</h3><p>来源授权 → Recipe 验证 / 签名 → 确定性采集 → L0 快照 → L1 实体与事件 → 身份 / 词条 / 质量 → L2 证据切片 → 场景包引用 → 修复提案。</p><p><strong>闭合标准：</strong>原始资料和派生知识分开；认证绑定来源版本；新快照不覆盖旧证据；违例报告不偷换事实。</p></section>
+				<section class="panel"><h3>M1 能力申请 / M2 外部行动</h3><p>请求 → 权限与风险 → 必要裁决 → 调度前重验 → 代理执行 → 回执 → 审计与事件 → 状态查询。</p><p><strong>闭合标准：</strong>批准绑定目标与内容；编辑后重新批准；无回执不报成功；结果未知先核对，不盲目重发。外部执行不属于 M1。</p></section>
+				<section class="panel"><h3>M1 指标 / M3 成长闭环</h3><p>运行证据 → taskId 去重 → 失败切片 → 固定用例复评 → 版本 diff → 人工发布 → 受控试用 → 保留或回滚。</p><p><strong>闭合标准：</strong>建议不自动扩大授权、不自动发布 Recipe、不改模型权重；回滚不复活旧许可。</p></section>
+			</div>
+		</section>
+		<h2 class="section-title" id="domains-title">系统域与模块职责</h2>
+		<section class="map" aria-labelledby="domains-title">
 			<section class="lane">
 				<div class="lane-label">01 / Experience</div><h2>所有者与 Agent</h2><p class="lane-desc">人管理策略与风险，已有 Agent 消费任务能力。</p>
 				<button class="node" data-node="owner"><div class="node-kicker">OWNER</div><div class="node-title">个人所有者 / 开发者</div><div class="node-copy">授权 · 选人格 · 审批 · 回放</div></button>
 				<button class="node" data-node="console"><div class="node-kicker">CONSOLE + CLI</div><div class="node-title">控制面工作台</div><div class="node-copy">本机发现、注册、装配与审计</div></button>
-				<button class="node" data-node="agents"><div class="node-kicker">EXISTING AGENTS</div><div class="node-title">Claude Code · Codex · Cursor</div><div class="node-copy">Qoder / OpenClaw / 其他 MCP 客户端</div><div class="node-foot"><span class="tag">适配，不替代</span></div></button>
+				<button class="node" data-node="agents"><div class="node-kicker">EXISTING AGENTS</div><div class="node-title">Qoder · Claude Code · Codex</div><div class="node-copy">M1 三客户端；其他 MCP 客户端后续适配</div><div class="node-foot"><span class="tag">适配，不替代</span></div></button>
 			</section>
 			<section class="lane">
 				<div class="lane-label">02 / Discover</div><h2>发现与能力注册</h2><p class="lane-desc">把散落的 Skills、MCP、来源与凭据句柄变成资产。</p>
@@ -172,24 +201,24 @@
 				<button class="node" data-node="grant"><div class="node-kicker">GRANT GRAPH</div><div class="node-title">AgentGrant + ToolGrant</div><div class="node-copy">Agent × 能力 × 模式 × Scope × TTL</div><div class="node-foot"><span class="tag">默认拒绝</span><span class="tag">只收窄</span></div></button>
 				<button class="node" data-node="vault"><div class="node-kicker">LOCAL TRUST</div><div class="node-title">Vault + Credential Broker</div><div class="node-copy">钥匙串 · 短时句柄 · 轮换 · 撤销</div><div class="node-foot"><span class="tag">0 明文入包</span></div></button>
 				<button class="node compact" data-node="action"><div class="node-title">G1 模板 · G2 标记 · G3 审批</div><div class="node-copy">策略不可由 Agent 自改</div></button>
-				<button class="node compact" data-node="audit"><div class="node-title">动作执行与审计回流</div><div class="node-copy">动作即事件 · traceId · 可回放 / 回滚</div></button>
+				<button class="node compact" data-node="audit"><div class="node-title">动作执行与审计回流</div><div class="node-copy">请求与回执分开 · 只读回放 · 未知结果核对</div></button>
 			</section>
 		</section>
 
 		<section class="control" aria-label="运行时授权交集">
-			<div class="control-head"><div><div class="control-title">运行时不是“已连接”，而是“此刻被允许”</div><p class="control-copy">每次调用实时取交集；上下文、能力、工具、凭据或策略任一不通过，即拒绝并记录。</p></div><span class="pill">EFFECTIVE AUTHORITY</span></div>
-			<div class="formula">effective = contextScope ∩ capabilityGrant ∩ toolGrant ∩ credentialScope ∩ actionPolicy</div>
+			<div class="control-head"><div><div class="control-title">运行时不是“已连接”，而是“此刻被允许”</div><p class="control-copy">每次调度重验有效范围、依赖版本、租约和必要裁决；不适用的依赖不参与，必需授权缺失则拒绝并记录。</p></div><span class="pill">EFFECTIVE AUTHORITY</span></div>
+			<div class="formula">有效范围 = Pack Scope ∩ Capability Scope ∩ 必需工具 Scope ∩ 必需凭据 Scope<br />允许调度 = 身份有效 + Agent 活跃 + 版本有效 + Lease 有效 + 请求在有效范围内 + 策略允许 + 必要批准有效</div><p class="control-copy">工具 / 凭据不适用则不参与；必需但缺失则拒绝。策略是判定谓词，批准不能越过上层授权，Lease 不晚于任一依赖到期时间。</p>
 		</section>
 
 		<div class="bottom">
 			<section class="panel detail" aria-live="polite"><div class="detail-kicker" id="detailKicker">SELECTED COMPONENT</div><h3 id="detailTitle">Context Compiler · 任务级装配</h3><p id="detailCopy">按任务组合最小知识与能力，而不是把全库或全部工具交给 Agent。</p><div class="detail-grid"><div class="detail-item"><span>输入</span><strong id="detailInput">任务、证据、能力、Grant、策略</strong></div><div class="detail-item"><span>输出</span><strong id="detailOutput">带 TTL 与引用的 Context Bundle</strong></div></div></section>
-			<section class="panel"><h3>两条闭环，不相互绑死</h3><p>先验证能力纳管的即时价值，再扩展可信上下文与生态。</p><div class="flow"><span>发现能力</span><i>→</i><span>授权收窄</span><i>→</i><span>阻断 / 回放</span></div><div class="flow" style="margin-top: 9px"><span>AI 生成 Recipe</span><i>→</i><span>沙箱验证</span><i>→</i><span>确定性运行</span><i>→</i><span>修复提案</span></div><div class="audit"><span><i></i>L0 不可变</span><span><i></i>凭据不出本机</span><span><i></i>AI 修复不自动发布</span><span><i></i>高风险必须人工</span></div></section>
+			<section class="panel"><h3>发布门槛：证明状态，不是展示状态</h3><p>完整规则与 11 项闭环验收见架构说明。新模块契约待人工审核，本轮不代表业务实现。</p><div class="flow"><span>未登录拒绝</span><span>无来源可首启</span><span>预览与许可同版本</span><span>撤销后旧调用拒绝</span></div><div class="flow" style="margin-top: 9px"><span>执行前审计</span><span>结果未知先核对</span><span>回放不重执行</span><span>提案不自动扩权</span></div><div class="audit"><span><i></i>原文保留期内不可变</span><span><i></i>凭据不出本机</span><span><i></i>AI 修复不自动发布</span><span><i></i>外部可见走 G3</span></div></section>
 		</div>
-		<footer class="footnote"><span>架构 v2.0 · 2026-12-02 · 本地优先，可自托管</span><span><a href="./architecture.md">架构说明</a> · <a href="./product-judgement.md">总判断</a> · <a href="./prototype/index.html">产品原型</a> · 点击架构节点查看职责</span></footer>
+		<footer class="footnote"><span>架构 v3.0 · 2026-12-05 · 目标设计，待评审 · 本地优先</span><span><a href="./architecture.md">架构说明</a> · <a href="./m1-dispatch.md">22 项能力闭环待办</a> · <a href="./product-backlog.json">44 个执行故事</a> · <a href="./product-judgement.md">总判断</a> · <a href="./prototype/index.html">产品原型</a> · 点击架构节点查看职责</span></footer>
 	</main>
 	<script>
 		const details = {
-			owner: ["所有者", "个人所有者 / 多 Agent 开发者", "平台的最终数据主体与授权人。首版只服务个人域，不引入团队复杂 RBAC。", "任务、风险接受度、授权与审批", "策略、Scope、TTL、人工裁决"],
+			owner: ["所有者", "个人所有者 / 多 Agent 开发者", "平台的最终数据主体与授权人。人类管理必须经 Better Auth 会话与本机绑定校验，Owner 口令仅可选加固，不能替代登录。", "已验证会话、任务、风险接受度", "显式 Scope、TTL、人工裁决"],
 			console: ["EXPERIENCE", "控制面工作台", "提供本机发现、能力注册、任务装配、凭据托管、审批与回放的统一入口。", "本机元数据、资产、策略、任务", "可视化控制与可回放证据"],
 			agents: ["EXTERNAL CONSUMERS", "已有 Agent 与客户端", "适配 Claude Code、Codex、Cursor、Qoder 等；不拥有其对话与执行 Runtime。", "受控 Bundle、RuntimeLease、工具结果", "受治理的请求、动作与运行轨迹"],
 			discovery: ["DISCOVERY", "本机资产发现", "扫描已授权的 Agent 配置、Skills、MCP、OpenAPI 与 CLI。凭据只记录句柄和风险。", "目录、配置、Manifest、描述文档", "资产候选、版本差异、冲突与风险"],
@@ -198,17 +227,17 @@
 			sources: ["SOURCE CANDIDATES", "多来源候选", "优先通用文件与标准协议；浏览器和本地捕获是降级路径，不是默认全量采集。", "文件 / 导出、OpenAPI、MCP、网页", "SourceCandidate 与采集范围"],
 			eval: ["CERTIFICATION", "兼容与安全评测", "能力进入生产前验证引用、口径、提示注入、越权和跨 Agent 兼容。", "SkillPack、McpServer、fixtures", "评估分、限制与发布资格"],
 			connector: ["AI CONNECTOR COMPILER", "Connector Studio", "AI 负责推断与修复；确定性系统负责 Schema、fixtures、幂等、限流与脱敏验证。", "候选来源、样例、认证句柄", "签名、可重放、可回滚 SourceRecipe"],
-			access: ["INGRESS", "C0–C4 分级接入", "P0 只做 C0 通用入口和 C1 标准协议；C2 浏览器后续加入；C3 捕获谨慎兜底。", "已认证 Recipe 与最小凭据", "按契约执行的增量采集"],
+			access: ["INGRESS", "C0–C4 分级接入", "M1 不依赖业务来源；M2 优先文件/导出与标准协议，个人微信与 Cookie 型 OA 只读按条款评审；C2 只读兜底，不默认全量捕获。", "绑定来源版本的已认证 Recipe 与最小凭据", "按契约执行的增量采集与单源降级"],
 			knowledge: ["KNOWLEDGE PLANE", "L0 原样与 L1 规范", "L0 不可变且可回查；L1 将原始数据归一为实体、事件与关系，可重建。", "原始对象、哈希、来源游标", "RawObject、Entity、Event、Evidence"],
 			index: ["KNOWLEDGE SERVICE", "L2 索引、Claim 与时间线", "raw / wiki 分离；检索结果和 Claim 保留引用与取代关系，不覆盖原始证据。", "L1 实体事件、领域词表", "索引、Claim、时间线与引用"],
 			bundle: ["TASK ASSEMBLY", "Context Compiler · 任务级装配", "按任务组合最小知识与能力，而不是把全库或全部工具交给 Agent。", "任务、证据、能力、Grant、策略", "带 TTL 与引用的 Context Bundle"],
 			gateway: ["RUNTIME CONTROL", "Agent Gateway + Runtime Broker", "每次请求都验证 Pack、Grant 和 Lease；阻断超出范围的数据、工具和动作。", "Agent 请求、ContextPack、AgentGrant", "最小数据 / 工具结果或拒绝原因"],
-			lease: ["RUNTIME CONTROL", "RuntimeLease", "一次任务或调用的短时运行许可，绑定 Agent、Pack、Grant 与 TTL，不能转移。", "有效 Pack、Grant、策略与凭据句柄", "可过期、可撤销、可审计的 Lease"],
+			lease: ["RUNTIME CONTROL", "RuntimeLease", "短时许可绑定 Agent、Pack revision 与授权/凭据版本；到期不得晚于任一依赖。预览修改、撤销或版本失效后旧 Lease 不可用。", "有效预览、Pack、Grant、策略与凭据版本", "不可转移、可过期、可撤销的 Lease"],
 			activation: ["EVIDENCE", "Activation Evidence", "记录上下文是否真正加载、引用、拒绝和写回，避免只统计存储与调用量。", "Pack、Grant、Trace、工具结果", "采纳率、引用覆盖、越权阻断与修复指标"],
 			grant: ["TRUST PLANE", "Grant Graph", "以 Agent × 能力 × 模式 × Scope × TTL 记录可收窄授权；工具权限不得超过能力授权。", "能力、Agent、任务、风险等级", "AgentGrant、ToolGrant、撤销与版本"],
 			vault: ["LOCAL TRUST", "Local Vault + Credential Broker", "明文留在系统钥匙串或加密库，Broker 在本地按授权完成调用。", "CredentialBinding、Grant、TTL", "短时句柄、代理执行、轮换证据"],
-			action: ["ACTION GOVERNANCE", "G1 / G2 / G3 行动治理", "G1 模板放行、G2 标记、G3 人工审批。治理等级不可由 Agent 自改。", "动作、目标、证据、风险与策略", "放行、修改、拒绝或审批请求"],
-			audit: ["EVIDENCE LOOP", "动作执行与审计回流", "动作执行写回 L1 并进入审计；拒绝也保留策略、证据与原因。", "ActionRequest、Grant、执行结果", "事件回流、回放、回滚与导出"]
+			action: ["ACTION GOVERNANCE", "G1 / G2 / G3 行动治理", "内部可逆 G1、可回滚系统写入 G2、外部可见/不可逆/敏感 G3；批准绑定具体内容，编辑后重新批准，不能越过上层授权。M1 只裁决能力申请。", "具体请求、内容哈希、范围、策略版本与期限", "批准、编辑、拒绝、过期；M2 增加外部执行"],
+			audit: ["EVIDENCE LOOP", "动作执行与审计回流", "调度前审计失败不执行；调度后以回执为准，无回执或落账不确定进入核对，不盲目重发。回放只读历史，不重新执行。", "请求、裁决、授权快照、真实回执或未知结果", "脱敏事件、拒绝证据、只读回放与受控导出"]
 		};
 		const nodes = Array.from(document.querySelectorAll("[data-node]"));
 		function select(key) {

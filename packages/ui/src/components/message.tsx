@@ -1,4 +1,4 @@
-import { cn } from "@open-workbench/ui/lib/utils";
+import { cn } from "@ctxmoor/ui/lib/utils";
 import * as React from "react";
 
 function MessageGroup({ className, ...props }: React.ComponentProps<"div">) {

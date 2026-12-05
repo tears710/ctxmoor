@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@open-workbench/ui/lib/utils";
+import { cn } from "@ctxmoor/ui/lib/utils";
 import * as React from "react";
 
 function Label({ className, ...props }: React.ComponentProps<"label">) {

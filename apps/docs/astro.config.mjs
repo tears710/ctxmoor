@@ -6,7 +6,7 @@ import { defineConfig } from "astro/config";
 export default defineConfig({
   integrations: [
     starlight({
-      title: "My Docs",
+      title: "Ctxmoor Docs",
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/withastro/starlight" }],
       sidebar: [
         {
@@ -14,7 +14,6 @@ export default defineConfig({
           items: [
             // Each item here is one entry in the navigation menu.
             { label: "Example Guide", slug: "guides/example" },
-            { label: "Open Workbench 工作台", slug: "guides/workbench" },
             { label: "Polar 支付与 PostHog 分析", slug: "guides/billing-analytics" },
           ],
         },

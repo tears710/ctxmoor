@@ -1,9 +1,9 @@
-import type { LookupFunction } from "node:net";
+import { Socket } from "node:net";
 
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool, type PoolConfig } from "pg";
 
-import type { DatabaseConfig } from "./config";
+import { type DatabaseConfig, getDatabaseUrl } from "./config";
 import { lookup } from "./dns-fix";
 import { relations } from "./relations";
 
@@ -16,11 +16,20 @@ export function createDb(
 	env: DatabaseConfig,
 	options: CreateDbOptions = {},
 ) {
-	const poolConfig: PoolConfig & { lookup?: LookupFunction } = {
-		connectionString: env.DATABASE_URL,
+	const poolConfig: PoolConfig = {
+		connectionString: getDatabaseUrl(env),
 	};
 	if (options.neonDnsFix !== false) {
-		poolConfig.lookup = lookup as unknown as LookupFunction;
+		poolConfig.stream = () => {
+			const socket = new Socket();
+			const connect = socket.connect.bind(socket);
+			// pg calls connect(port, host), or connect(path) for Unix sockets.
+			socket.connect = ((port: number | string, host?: string) =>
+				typeof port === "string"
+					? connect(port)
+					: connect({ port, host, lookup })) as typeof socket.connect;
+			return socket;
+		};
 	}
 	const pool = new Pool(poolConfig);
 

@@ -1,0 +1,34 @@
+{
+	"name": "daemon",
+	"private": true,
+	"version": "0.1.0",
+	"type": "module",
+	"scripts": {
+		"dev": "bun run --hot src/index.ts",
+		"start": "bun run src/index.ts",
+		"build": "bun build src/index.ts --target bun --outdir dist --packages external && mkdir -p dist/migrations && cp -R src/db/migrations/. dist/migrations/",
+		"check-types": "tsc --noEmit",
+		"test": "bun test src test",
+		"env:generate": "varlock codegen",
+		"db:generate": "drizzle-kit generate",
+		"db:migrate": "bun run src/db/migrate.ts"
+	},
+	"dependencies": {
+		"@ctxmoor/core": "workspace:*",
+		"@modelcontextprotocol/sdk": "1.32.2",
+		"@hono/trpc-server": "^0.4.2",
+		"@trpc/server": "catalog:",
+		"drizzle-orm": "catalog:",
+		"hono": "^4.13.18",
+		"varlock": "catalog:",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@ctxmoor/config": "workspace:*",
+		"@hono/cli": "1.0.0-rc.9",
+		"@types/bun": "catalog:",
+		"better-auth": "catalog:",
+		"drizzle-kit": "1.0.0-rc.5",
+		"typescript": "catalog:"
+	}
+}

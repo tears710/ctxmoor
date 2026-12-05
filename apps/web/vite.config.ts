@@ -2,32 +2,25 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { varlockVitePlugin } from "@varlock/vite-integration";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 
-export default defineConfig({
-	server: {
-		port: 3001,
-		proxy: {
-			"/pages": { target: "http://localhost:3000", changeOrigin: false },
-			"/assets": { target: "http://localhost:3000", changeOrigin: false },
-			"/data": { target: "http://localhost:3000", changeOrigin: false },
-			"/bridge": { target: "http://localhost:3000", changeOrigin: false },
-			"/media/video": { target: "http://localhost:3000", changeOrigin: false },
-			"/access": { target: "http://localhost:3000", changeOrigin: false },
-			"/logout": { target: "http://localhost:3000", changeOrigin: false },
-			"/workbench": { target: "http://localhost:3000", changeOrigin: false },
+export default defineConfig(({ mode }) => {
+	const env = loadEnv(mode, process.cwd(), ["VITE_AUTH_URL", "VITE_CTXMOOR_DAEMON_URL", "CTXMOOR_DAEMON_AUTH_URL"]);
+	const daemon = env.VITE_CTXMOOR_DAEMON_URL || "http://127.0.0.1:8787";
+	return {
+		server: {
+			port: 3001,
+			proxy: {
+				"/context-api": { target: daemon, changeOrigin: true, rewrite: (path) => path.replace(/^\/context-api/, "") },
+				"/api/auth": { target: daemon, changeOrigin: true, cookieDomainRewrite: "" },
+			},
 		},
-	},
-	resolve: {
-		tsconfigPaths: true,
-	},
-	plugins: [
-		varlockVitePlugin({ ssrInjectMode: "auto-load" }),
-		tailwindcss(),
-		tanstackRouter({
-			target: "react",
-			autoCodeSplitting: true,
-		}),
-		react(),
-	],
+		resolve: { tsconfigPaths: true },
+		plugins: [
+			varlockVitePlugin({ ssrInjectMode: "auto-load" }),
+			tailwindcss(),
+			tanstackRouter({ target: "react", autoCodeSplitting: true }),
+			react(),
+		],
+	};
 });

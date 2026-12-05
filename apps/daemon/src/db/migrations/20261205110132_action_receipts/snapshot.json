@@ -1,0 +1,2607 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "id": "429249e7-5274-4ee8-8233-f4c4ea182a5c",
+  "prevIds": [
+    "d4f6e618-8a49-4a37-bad0-5dc9e25a6852"
+  ],
+  "ddl": [
+    {
+      "name": "action_requests",
+      "entityType": "tables"
+    },
+    {
+      "name": "activation_evidence",
+      "entityType": "tables"
+    },
+    {
+      "name": "agent_clients",
+      "entityType": "tables"
+    },
+    {
+      "name": "agent_grants",
+      "entityType": "tables"
+    },
+    {
+      "name": "audit_events",
+      "entityType": "tables"
+    },
+    {
+      "name": "context_packs",
+      "entityType": "tables"
+    },
+    {
+      "name": "credential_bindings",
+      "entityType": "tables"
+    },
+    {
+      "name": "mcp_servers",
+      "entityType": "tables"
+    },
+    {
+      "name": "owner_bindings",
+      "entityType": "tables"
+    },
+    {
+      "name": "personal_mcp_tokens",
+      "entityType": "tables"
+    },
+    {
+      "name": "runtime_leases",
+      "entityType": "tables"
+    },
+    {
+      "name": "scan_runs",
+      "entityType": "tables"
+    },
+    {
+      "name": "skill_packs",
+      "entityType": "tables"
+    },
+    {
+      "name": "tool_grants",
+      "entityType": "tables"
+    },
+    {
+      "table": "action_requests",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "action_requests",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "action_requests",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "action_requests",
+      "name": "agent_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "action_requests",
+      "name": "action_type",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "action_requests",
+      "name": "target",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "action_requests",
+      "name": "payload_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "action_requests",
+      "name": "result_json",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "action_requests",
+      "name": "payload_hash",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "action_requests",
+      "name": "scopes_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "action_requests",
+      "name": "policy_version",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "action_requests",
+      "name": "risk_level",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "action_requests",
+      "name": "status",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'requested'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "action_requests",
+      "name": "expires_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "action_requests",
+      "name": "idempotency_key",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "action_requests",
+      "name": "decided_by",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "action_requests",
+      "name": "decided_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "activation_evidence",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "activation_evidence",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "activation_evidence",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "activation_evidence",
+      "name": "task_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "activation_evidence",
+      "name": "trace_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "activation_evidence",
+      "name": "pack_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "activation_evidence",
+      "name": "lease_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "activation_evidence",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "activation_evidence",
+      "name": "ref",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "activation_evidence",
+      "name": "result",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "activation_evidence",
+      "name": "occurred_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_clients",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_clients",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_clients",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_clients",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_clients",
+      "name": "name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_clients",
+      "name": "version",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_clients",
+      "name": "config_path",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_clients",
+      "name": "api_key_hash",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_clients",
+      "name": "status",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'active'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_clients",
+      "name": "last_seen_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_grants",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_grants",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_grants",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_grants",
+      "name": "agent_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_grants",
+      "name": "capability_type",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_grants",
+      "name": "capability_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_grants",
+      "name": "mode",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'deny'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_grants",
+      "name": "scopes_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_grants",
+      "name": "expires_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_grants",
+      "name": "status",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'active'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_grants",
+      "name": "version",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "1",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "audit_events",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "audit_events",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "audit_events",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "audit_events",
+      "name": "request_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "audit_events",
+      "name": "actor",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "audit_events",
+      "name": "policy_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'{}'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "audit_events",
+      "name": "authorization_snapshot_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'{}'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "audit_events",
+      "name": "evidence_ref",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "audit_events",
+      "name": "result",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "audit_events",
+      "name": "trace_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "audit_events",
+      "name": "occurred_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "context_packs",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "context_packs",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "context_packs",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "context_packs",
+      "name": "task_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "context_packs",
+      "name": "task",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "context_packs",
+      "name": "revision",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "1",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "context_packs",
+      "name": "preview_fingerprint",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "context_packs",
+      "name": "persona",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "context_packs",
+      "name": "template_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "context_packs",
+      "name": "scopes_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "context_packs",
+      "name": "capability_refs_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "context_packs",
+      "name": "grant_ids_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "context_packs",
+      "name": "policy_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'{}'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "context_packs",
+      "name": "ttl_seconds",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "1800",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "context_packs",
+      "name": "token_budget",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "32000",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "context_packs",
+      "name": "status",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'draft'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "credential_bindings",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "credential_bindings",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "credential_bindings",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "credential_bindings",
+      "name": "provider",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "credential_bindings",
+      "name": "version",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "1",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "credential_bindings",
+      "name": "keychain_service",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "credential_bindings",
+      "name": "keychain_account",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "credential_bindings",
+      "name": "handle_prefix",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "credential_bindings",
+      "name": "scopes_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "credential_bindings",
+      "name": "ttl_seconds",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "1800",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "credential_bindings",
+      "name": "rotation_due_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "credential_bindings",
+      "name": "status",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'active'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "version",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "eval_status",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'untested'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "transport",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "endpoint",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "command_json",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "eval_report_json",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "tools_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "health",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'unknown'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "credential_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "owner_agent_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "status",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'registered'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "owner_bindings",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "owner_bindings",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "owner_bindings",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "owner_bindings",
+      "name": "user_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "personal_mcp_tokens",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "personal_mcp_tokens",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "personal_mcp_tokens",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "personal_mcp_tokens",
+      "name": "user_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "personal_mcp_tokens",
+      "name": "name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "personal_mcp_tokens",
+      "name": "token_hash",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "personal_mcp_tokens",
+      "name": "prefix",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "personal_mcp_tokens",
+      "name": "scopes_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "personal_mcp_tokens",
+      "name": "expires_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "personal_mcp_tokens",
+      "name": "status",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'active'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "personal_mcp_tokens",
+      "name": "last_used_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "agent_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "pack_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "pack_revision",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "grant_ids_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "tool_grant_ids_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "credential_refs_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "dependency_versions_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "scopes_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "token_hash",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "expires_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "status",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'issued'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "used_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "scan_runs",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "scan_runs",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "scan_runs",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "scan_runs",
+      "name": "started_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "scan_runs",
+      "name": "finished_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "scan_runs",
+      "name": "agents_found",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "scan_runs",
+      "name": "skills_found",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "scan_runs",
+      "name": "mcp_found",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "scan_runs",
+      "name": "status",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'running'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "scan_runs",
+      "name": "error",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "scan_runs",
+      "name": "candidates_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "skill_packs",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "skill_packs",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "skill_packs",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "skill_packs",
+      "name": "name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "skill_packs",
+      "name": "version",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "skill_packs",
+      "name": "source_path",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "skill_packs",
+      "name": "manifest_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'{}'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "skill_packs",
+      "name": "eval_report_json",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "skill_packs",
+      "name": "compatible_agents_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "skill_packs",
+      "name": "eval_status",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'untested'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "skill_packs",
+      "name": "status",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'registered'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tool_grants",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tool_grants",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tool_grants",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(CAST(unixepoch('subsec') * 1000 AS INTEGER))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tool_grants",
+      "name": "grant_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tool_grants",
+      "name": "server_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tool_grants",
+      "name": "tool_name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tool_grants",
+      "name": "version",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "1",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tool_grants",
+      "name": "status",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'active'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tool_grants",
+      "name": "mode",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'deny'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tool_grants",
+      "name": "scopes_json",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tool_grants",
+      "name": "expires_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "action_requests",
+      "name": "action_requests_idempotency_unique",
+      "columns": [
+        {
+          "value": "idempotency_key",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "action_requests",
+      "name": "action_requests_agent_idx",
+      "columns": [
+        {
+          "value": "agent_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "activation_evidence",
+      "name": "activation_evidence_task_idx",
+      "columns": [
+        {
+          "value": "task_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "activation_evidence",
+      "name": "activation_evidence_trace_idx",
+      "columns": [
+        {
+          "value": "trace_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "agent_clients",
+      "name": "agent_clients_key_hash_unique",
+      "columns": [
+        {
+          "value": "api_key_hash",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "agent_grants",
+      "name": "agent_grants_agent_idx",
+      "columns": [
+        {
+          "value": "agent_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "audit_events",
+      "name": "audit_events_trace_idx",
+      "columns": [
+        {
+          "value": "trace_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "context_packs",
+      "name": "context_packs_task_idx",
+      "columns": [
+        {
+          "value": "task_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "mcp_servers_name_version_unique",
+      "columns": [
+        {
+          "value": "name",
+          "isExpression": false
+        },
+        {
+          "value": "version",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "personal_mcp_tokens",
+      "name": "personal_mcp_tokens_hash_unique",
+      "columns": [
+        {
+          "value": "token_hash",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "personal_mcp_tokens",
+      "name": "personal_mcp_tokens_owner_idx",
+      "columns": [
+        {
+          "value": "user_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "runtime_leases_token_hash_unique",
+      "columns": [
+        {
+          "value": "token_hash",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "runtime_leases_agent_idx",
+      "columns": [
+        {
+          "value": "agent_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "skill_packs",
+      "name": "skill_packs_name_version_unique",
+      "columns": [
+        {
+          "value": "name",
+          "isExpression": false
+        },
+        {
+          "value": "version",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "tool_grants",
+      "name": "tool_grants_grant_tool_unique",
+      "columns": [
+        {
+          "value": "grant_id",
+          "isExpression": false
+        },
+        {
+          "value": "server_id",
+          "isExpression": false
+        },
+        {
+          "value": "tool_name",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "action_requests",
+      "name": "fk_action_requests_agent_id_agent_clients_id_fk",
+      "columns": [
+        "agent_id"
+      ],
+      "tableTo": "agent_clients",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "agent_grants",
+      "name": "fk_agent_grants_agent_id_agent_clients_id_fk",
+      "columns": [
+        "agent_id"
+      ],
+      "tableTo": "agent_clients",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "fk_mcp_servers_credential_id_credential_bindings_id_fk",
+      "columns": [
+        "credential_id"
+      ],
+      "tableTo": "credential_bindings",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "fk_mcp_servers_owner_agent_id_agent_clients_id_fk",
+      "columns": [
+        "owner_agent_id"
+      ],
+      "tableTo": "agent_clients",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "fk_runtime_leases_agent_id_agent_clients_id_fk",
+      "columns": [
+        "agent_id"
+      ],
+      "tableTo": "agent_clients",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "fk_runtime_leases_pack_id_context_packs_id_fk",
+      "columns": [
+        "pack_id"
+      ],
+      "tableTo": "context_packs",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "tool_grants",
+      "name": "fk_tool_grants_grant_id_agent_grants_id_fk",
+      "columns": [
+        "grant_id"
+      ],
+      "tableTo": "agent_grants",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "tool_grants",
+      "name": "fk_tool_grants_server_id_mcp_servers_id_fk",
+      "columns": [
+        "server_id"
+      ],
+      "tableTo": "mcp_servers",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "action_requests",
+      "name": "action_requests_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "activation_evidence",
+      "name": "activation_evidence_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "agent_clients",
+      "name": "agent_clients_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "agent_grants",
+      "name": "agent_grants_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "audit_events",
+      "name": "audit_events_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "context_packs",
+      "name": "context_packs_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "credential_bindings",
+      "name": "credential_bindings_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "mcp_servers_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "owner_bindings",
+      "name": "owner_bindings_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "personal_mcp_tokens",
+      "name": "personal_mcp_tokens_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "runtime_leases_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "scan_runs",
+      "name": "scan_runs_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "skill_packs",
+      "name": "skill_packs_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "tool_grants",
+      "name": "tool_grants_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "action_requests",
+      "name": "action_requests_risk",
+      "value": "\"risk_level\" IN ('g1', 'g2', 'g3')",
+      "entityType": "checks"
+    },
+    {
+      "table": "action_requests",
+      "name": "action_requests_status",
+      "value": "\"status\" IN ('requested', 'awaiting_approval', 'editing', 'ready', 'executing', 'succeeded', 'failed', 'unknown', 'rejected', 'expired', 'revoked')",
+      "entityType": "checks"
+    },
+    {
+      "table": "action_requests",
+      "name": "action_requests_policy_version",
+      "value": "\"policy_version\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "action_requests",
+      "name": "action_requests_expires",
+      "value": "\"expires_at\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "action_requests",
+      "name": "action_requests_hash",
+      "value": "length(\"payload_hash\") = 64 AND \"payload_hash\" NOT GLOB '*[^0-9a-f]*'",
+      "entityType": "checks"
+    },
+    {
+      "table": "action_requests",
+      "name": "action_requests_payload_json",
+      "value": "json_valid(\"payload_json\") AND json_type(\"payload_json\") = 'object'",
+      "entityType": "checks"
+    },
+    {
+      "table": "action_requests",
+      "name": "action_requests_scopes_json",
+      "value": "json_valid(\"scopes_json\") AND json_type(\"scopes_json\") = 'array'",
+      "entityType": "checks"
+    },
+    {
+      "table": "activation_evidence",
+      "name": "activation_evidence_kind",
+      "value": "\"kind\" IN ('load', 'cite', 'call', 'deny', 'writeback')",
+      "entityType": "checks"
+    },
+    {
+      "table": "agent_clients",
+      "name": "agent_clients_kind",
+      "value": "\"kind\" IN ('qoder', 'claude_code', 'codex')",
+      "entityType": "checks"
+    },
+    {
+      "table": "agent_clients",
+      "name": "agent_clients_status",
+      "value": "\"status\" IN ('active', 'paused')",
+      "entityType": "checks"
+    },
+    {
+      "table": "agent_clients",
+      "name": "agent_clients_key_hash",
+      "value": "\"api_key_hash\" IS NULL OR (length(\"api_key_hash\") = 64 AND \"api_key_hash\" NOT GLOB '*[^0-9a-f]*')",
+      "entityType": "checks"
+    },
+    {
+      "table": "agent_grants",
+      "name": "agent_grants_type",
+      "value": "\"capability_type\" IN ('skill', 'mcp', 'credential')",
+      "entityType": "checks"
+    },
+    {
+      "table": "agent_grants",
+      "name": "agent_grants_mode",
+      "value": "\"mode\" IN ('allow', 'readonly', 'draft', 'deny')",
+      "entityType": "checks"
+    },
+    {
+      "table": "agent_grants",
+      "name": "agent_grants_status",
+      "value": "\"status\" IN ('active', 'revoked')",
+      "entityType": "checks"
+    },
+    {
+      "table": "agent_grants",
+      "name": "agent_grants_version",
+      "value": "\"version\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "agent_grants",
+      "name": "agent_grants_expires",
+      "value": "\"expires_at\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "agent_grants",
+      "name": "agent_grants_scopes_json",
+      "value": "json_valid(\"scopes_json\") AND json_type(\"scopes_json\") = 'array'",
+      "entityType": "checks"
+    },
+    {
+      "table": "audit_events",
+      "name": "audit_events_policy_json",
+      "value": "json_valid(\"policy_json\") AND json_type(\"policy_json\") = 'object'",
+      "entityType": "checks"
+    },
+    {
+      "table": "audit_events",
+      "name": "audit_events_authorization_json",
+      "value": "json_valid(\"authorization_snapshot_json\") AND json_type(\"authorization_snapshot_json\") = 'object'",
+      "entityType": "checks"
+    },
+    {
+      "table": "context_packs",
+      "name": "context_packs_status",
+      "value": "\"status\" IN ('draft', 'preview', 'active', 'expired', 'revoked')",
+      "entityType": "checks"
+    },
+    {
+      "table": "context_packs",
+      "name": "context_packs_revision",
+      "value": "\"revision\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "context_packs",
+      "name": "context_packs_task",
+      "value": "length(trim(\"task\")) > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "context_packs",
+      "name": "context_packs_ttl",
+      "value": "\"ttl_seconds\" > 0 AND \"ttl_seconds\" <= 86400",
+      "entityType": "checks"
+    },
+    {
+      "table": "context_packs",
+      "name": "context_packs_budget",
+      "value": "\"token_budget\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "context_packs",
+      "name": "context_packs_fingerprint",
+      "value": "\"preview_fingerprint\" IS NULL OR (length(\"preview_fingerprint\") = 64 AND \"preview_fingerprint\" NOT GLOB '*[^0-9a-f]*')",
+      "entityType": "checks"
+    },
+    {
+      "table": "context_packs",
+      "name": "context_packs_scopes_json",
+      "value": "json_valid(\"scopes_json\") AND json_type(\"scopes_json\") = 'array'",
+      "entityType": "checks"
+    },
+    {
+      "table": "context_packs",
+      "name": "context_packs_refs_json",
+      "value": "json_valid(\"capability_refs_json\") AND json_type(\"capability_refs_json\") = 'array'",
+      "entityType": "checks"
+    },
+    {
+      "table": "context_packs",
+      "name": "context_packs_grants_json",
+      "value": "json_valid(\"grant_ids_json\") AND json_type(\"grant_ids_json\") = 'array'",
+      "entityType": "checks"
+    },
+    {
+      "table": "context_packs",
+      "name": "context_packs_policy_json",
+      "value": "json_valid(\"policy_json\") AND json_type(\"policy_json\") = 'object'",
+      "entityType": "checks"
+    },
+    {
+      "table": "context_packs",
+      "name": "context_packs_active",
+      "value": "\"status\" != 'active' OR (\"preview_fingerprint\" IS NOT NULL AND json_array_length(\"scopes_json\") > 0 AND json_array_length(\"capability_refs_json\") > 0 AND json_array_length(\"grant_ids_json\") > 0)",
+      "entityType": "checks"
+    },
+    {
+      "table": "credential_bindings",
+      "name": "credential_bindings_version",
+      "value": "\"version\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "credential_bindings",
+      "name": "credential_bindings_ttl",
+      "value": "\"ttl_seconds\" > 0 AND \"ttl_seconds\" <= 86400",
+      "entityType": "checks"
+    },
+    {
+      "table": "credential_bindings",
+      "name": "credential_bindings_status",
+      "value": "\"status\" IN ('active', 'expired', 'revoked')",
+      "entityType": "checks"
+    },
+    {
+      "table": "credential_bindings",
+      "name": "credential_bindings_scopes_json",
+      "value": "json_valid(\"scopes_json\") AND json_type(\"scopes_json\") = 'array'",
+      "entityType": "checks"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "mcp_servers_eval",
+      "value": "\"eval_status\" IN ('untested', 'passed', 'failed')",
+      "entityType": "checks"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "mcp_servers_transport",
+      "value": "\"transport\" IN ('stdio', 'http')",
+      "entityType": "checks"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "mcp_servers_health",
+      "value": "\"health\" IN ('unknown', 'healthy', 'unavailable')",
+      "entityType": "checks"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "mcp_servers_status",
+      "value": "\"status\" IN ('registered', 'deprecated')",
+      "entityType": "checks"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "mcp_servers_tools_json",
+      "value": "json_valid(\"tools_json\") AND json_type(\"tools_json\") = 'array'",
+      "entityType": "checks"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "mcp_servers_command_json",
+      "value": "\"command_json\" IS NULL OR (json_valid(\"command_json\") AND json_type(\"command_json\") = 'object')",
+      "entityType": "checks"
+    },
+    {
+      "table": "mcp_servers",
+      "name": "mcp_servers_connection",
+      "value": "(\"transport\" = 'stdio' AND \"command_json\" IS NOT NULL) OR (\"transport\" = 'http' AND \"endpoint\" IS NOT NULL)",
+      "entityType": "checks"
+    },
+    {
+      "table": "owner_bindings",
+      "name": "owner_bindings_singleton",
+      "value": "\"id\" IS NOT NULL AND \"id\" = 'owner' AND length(trim(\"user_id\")) > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "personal_mcp_tokens",
+      "name": "personal_mcp_tokens_identifier",
+      "value": "\"id\" IS NOT NULL AND length(trim(\"id\")) > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "personal_mcp_tokens",
+      "name": "personal_mcp_tokens_owner",
+      "value": "length(trim(\"user_id\")) > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "personal_mcp_tokens",
+      "name": "personal_mcp_tokens_hash",
+      "value": "length(\"token_hash\") = 64 AND \"token_hash\" NOT GLOB '*[^0-9a-f]*'",
+      "entityType": "checks"
+    },
+    {
+      "table": "personal_mcp_tokens",
+      "name": "personal_mcp_tokens_status",
+      "value": "\"status\" IN ('active', 'revoked')",
+      "entityType": "checks"
+    },
+    {
+      "table": "personal_mcp_tokens",
+      "name": "personal_mcp_tokens_scopes",
+      "value": "json_valid(\"scopes_json\") AND json_type(\"scopes_json\") = 'array' AND json_array_length(\"scopes_json\") > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "runtime_leases_status",
+      "value": "\"status\" IN ('issued', 'active', 'expired', 'revoked')",
+      "entityType": "checks"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "runtime_leases_revision",
+      "value": "\"pack_revision\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "runtime_leases_expires",
+      "value": "\"expires_at\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "runtime_leases_token_hash",
+      "value": "length(\"token_hash\") = 64 AND \"token_hash\" NOT GLOB '*[^0-9a-f]*'",
+      "entityType": "checks"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "runtime_leases_grants_json",
+      "value": "json_valid(\"grant_ids_json\") AND json_type(\"grant_ids_json\") = 'array' AND json_array_length(\"grant_ids_json\") > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "runtime_leases_tools_json",
+      "value": "json_valid(\"tool_grant_ids_json\") AND json_type(\"tool_grant_ids_json\") = 'array'",
+      "entityType": "checks"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "runtime_leases_credentials_json",
+      "value": "json_valid(\"credential_refs_json\") AND json_type(\"credential_refs_json\") = 'array'",
+      "entityType": "checks"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "runtime_leases_versions_json",
+      "value": "json_valid(\"dependency_versions_json\") AND json_type(\"dependency_versions_json\") = 'object'",
+      "entityType": "checks"
+    },
+    {
+      "table": "runtime_leases",
+      "name": "runtime_leases_scopes_json",
+      "value": "json_valid(\"scopes_json\") AND json_type(\"scopes_json\") = 'array' AND json_array_length(\"scopes_json\") > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "scan_runs",
+      "name": "scan_runs_status",
+      "value": "\"status\" IN ('running', 'completed', 'partial', 'failed')",
+      "entityType": "checks"
+    },
+    {
+      "table": "scan_runs",
+      "name": "scan_runs_counts",
+      "value": "\"agents_found\" >= 0 AND \"skills_found\" >= 0 AND \"mcp_found\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "scan_runs",
+      "name": "scan_runs_time",
+      "value": "\"started_at\" >= 0 AND (\"finished_at\" IS NULL OR \"finished_at\" >= \"started_at\")",
+      "entityType": "checks"
+    },
+    {
+      "table": "skill_packs",
+      "name": "skill_packs_eval",
+      "value": "\"eval_status\" IN ('untested', 'passed', 'failed')",
+      "entityType": "checks"
+    },
+    {
+      "table": "skill_packs",
+      "name": "skill_packs_status",
+      "value": "\"status\" IN ('registered', 'deprecated')",
+      "entityType": "checks"
+    },
+    {
+      "table": "skill_packs",
+      "name": "skill_packs_manifest_json",
+      "value": "json_valid(\"manifest_json\") AND json_type(\"manifest_json\") = 'object'",
+      "entityType": "checks"
+    },
+    {
+      "table": "skill_packs",
+      "name": "skill_packs_compatible_json",
+      "value": "json_valid(\"compatible_agents_json\") AND json_type(\"compatible_agents_json\") = 'array'",
+      "entityType": "checks"
+    },
+    {
+      "table": "tool_grants",
+      "name": "tool_grants_version",
+      "value": "\"version\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "tool_grants",
+      "name": "tool_grants_status",
+      "value": "\"status\" IN ('active', 'revoked')",
+      "entityType": "checks"
+    },
+    {
+      "table": "tool_grants",
+      "name": "tool_grants_mode",
+      "value": "\"mode\" IN ('allow', 'readonly', 'draft', 'deny')",
+      "entityType": "checks"
+    },
+    {
+      "table": "tool_grants",
+      "name": "tool_grants_expires",
+      "value": "\"expires_at\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "tool_grants",
+      "name": "tool_grants_scopes_json",
+      "value": "json_valid(\"scopes_json\") AND json_type(\"scopes_json\") = 'array'",
+      "entityType": "checks"
+    }
+  ],
+  "renames": []
+}

@@ -6,7 +6,11 @@ node_modules
 # Build outputs
 dist
 build
+apps/web/src-tauri/target
+apps/web/src-tauri/.cargo
 *.tsbuildinfo
+*.key
+*.sig
 
 # Generated files
 apps/web/src/routeTree.gen.ts

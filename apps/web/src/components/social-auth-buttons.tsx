@@ -1,10 +1,12 @@
-import { Button } from "@open-workbench/ui/components/button";
+import { Button } from "@ctxmoor/ui/components/button";
+import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { captureAnalyticsEvent } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
+import { isTauri } from "@/lib/desktop";
 
 import { GitHubIcon, GoogleIcon } from "./brand-icons";
 
@@ -37,8 +39,35 @@ export default function SocialAuthButtons({
 	callbackURL?: string;
 }) {
 	const [pending, setPending] = useState<SocialProvider | null>(null);
+	const enabled = useQuery({
+		queryKey: ["oauth-providers"],
+		queryFn: async () => {
+			const response = await fetch(
+				isTauri()
+					? "http://127.0.0.1:8787/api/auth/providers"
+					: "/api/auth/providers",
+				{ cache: "no-store" },
+			);
+			if (!response.ok)
+				throw new Error("Social sign-in configuration unavailable");
+			const body: unknown = await response.json();
+			if (
+				!body ||
+				typeof body !== "object" ||
+				!("providers" in body) ||
+				!Array.isArray(body.providers)
+			)
+				throw new Error("Invalid social sign-in configuration");
+			return body.providers.filter(
+				(value): value is SocialProvider =>
+					value === "github" || value === "google",
+			);
+		},
+		retry: false,
+	});
 
 	async function handleSignIn(provider: SocialProvider) {
+		if (!enabled.data?.includes(provider)) return;
 		setPending(provider);
 		try {
 			const { error } = await authClient.signIn.social({
@@ -66,22 +95,24 @@ export default function SocialAuthButtons({
 	return (
 		<div className="space-y-4">
 			<div className="grid gap-2">
-				{providers.map((provider) => (
-					<Button
-						key={provider.id}
-						type="button"
-						variant="outline"
-						size="lg"
-						className="bg-card/40 w-full justify-center gap-2.5"
-						disabled={pending !== null}
-						onClick={() => void handleSignIn(provider.id)}
-					>
-						{provider.icon}
-						{pending === provider.id
-							? "Redirecting…"
-							: `Continue with ${provider.label}`}
-					</Button>
-				))}
+				{providers
+					.filter((provider) => enabled.data?.includes(provider.id))
+					.map((provider) => (
+						<Button
+							key={provider.id}
+							type="button"
+							variant="outline"
+							size="lg"
+							className="bg-card/40 w-full justify-center gap-2.5"
+							disabled={pending !== null}
+							onClick={() => void handleSignIn(provider.id)}
+						>
+							{provider.icon}
+							{pending === provider.id
+								? "Redirecting…"
+								: `Continue with ${provider.label}`}
+						</Button>
+					))}
 			</div>
 			<div className="text-muted-foreground flex items-center gap-3 text-[10px] tracking-[0.18em] uppercase">
 				<span className="bg-border/70 h-px flex-1" />

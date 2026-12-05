@@ -1,10 +1,19 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
-import type { Database } from "@open-workbench/db";
-import * as schema from "@open-workbench/db/schema/auth";
+import type { Database } from "@ctxmoor/db";
+import * as schema from "@ctxmoor/db/schema/auth";
 import { checkout, polar, portal, webhooks } from "@polar-sh/better-auth";
 import { createPolarCore } from "@polar-sh/sdk/2026-10";
 import { betterAuth } from "better-auth";
+import {
+	createAuthMiddleware,
+	getAuthoritativeSessionFromCtx,
+} from "better-auth/api";
 import { admin } from "better-auth/plugins/admin";
+import {
+	ensurePolarCustomer,
+	requireVerifiedBillingUser,
+} from "./polar-customer";
+import { createVerificationEmailSender } from "./verification-email";
 
 export type AuthConfig = {
 	BETTER_AUTH_URL: string;
@@ -15,6 +24,11 @@ export type AuthConfig = {
 	GOOGLE_CLIENT_ID?: string;
 	GOOGLE_CLIENT_SECRET?: string;
 	OAUTH_CALLBACK_BASE_URL?: string;
+	SMTP_HOST?: string;
+	SMTP_PORT?: number;
+	SMTP_USER?: string;
+	SMTP_PASS?: string;
+	SMTP_FROM?: string;
 	POLAR_ACCESS_TOKEN?: string;
 	POLAR_SERVER?: "sandbox" | "production";
 	POLAR_WEBHOOK_SECRET?: string;
@@ -30,20 +44,17 @@ export type PolarWebhookHandlers = Omit<
 
 function createPolarPlugins(
 	env: AuthConfig,
-	webhookHandlers: PolarWebhookHandlers = {},
+	webhookHandlers: PolarWebhookHandlers,
+	client: ReturnType<typeof createPolarCore> | null,
 ) {
-	if (!env.POLAR_ACCESS_TOKEN) return [];
-	const client = createPolarCore({
-		accessToken: env.POLAR_ACCESS_TOKEN,
-		environment: env.POLAR_SERVER ?? "sandbox",
-	});
+	if (!client) return [];
 	const products = env.POLAR_PRODUCT_PRO_ID
 		? [{ productId: env.POLAR_PRODUCT_PRO_ID, slug: "pro" }]
 		: [];
 	return [
 		polar({
 			client,
-			createCustomerOnSignUp: true,
+			createCustomerOnSignUp: false,
 			use: [
 				checkout({
 					products,
@@ -101,13 +112,60 @@ export function createAuth(
 			: {}),
 	};
 
+	const polarClient = env.POLAR_ACCESS_TOKEN
+		? createPolarCore({
+				accessToken: env.POLAR_ACCESS_TOKEN,
+				environment: env.POLAR_SERVER ?? "sandbox",
+			})
+		: null;
+
 	return betterAuth({
 		database: drizzleAdapter(database, {
 			provider: "pg",
 			schema,
 		}),
 		trustedOrigins: [...corsOrigins, ...desktopOrigins, ...extraTrustedOrigins],
-		emailAndPassword: { enabled: true },
+		emailAndPassword: { enabled: true, requireEmailVerification: false },
+		emailVerification: {
+			// Verification is required for billing, not ordinary sign-up/sign-in.
+			sendOnSignUp: false,
+			sendOnSignIn: false,
+			sendVerificationEmail: createVerificationEmailSender(env),
+			afterEmailVerification: async (user) => {
+				if (polarClient) await ensurePolarCustomer(polarClient, user);
+			},
+		},
+		databaseHooks: {
+			user: {
+				create: {
+					after: async (user, context) => {
+						if (
+							polarClient &&
+							context &&
+							user.emailVerified === true &&
+							(context.path.startsWith("/callback/") ||
+								context.path === "/sign-in/social")
+						) {
+							await ensurePolarCustomer(polarClient, user);
+						}
+					},
+				},
+			},
+		},
+		hooks: {
+			before: createAuthMiddleware(async (ctx) => {
+				if (
+					!polarClient ||
+					(ctx.path !== "/checkout" &&
+						ctx.path !== "/customer" &&
+						!ctx.path.startsWith("/customer/"))
+				)
+					return;
+				const session = await getAuthoritativeSessionFromCtx(ctx);
+				const user = requireVerifiedBillingUser(session);
+				await ensurePolarCustomer(polarClient, user);
+			}),
+		},
 		socialProviders,
 		account: {
 			accountLinking: {
@@ -128,6 +186,7 @@ export function createAuth(
 			...createPolarPlugins(
 				{ ...env, CORS_ORIGIN: primaryOrigin },
 				webhookHandlers,
+				polarClient,
 			),
 			admin(),
 		],

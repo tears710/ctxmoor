@@ -1,6 +1,6 @@
-import { Button } from "@open-workbench/ui/components/button";
-import { Input } from "@open-workbench/ui/components/input";
-import { Label } from "@open-workbench/ui/components/label";
+import { Button } from "@ctxmoor/ui/components/button";
+import { Input } from "@ctxmoor/ui/components/input";
+import { Label } from "@ctxmoor/ui/components/label";
 import { useForm } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
 import { UserPlus } from "lucide-react";

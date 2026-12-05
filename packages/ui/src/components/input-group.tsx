@@ -1,9 +1,9 @@
 "use client";
 
-import { Button } from "@open-workbench/ui/components/button";
-import { Input } from "@open-workbench/ui/components/input";
-import { Textarea } from "@open-workbench/ui/components/textarea";
-import { cn } from "@open-workbench/ui/lib/utils";
+import { Button } from "@ctxmoor/ui/components/button";
+import { Input } from "@ctxmoor/ui/components/input";
+import { Textarea } from "@ctxmoor/ui/components/textarea";
+import { cn } from "@ctxmoor/ui/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 

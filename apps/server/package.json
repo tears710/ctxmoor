@@ -1,40 +1,42 @@
 {
-  "name": "server",
-  "type": "module",
-  "main": "src/index.ts",
-  "scripts": {
-    "build": "tsdown",
-    "build:vercel": "mkdir -p .vercel/output/functions/server.func && bun build ./src/vercel-entry.ts --target node --format esm --outfile .vercel/output/functions/server.func/index.mjs --external pg-native && cp vercel/config.json .vercel/output/config.json && cp vercel/server.func.vc-config.json .vercel/output/functions/server.func/.vc-config.json",
-    "check-types": "tsc --noEmit",
-    "compile": "bun build --compile --no-compile-autoload-dotenv --minify --sourcemap --bytecode ./src/index.ts --outfile server",
-    "dev": "bun run --hot src/index.ts",
-    "start": "bun run dist/index.mjs",
-    "env:generate": "varlock codegen",
-    "auth:generate": "varlock run -- bun x auth@latest generate --config src/services.ts --output ../../packages/db/src/schema/auth.ts --yes"
-  },
-  "dependencies": {
-    "@hono/node-server": "^1.19.19",
-    "@ai-sdk/devtools": "^1.0.73",
-    "@ai-sdk/google": "^4.0.118",
-    "@hono/trpc-server": "^0.4.2",
-    "@open-workbench/api": "workspace:*",
-    "@open-workbench/auth": "workspace:*",
-    "@open-workbench/db": "workspace:*",
-    "@open-workbench/workbench": "workspace:*",
-    "@trpc/server": "catalog:",
-    "ai": "catalog:",
-    "better-auth": "catalog:",
-    "evlog": "^2.35.1",
-    "hono": "^4.13.18",
-    "nodemailer": "^10.6.2",
-    "posthog-node": "^6.2.1",
-    "varlock": "catalog:",
-    "zod": "catalog:"
-  },
-  "devDependencies": {
-    "@open-workbench/config": "workspace:*",
-    "@types/bun": "catalog:",
-    "tsdown": "^0.23.7",
-    "typescript": "catalog:"
-  }
+	"name": "server",
+	"version": "0.1.0",
+	"type": "module",
+	"main": "src/index.ts",
+	"scripts": {
+		"build": "tsdown",
+		"build:vercel": "mkdir -p .vercel/output/functions/server.func && bun build ./src/vercel-entry.ts --target node --format esm --outfile .vercel/output/functions/server.func/index.mjs --external pg-native && cp vercel/config.json .vercel/output/config.json && cp vercel/server.func.vc-config.json .vercel/output/functions/server.func/.vc-config.json",
+		"check-types": "tsc --noEmit",
+		"compile": "bun build --compile --no-compile-autoload-dotenv --minify --sourcemap --bytecode ./src/index.ts --outfile server",
+		"dev": "bun run --hot src/index.ts",
+		"start": "bun run dist/index.mjs",
+		"env:generate": "varlock codegen",
+		"auth:generate": "varlock run -- bun x auth@latest generate --config src/services.ts --output ../../packages/db/src/schema/auth.ts --yes"
+	},
+	"dependencies": {
+		"@hono/node-server": "^1.19.19",
+		"@ai-sdk/devtools": "^1.0.73",
+		"@ai-sdk/google": "^4.0.118",
+		"@hono/trpc-server": "^0.4.2",
+		"@ctxmoor/api": "workspace:*",
+		"@ctxmoor/auth": "workspace:*",
+		"@ctxmoor/core": "workspace:*",
+		"@ctxmoor/db": "workspace:*",
+		"@trpc/server": "catalog:",
+		"ai": "catalog:",
+		"better-auth": "catalog:",
+		"drizzle-orm": "catalog:",
+		"evlog": "^2.35.1",
+		"hono": "^4.13.18",
+		"nodemailer": "^10.6.2",
+		"posthog-node": "^6.2.1",
+		"varlock": "catalog:",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@ctxmoor/config": "workspace:*",
+		"@types/bun": "catalog:",
+		"tsdown": "^0.23.7",
+		"typescript": "catalog:"
+	}
 }

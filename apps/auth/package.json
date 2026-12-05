@@ -1,5 +1,6 @@
 {
 	"name": "auth-server",
+	"version": "0.1.0",
 	"private": true,
 	"type": "module",
 	"scripts": {
@@ -10,15 +11,16 @@
 	},
 	"dependencies": {
 		"@hono/node-server": "^1.19.19",
-		"@open-workbench/auth": "workspace:*",
-		"@open-workbench/db": "workspace:*",
+		"@ctxmoor/auth": "workspace:*",
+		"@ctxmoor/core": "workspace:*",
+		"@ctxmoor/db": "workspace:*",
 		"drizzle-orm": "catalog:",
 		"hono": "^4.13.18",
 		"posthog-node": "^6.2.1",
 		"zod": "catalog:"
 	},
 	"devDependencies": {
-		"@open-workbench/config": "workspace:*",
+		"@ctxmoor/config": "workspace:*",
 		"@types/node": "^26.6.6",
 		"typescript": "catalog:"
 	},

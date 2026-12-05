@@ -1,6 +1,6 @@
 ---
 title: Polar 支付与 PostHog 分析
-description: 在 open-workbench 中配置 Polar（sandbox）支付与 PostHog 产品分析。
+description: 在 ctxmoor 中配置 Polar（sandbox）支付与 PostHog 产品分析。
 ---
 
 本项目通过 Better Auth 的 Polar 插件接入支付（checkout / customer portal / webhooks），并在 web 与 server 两侧接入 PostHog。所有凭据都是可选项：未配置时功能自动关闭，不影响其余应用。
@@ -75,9 +75,8 @@ POSTHOG_PROJECT_TOKEN=phc_...
 当前服务端事件：
 
 - `order_paid`、`subscription_active`、`subscription_canceled`、`subscription_revoked`：Polar webhook 计费事件
-- `workbench_page_viewed`：需要登录的 `/pages/*.html` 工作台页面访问，事件属性包含 `path`、`page`、`surface: "workbench"`
 
-web 与 server 统一使用 Better Auth 的 `user.id` 作为 PostHog `distinctId`。工作台静态页的 CSP 禁止外连 PostHog，因此工作台流量在服务端 `apps/server/src/workbench.ts` 捕获；`captureServerEvent()` 也可用于其他业务事件。
+web 与 server 统一使用 Better Auth 的 `user.id` 作为 PostHog `distinctId`。`captureServerEvent()`（`apps/server/src/analytics.ts`）也可用于其他服务端业务事件。
 
 ## 验证
 
@@ -88,5 +87,4 @@ curl -X POST http://localhost:3000/api/auth/polar/webhooks   # 未配 token 时 
 ```
 
 1. 注册或登录一次，确认出现 `sign_up_completed` / `sign_in_completed`，且 PostHog 中人员属性带邮箱与姓名。
-2. 打开 `/workbench` 并在几个页面间切换，确认出现 `workbench_page_viewed`，`page` 与访问的 HTML 文件一致。
-3. 登录 web → `/billing` → 用 Polar sandbox 测试卡 `4242 4242 4242 4242` 完成一笔 checkout，随后确认 `checkout_started`、`checkout_returned`（web）与 `order_paid`（server）。
+2. 登录 web → `/billing` → 用 Polar sandbox 测试卡 `4242 4242 4242 4242` 完成一笔 checkout，随后确认 `checkout_started`、`checkout_returned`（web）与 `order_paid`（server）。

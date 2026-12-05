@@ -27,9 +27,9 @@
       "!**/wrangler.jsonc",
       "!**/.source",
       "!**/convex/_generated",
-      "!apps/workbench",
       "!**/.data",
       "!apps/server/src/env.ts",
+      "!apps/daemon/src/env.ts",
       "!apps/web/src/env.ts",
       "!packages/db/src/env.ts"
     ]

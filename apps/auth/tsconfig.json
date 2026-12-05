@@ -1,5 +1,5 @@
 {
-	"extends": "@open-workbench/config/tsconfig.base.json",
+	"extends": "@ctxmoor/config/tsconfig.base.json",
 	"compilerOptions": {
 		"noEmit": true,
 		"types": ["node"]

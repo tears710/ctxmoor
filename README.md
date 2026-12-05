@@ -1,4 +1,4 @@
-# better-auth
+# ctxmoor
 
 This project was created with [Better-T-Stack](https://github.com/AmanVarshney01/create-better-t-stack), a modern TypeScript stack that combines React, TanStack Router, Hono, TRPC, and more.
 
@@ -18,6 +18,8 @@ This project was created with [Better-T-Stack](https://github.com/AmanVarshney01
 - **Biome** - Linting and formatting
 - **Tauri** - Build native desktop applications
 - **Starlight** - Documentation site with Astro
+- **In-app feedback** - Lightweight form with `requestId` idempotency, automatic runtime diagnostics, and an offline retry queue scoped to the signed-in account
+- **Searchable settings** - Keyword search (English and Chinese) that filters and jumps to account, appearance, version and feedback sections
 
 ## Getting Started
 
@@ -57,16 +59,6 @@ bun run dev
 Open [http://localhost:3001](http://localhost:3001) in your browser to see the web application.
 The API is running at [http://localhost:3000](http://localhost:3000).
 
-## Open Workbench 工作台
-
-`apps/workbench` 是完整移植的零依赖静态工作台（19 页 + 本地桥 + 数据刷新）。服务端托管其静态页并把 `/bridge/*` 反代到本机桥，页面访问走 Better Auth 登录门禁。
-
-- `bun run dev` 会同时启动 web(3001)、server(3000) 与 bridge(8765)
-- 首次使用：`cd apps/workbench && node scripts/init.js`（快照占位），`node scripts/refresh.js`（拉真实数据）
-- 入口：http://localhost:3001/workbench （登录后进入驾驶舱）
-- 测试：`bun run test:workbench`（源项目 1575 项测试随包保留）
-- 详见 docs 站点「Open Workbench 工作台」指南
-
 ## Payments & Analytics
 
 Polar（sandbox）支付与 PostHog 分析均为可选配置：在 `apps/server/.env` 填入 `POLAR_ACCESS_TOKEN` / `POLAR_WEBHOOK_SECRET` / `POLAR_PRODUCT_PRO_ID`，在 `apps/web/.env` 填入 `VITE_POSTHOG_PROJECT_TOKEN`（server 端另有 `POSTHOG_PROJECT_TOKEN`）。登录后访问 `/billing` 使用 checkout 与 customer portal。详见 docs 站点「Polar 支付与 PostHog 分析」指南。
@@ -90,7 +82,7 @@ npx shadcn@latest add accordion dialog popover sheet table -c packages/ui
 Import shared components like this:
 
 ```tsx
-import { Button } from "@open-workbench/ui/components/button";
+import { Button } from "@ctxmoor/ui/components/button";
 ```
 
 ### Add app-specific blocks
@@ -124,6 +116,17 @@ Docker Compose uses the local `./.data/local.db` file. Run `bun run db:push` bef
 
 For more details, see the guide on [Deploying with Docker Compose](https://www.better-t-stack.dev/docs/guides/docker).
 
+## Release & Updates
+
+The product version has a single source: `version` in the root `package.json`. Tauri reads it through `apps/web/src-tauri/tauri.conf.json`, and `bun run version:sync` regenerates `packages/core/src/version.generated.ts` (product, daemon and cloud schema versions) plus the app package versions. `bun run version:check` fails on any drift.
+
+- Compatibility: daemon exposes `GET /version` (`productVersion`, `protocolVersion`, `schemaVersion`, `dbSchemaVersion`, capabilities); server exposes `GET /version`; auth exposes the same fields on `/api/health`. Use `checkCompat` from `@ctxmoor/core` before enabling cross-surface features such as future context sync.
+- Desktop build: `TAURI_SIGNING_PRIVATE_KEY=<path-or-key> bun run --cwd apps/web desktop:build`. The updater pubkey lives in `tauri.conf.json`; the private key and password must never be committed. Requires Rust 1.92+ and the Xcode command line tools. Builds are currently unsigned by Apple (internal testing only) until a Developer ID certificate and notarization are available.
+- Desktop updater behavior: the app checks 30s after launch (jittered ±20%), then hourly; failed checks retry after 15 minutes, and window focus can trigger a check at most every 30 minutes. New versions download and verify in the background; installing asks for confirmation, warns when AI replies or writes are still in flight, and can be snoozed for 30 minutes or skipped (the last 16 skipped versions are remembered locally).
+- Release manifest: `bun run scripts/release-manifest.ts --version <version> --notes "<notes>" [--artifact <platform>=<path>]` writes `dist/release/latest.json` and copies signed artifacts. Upload with `OSS_RELEASE_BUCKET=<bucket> bun run scripts/release-publish.ts` to a dedicated public-read bucket/prefix (default `https://dl.example.com/ctxmoor/latest.json`). Do not put update artifacts behind the password gateway; Tauri cannot complete password prompts.
+- Cloud deploy order: apply expand-only migrations (`bun run db:migrate`) before deploying server/auth, then remove old structures in a later release. Migrations are forward-only; roll back with a Neon branch/PITR and the previous deployment instead of down SQL.
+- Daemon upgrades replace the installed binary. The daemon is not self-updating and refuses to start when its migration history does not match; clients should treat a schema/version mismatch as "upgrade required" instead of writing.
+
 ## Git Hooks and Formatting
 
 - Run checks: `bun run check`
@@ -131,7 +134,7 @@ For more details, see the guide on [Deploying with Docker Compose](https://www.b
 ## Project Structure
 
 ```
-better-auth/
+ctxmoor/
 ├── apps/
 │   ├── web/         # Frontend application (React + TanStack Router)
 │   ├── docs/        # Documentation site (Astro Starlight)
@@ -149,6 +152,8 @@ better-auth/
 - `bun run build`: Build all applications
 - `bun run dev:web`: Start only the web application
 - `bun run dev:server`: Start only the server
+- `bun run dev:daemon`: Start the local M1 daemon on loopback (defaults to port 8787)
+- `bun test packages/core apps/daemon`: Verify M1 contracts, SQLite migrations and isolated HTTP/MCP probes
 - `bun run check-types`: Check TypeScript types across all apps
 - `bun run db:push`: Push schema changes to database
 - `bun run db:generate`: Generate database client/types
@@ -164,6 +169,20 @@ better-auth/
 - `bun run docker:up`: Build and start the Docker Compose stack
 - `bun run docker:logs`: Tail logs from the Docker Compose stack
 - `bun run docker:down`: Stop the Docker Compose stack
+
+## Local M1 Foundation
+
+`packages/core` contains strict metadata contracts, permission intersection/narrowing, risk classification and log redaction. `apps/daemon` owns a separate twelve-table SQLite database and append-only audit migrations; it does not reuse the cloud Postgres data plane.
+
+For an isolated development run from the repo root:
+
+```bash
+CTXMOOR_DAEMON_DATABASE_PATH=:memory: bun run dev:daemon
+```
+
+`/healthz` reports minimal health metadata. Control tRPC calls and `/mcp` currently fail closed: Better Auth owner binding and the real Agent gateway are subsequent M1 tasks, not enabled by a local Owner token. The MCP SDK probe is test-only and does not expose a production tool.
+
+Without an explicit database path, the daemon uses `~/.ctxmoor/ctxmoor.db`. New files are private; existing unversioned or unrelated databases are refused rather than altered. Tests use memory or temporary directories, never real Keychain credentials. The current Hono CLI requires Node hooks unavailable in Bun 1.3.14; HTTP validation uses `app.request()` and real loopback lifecycle tests instead.
 
 ## Better Auth Schema Generation
 

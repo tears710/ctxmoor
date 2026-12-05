@@ -1,0 +1,87 @@
+{
+  "date": "2026-12-05",
+  "scope": "M1 本机能力纳管后端、控制台接线与隔离验证",
+  "status": "backend_verified_ui_and_h1_pending",
+  "productReady": false,
+  "productVersion": "0.1.0",
+  "daemonSchemaVersion": 7,
+  "cloudSchemaVersion": 3,
+  "automaticEvidence": {
+    "repositoryVerification": {
+      "command": "VITE_SERVER_URL=http://127.0.0.1:4344 VITE_AUTH_URL=http://127.0.0.1:4343 VITE_CTXMOOR_DAEMON_URL=http://127.0.0.1:4344 bun run verify",
+      "exitCode": 0,
+      "testsPassed": 693,
+      "testsFailed": 0,
+      "testFiles": 39,
+      "typeTasksPassed": 9,
+      "versionCheck": "passed",
+      "migrationCheck": "passed",
+      "rawOutput": "m1-verify.txt"
+    },
+    "realFrameworkSmoke": {
+      "command": "bun --no-env-file --no-install apps/daemon/test/m1-smoke.ts",
+      "identity": "Real Better Auth with in-memory SQLite and signed session cookies",
+      "transport": "Actual loopback HTTP and MCP SDK",
+      "stepsPassed": 12,
+      "checksPassed": 433,
+      "checksFailed": 0,
+      "rawOutput": "m1-smoke.json"
+    },
+    "staticChecks": {
+      "exitCode": 0,
+      "filesCheckedForErrors": 61,
+      "errors": 0,
+      "warningsRemain": true,
+      "rawOutput": "m1-static.txt"
+    },
+    "compiledDaemonProbe": {
+      "database": ":memory:",
+      "healthStatus": 200,
+      "anonymousControlStatus": 401,
+      "exitCode": 0,
+      "rawOutput": "m1-bundle-probe.json"
+    },
+    "backlog": {
+      "stories": 44,
+      "requirements": 22,
+      "orderedDAG": true
+    }
+  },
+  "securityRegressionsCovered": [
+    "Paused Agents cannot receive newly approved Grants",
+    "Action decision, Grant versions, dependent Lease revocation and audit roll back atomically",
+    "Credential-only Skills do not require unrelated MCP dependencies",
+    "A Skill's declared credential A cannot be replaced by its MCP dependency's credential B",
+    "Exact credential references, versions, Scope intersections and expiry bind preview and Lease validation",
+    "Credential revocation, rotation or expiry invalidates old Leases",
+    "Scope from/to are resource-data windows, not permission expiry",
+    "Human sessions, Agent Keys and owner-bound read-only personal tokens remain separate",
+    "Owner logout revokes local personal tokens and Leases through the auth proxy"
+  ],
+  "browserEvidence": {
+    "devServerStarted": true,
+    "anonymousContextRedirect": "observed /login?next=%2Fcontext",
+    "sessionAndProviderRequests": "observed HTTP 200",
+    "disabledOAuthButtons": "observed absent when server providers list is empty",
+    "fullInteraction": "not_verified",
+    "screenshots": "not_taken",
+    "blocker": "NATIVE_BROWSER_VIEWPORT_UNAVAILABLE; no scripted-click or alternate-browser bypass",
+    "temporaryServers": "stopped"
+  },
+  "manualGates": {
+    "H0": "release_security_review_pending",
+    "H1": "real_clients_keychain_and_real_machine_acceptance_not_executed",
+    "H2": "M2_source_provider_scope_and_terms_not_confirmed",
+    "H3": "controlled_improvement_release_not_started"
+  },
+  "boundaries": [
+    "MCP pack retrieval is actual call/load evidence, not proof of Skill or business-tool execution",
+    "HTTP smoke verifies Lease issuance/revocation and rejected credentials; Lease consumption is tested at the service boundary",
+    "Deterministic capability evaluation does not certify LLM behavior",
+    "Only synthetic data and in-memory secret stores were used for acceptance",
+    "Real OAuth, Qoder/Claude Code/Codex clients and Keychain were not exercised",
+    "M2 encrypted sources, knowledge, identity/Claim lifecycle, business execution/receipts and privacy export remain unimplemented",
+    "M3 fixed-case evaluation, trial and rollback remain unimplemented",
+    "No real business writes, account deletion, git commit/push, deployment or publication were performed"
+  ]
+}

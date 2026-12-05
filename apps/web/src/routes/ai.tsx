@@ -1,24 +1,24 @@
 import { useChat } from "@ai-sdk/react";
-import { Bubble, BubbleContent } from "@open-workbench/ui/components/bubble";
-import { Button } from "@open-workbench/ui/components/button";
+import { Bubble, BubbleContent } from "@ctxmoor/ui/components/bubble";
+import { Button } from "@ctxmoor/ui/components/button";
 import {
 	Empty,
 	EmptyDescription,
 	EmptyHeader,
 	EmptyMedia,
 	EmptyTitle,
-} from "@open-workbench/ui/components/empty";
+} from "@ctxmoor/ui/components/empty";
 import {
 	InputGroup,
 	InputGroupAddon,
 	InputGroupButton,
 	InputGroupTextarea,
-} from "@open-workbench/ui/components/input-group";
+} from "@ctxmoor/ui/components/input-group";
 import {
 	Message,
 	MessageContent as MessageBody,
 	MessageHeader,
-} from "@open-workbench/ui/components/message";
+} from "@ctxmoor/ui/components/message";
 import {
 	MessageScroller,
 	MessageScrollerButton,
@@ -26,13 +26,13 @@ import {
 	MessageScrollerItem,
 	MessageScrollerProvider,
 	MessageScrollerViewport,
-} from "@open-workbench/ui/components/message-scroller";
+} from "@ctxmoor/ui/components/message-scroller";
 import {
 	Tooltip,
 	TooltipContent,
 	TooltipTrigger,
-} from "@open-workbench/ui/components/tooltip";
-import { createFileRoute } from "@tanstack/react-router";
+} from "@ctxmoor/ui/components/tooltip";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { DefaultChatTransport } from "ai";
 import {
 	ArrowUpIcon,
@@ -40,34 +40,73 @@ import {
 	MessageCircleDashedIcon,
 	RotateCwIcon,
 } from "lucide-react";
-import { type FormEvent, type KeyboardEvent, useState } from "react";
+import {
+	type FormEvent,
+	type KeyboardEvent,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
+import { toast } from "sonner";
 import { Streamdown } from "streamdown";
+
+import { registerActivity } from "@/lib/app-activity";
+import { authClient } from "@/lib/auth-client";
+import { shouldSubmitPrompt } from "@/utils/ai-input";
 
 import { ENV } from "../env";
 
 export const Route = createFileRoute("/ai")({
 	component: RouteComponent,
+	beforeLoad: async () => {
+		const { data: session } = await authClient.getSession();
+		if (!session) throw redirect({ to: "/login", search: { next: "/ai" } });
+		return { session };
+	},
 });
 
 function RouteComponent() {
 	const [input, setInput] = useState("");
-	const { messages, sendMessage, status, setMessages } = useChat({
+	const composing = useRef(false);
+	const {
+		messages,
+		sendMessage,
+		status,
+		setMessages,
+		error,
+		regenerate,
+		clearError,
+	} = useChat({
 		transport: new DefaultChatTransport({
-			api: `${ENV.VITE_SERVER_URL}/api/ai`,
+			api: `${ENV.VITE_SERVER_URL.replace(/\/$/, "")}/api/ai`,
+			credentials: "include",
 		}),
+		onError: (error) =>
+			toast.error(error.message || "Failed to get an AI response"),
 	});
 	const isSending = status === "submitted" || status === "streaming";
 
-	const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+	useEffect(() => {
+		if (!isSending) return;
+		return registerActivity();
+	}, [isSending]);
+
+	const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
 		const text = input.trim();
-		if (!text || isSending) return;
-		sendMessage({ text });
+		if (!text || isSending || composing.current) return;
 		setInput("");
+		try {
+			await sendMessage({ text });
+		} catch (error) {
+			toast.error(
+				error instanceof Error ? error.message : "Failed to send message",
+			);
+		}
 	};
 
 	const handlePromptKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-		if (e.key === "Enter" && !e.shiftKey) {
+		if (shouldSubmitPrompt(e, composing.current)) {
 			e.preventDefault();
 			e.currentTarget.form?.requestSubmit();
 		}
@@ -76,6 +115,18 @@ function RouteComponent() {
 	const resetConversation = () => {
 		setInput("");
 		setMessages([]);
+		clearError();
+	};
+
+	const retryResponse = async () => {
+		if (isSending || messages.length === 0) return;
+		try {
+			await regenerate();
+		} catch (error) {
+			toast.error(
+				error instanceof Error ? error.message : "Failed to retry response",
+			);
+		}
 	};
 
 	return (
@@ -122,7 +173,7 @@ function RouteComponent() {
 								<EmptyMedia variant="icon">
 									<MessageCircleDashedIcon />
 								</EmptyMedia>
-								<EmptyTitle>Morning, open-workbench!</EmptyTitle>
+								<EmptyTitle>Morning, ctxmoor!</EmptyTitle>
 								<EmptyDescription>
 									What are we working on today?
 								</EmptyDescription>
@@ -199,6 +250,26 @@ function RouteComponent() {
 				</main>
 				<footer className="glass-nav mx-auto w-full max-w-3xl shrink-0 rounded-2xl px-3 py-3">
 					<div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
+						{error ? (
+							<div
+								role="alert"
+								className="text-destructive flex items-center justify-between gap-3 rounded-xl border border-red-400/20 bg-red-400/[0.06] p-3 text-xs"
+							>
+								<p className="min-w-0 break-words">
+									{error.message || "Failed to get an AI response"}
+								</p>
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									onClick={() => void retryResponse()}
+									disabled={isSending || messages.length === 0}
+								>
+									<RotateCwIcon />
+									Retry
+								</Button>
+							</div>
+						) : null}
 						<form onSubmit={handleSubmit} className="w-full">
 							<InputGroup>
 								<InputGroupTextarea
@@ -206,6 +277,12 @@ function RouteComponent() {
 									value={input}
 									onChange={(e) => setInput(e.target.value)}
 									onKeyDown={handlePromptKeyDown}
+									onCompositionStart={() => {
+										composing.current = true;
+									}}
+									onCompositionEnd={() => {
+										composing.current = false;
+									}}
 									placeholder="Type your message..."
 									className="max-h-32 min-h-14"
 									rows={1}
