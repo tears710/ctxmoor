@@ -112,7 +112,7 @@ function RootComponent() {
 			</ThemeProvider>
 			{import.meta.env.DEV ? (
 				<>
-					<TanStackRouterDevtools position="bottom-left" />
+					<TanStackRouterDevtools position="bottom-right" />
 					<ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
 				</>
 			) : null}

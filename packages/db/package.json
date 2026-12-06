@@ -17,6 +17,11 @@
     "@neondatabase/serverless": "^1.0.2",
     "drizzle-orm": "catalog:",
     "pg": "^8.16.3",
+    "pg-cloudflare": "^1.4.1",
+    "pg-connection-string": "^2.14.1",
+    "pg-pool": "^3.14.0",
+    "pg-protocol": "^1.16.1",
+    "pg-types": "^4.1.0",
     "zod": "catalog:"
   },
   "devDependencies": {

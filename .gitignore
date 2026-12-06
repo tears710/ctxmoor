@@ -65,3 +65,4 @@ temp
 .multica-*.md
 .env*
 !.env.schema
+apps/daemon/.data/
