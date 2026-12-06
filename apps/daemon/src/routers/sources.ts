@@ -1,0 +1,141 @@
+import { scopesSchema } from "@ctxmoor/core";
+import { TRPCError } from "@trpc/server";
+import { z } from "zod";
+import { createCredentialBroker } from "../broker/credential-broker";
+import { discoverLocalTree } from "../services/local-discovery";
+import {
+	assertFetchableUrl,
+	parseCookiePayload,
+	SourceService,
+} from "../services/source-service";
+import { type DaemonContext, domainProcedure, router } from "../trpc/init";
+
+const sourceIdInput = z.object({ id: z.string().min(1) });
+
+const localInput = z.object({
+	name: z.string().min(1).max(120),
+	path: z.string().min(1),
+	extensions: z.array(z.string().min(1)).optional(),
+	scopes: scopesSchema.min(1),
+});
+
+const cookieInput = z.object({
+	name: z.string().min(1).max(120),
+	url: z.string().url(),
+	scopes: scopesSchema.min(1),
+	/** Raw cookie export: JSON array, Netscape cookies.txt, or `a=b; c=d`. */
+	cookies: z.string().min(1),
+	headers: z.record(z.string(), z.string()).optional(),
+	ttlSeconds: z
+		.number()
+		.int()
+		.positive()
+		.max(86400 * 30)
+		.optional(),
+});
+
+function service(ctx: DaemonContext): SourceService {
+	return new SourceService({ db: ctx.db });
+}
+
+function broker(ctx: DaemonContext) {
+	if (!ctx.secrets) {
+		throw new TRPCError({
+			code: "PRECONDITION_FAILED",
+			message: "KEYCHAIN_UNAVAILABLE",
+		});
+	}
+	return createCredentialBroker({ db: ctx.db, store: ctx.secrets });
+}
+
+export const sourcesRouter = router({
+	list: domainProcedure.query(({ ctx }) => service(ctx).list()),
+
+	/** Metadata-only discovery of Desktop / Documents / Downloads. */
+	discoverLocal: domainProcedure.query(() => discoverLocalTree()),
+
+	get: domainProcedure
+		.input(sourceIdInput)
+		.query(({ ctx, input }) => service(ctx).getDto(input.id)),
+
+	documents: domainProcedure
+		.input(
+			sourceIdInput.extend({
+				includeContent: z.boolean().optional(),
+			}),
+		)
+		.query(({ ctx, input }) =>
+			service(ctx)
+				.documents(input.id)
+				.map((document) =>
+					input.includeContent ? document : { ...document, content: "" },
+				),
+		),
+
+	createLocal: domainProcedure.input(localInput).mutation(({ ctx, input }) =>
+		service(ctx).create({
+			kind: "local_file",
+			name: input.name,
+			config: { path: input.path, extensions: input.extensions },
+			scopes: input.scopes,
+		}),
+	),
+
+	createCookie: domainProcedure
+		.input(cookieInput)
+		.mutation(({ ctx, input }) => {
+			assertFetchableUrl(input.url);
+			const parsed = parseCookiePayload(input.cookies);
+			const host = new URL(input.url).hostname
+				.toLowerCase()
+				.replace(/[^a-z0-9._-]/g, "-");
+			const credential = broker(ctx).create({
+				provider: `cookie:${host}`.slice(0, 64),
+				secret: parsed.header,
+				scopes: input.scopes,
+				ttlSeconds: input.ttlSeconds ?? 86400,
+			});
+			return service(ctx).create({
+				kind: "cookie_http",
+				name: input.name,
+				config: {
+					url: input.url,
+					headers: input.headers,
+				},
+				scopes: input.scopes,
+				credentialId: credential.id,
+			});
+		}),
+
+	sync: domainProcedure
+		.input(sourceIdInput)
+		.mutation(async ({ ctx, input }) => {
+			const sources = service(ctx);
+			const source = sources.get(input.id);
+			let cookieHeader: string | null = null;
+			if (source.kind === "cookie_http") {
+				if (!source.credentialId) {
+					throw new TRPCError({
+						code: "PRECONDITION_FAILED",
+						message: "SOURCE_SYNC_FAILED",
+					});
+				}
+				cookieHeader = broker(ctx).getSecret(source.credentialId);
+				if (!cookieHeader) {
+					throw new TRPCError({
+						code: "PRECONDITION_FAILED",
+						message: "CREDENTIAL_REVOKED",
+					});
+				}
+			}
+			return sources.sync(input.id, { cookieHeader });
+		}),
+
+	pause: domainProcedure
+		.input(sourceIdInput)
+		.mutation(({ ctx, input }) => service(ctx).setStatus(input.id, "paused")),
+
+	resume: domainProcedure
+		.input(sourceIdInput)
+		.mutation(({ ctx, input }) => service(ctx).setStatus(input.id, "active")),
+});

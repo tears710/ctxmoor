@@ -1,0 +1,960 @@
+import { isTauri } from "@/lib/desktop";
+import type { ContextSnapshot } from "./mock-data";
+
+/**
+ * Real daemon client for the `/context/*` screens (CTX-8). The daemon exposes
+ * one read-only projection so every screen renders from the same live data;
+ * `VITE_CTXMOOR_DAEMON_URL` points at the loopback daemon.
+ */
+export const DEFAULT_DAEMON_URL = "http://127.0.0.1:8787";
+
+export function daemonUrl(): string {
+	const configured = import.meta.env.VITE_CTXMOOR_DAEMON_URL as
+		| string
+		| undefined;
+	return (configured ?? DEFAULT_DAEMON_URL).replace(/\/$/, "");
+}
+
+/** MCP endpoint the console hands to Agent clients (personal or Agent Keys). */
+export function mcpEndpoint(): string {
+	return `${daemonUrl()}/mcp`;
+}
+
+/** Same-origin proxy in the browser; direct loopback inside the desktop app. */
+function apiBase(): string {
+	return isTauri() ? daemonUrl() : "/context-api";
+}
+
+interface TrpcEnvelope<T> {
+	result?: { data: T };
+	error?: { message?: string; data?: { code?: string } };
+}
+
+export type AgentKind = "qoder" | "claude_code" | "codex";
+
+export interface AgentDto {
+	id: string;
+	kind: AgentKind;
+	name: string;
+	version: string | null;
+	configPath: string | null;
+	status: "active" | "paused";
+	lastSeenAt: number | null;
+	createdAt: number;
+	hasKey: boolean;
+}
+
+export interface AgentSnippet {
+	agentId: string;
+	kind: AgentKind;
+	configPath: string;
+	endpoint: string;
+	snippet: string;
+	maskedKey: string;
+}
+
+export interface IssuedAgentKey {
+	agent: AgentDto;
+	/** Plaintext key; the daemon returns it exactly once. */
+	key: string;
+	snippet: AgentSnippet;
+}
+
+export function isAgentKind(value: unknown): value is AgentKind {
+	return value === "qoder" || value === "claude_code" || value === "codex";
+}
+
+function describeError(body: TrpcEnvelope<unknown> | null, status: number) {
+	const detail = body?.error?.data?.code ?? body?.error?.message ?? "";
+	return `daemon 请求失败（HTTP ${status}）${detail ? ` · ${detail}` : ""}`;
+}
+
+async function trpcRequest<T>(
+	path: string,
+	init: { method: "GET" | "POST"; input?: unknown },
+): Promise<T> {
+	const url = new URL(`${apiBase()}/trpc/${path}`, window.location.origin);
+	if (init.method === "GET") {
+		url.searchParams.set("input", JSON.stringify(init.input ?? {}));
+	}
+	const headers: Record<string, string> = {
+		"content-type": "application/json",
+	};
+	let response: Response;
+	try {
+		response = await fetch(url, {
+			method: init.method,
+			headers,
+			credentials: "include",
+			cache: "no-store",
+			body:
+				init.method === "POST" ? JSON.stringify(init.input ?? {}) : undefined,
+		});
+	} catch {
+		throw new Error(
+			`无法连接本地 daemon（${daemonUrl()}），请确认 \`bun run daemon:dev\` 已启动。`,
+		);
+	}
+	const body = (await response
+		.json()
+		.catch(() => null)) as TrpcEnvelope<T> | null;
+	if (response.status === 401) {
+		if (typeof window !== "undefined") {
+			window.location.assign(
+				`/login?next=${encodeURIComponent(window.location.pathname)}`,
+			);
+		}
+		throw new Error("控制台会话已失效，请重新登录。");
+	}
+	if (response.status === 403) {
+		throw new Error("需要先完成本机 Owner 确认。");
+	}
+	if (!body || body.error || !body.result) {
+		throw new Error(describeError(body, response.status));
+	}
+	return body.result.data;
+}
+
+export interface OwnerStatus {
+	bound: boolean;
+	isOwner: boolean;
+	requiresConfirmation: boolean;
+}
+
+export function fetchOwnerStatus(): Promise<OwnerStatus> {
+	return trpcRequest<OwnerStatus>("owner.status", { method: "GET" });
+}
+
+export function bindOwner(code: string): Promise<OwnerStatus> {
+	return trpcRequest<OwnerStatus>("owner.bind", {
+		method: "POST",
+		input: { code },
+	});
+}
+
+export function fetchDaemonSnapshot(): Promise<ContextSnapshot> {
+	return trpcRequest<ContextSnapshot>("console.snapshot", { method: "GET" });
+}
+
+export function startDaemonScan(): Promise<unknown> {
+	return trpcRequest("scan.start", { method: "POST" });
+}
+
+export function onboardScan(scanId: string): Promise<{
+	scanId: string;
+	report: { agents: number; skills: number; mcp: number; skipped: number };
+	ontology: { entities: number; relations: number; errors: string[] };
+}> {
+	return trpcRequest("scan.onboard", { method: "POST", input: { id: scanId } });
+}
+
+export interface ScanImportSelector {
+	kind: "skill" | "mcp";
+	client: string;
+	name: string;
+	configPath: string | null;
+}
+
+export interface ScanImportResult {
+	scanId: string;
+	report: {
+		imported: { skills: string[]; mcp: string[] };
+		skipped: string[];
+		errors: string[];
+	};
+	ontology: { entities: number; relations: number; errors: string[] };
+}
+
+export function importScanCandidates(
+	scanId: string,
+	candidates: ScanImportSelector[],
+): Promise<ScanImportResult> {
+	return trpcRequest<ScanImportResult>("scan.import", {
+		method: "POST",
+		input: { id: scanId, candidates },
+	});
+}
+
+export function deprecateCapability(
+	capabilityType: "skill" | "mcp",
+	capabilityId: string,
+): Promise<unknown> {
+	return trpcRequest("capabilities.deprecate", {
+		method: "POST",
+		input: { capabilityType, capabilityId },
+	});
+}
+
+export function activateCapability(
+	capabilityType: "skill" | "mcp",
+	capabilityId: string,
+): Promise<unknown> {
+	return trpcRequest("capabilities.activate", {
+		method: "POST",
+		input: { capabilityType, capabilityId },
+	});
+}
+
+export function fetchAgents(): Promise<AgentDto[]> {
+	return trpcRequest<AgentDto[]>("agents.list", { method: "GET" });
+}
+
+export function registerAgent(input: {
+	kind: AgentKind;
+	name: string;
+	version?: string | null;
+	configPath?: string | null;
+}): Promise<AgentDto> {
+	return trpcRequest<AgentDto>("agents.register", {
+		method: "POST",
+		input,
+	});
+}
+
+export function issueAgentKey(agentId: string): Promise<IssuedAgentKey> {
+	return trpcRequest<IssuedAgentKey>("agents.issueKey", {
+		method: "POST",
+		input: { agentId },
+	});
+}
+
+/** Masked snippet for display; the key itself is never returned here. */
+export function fetchAgentSnippet(agentId: string): Promise<AgentSnippet> {
+	return trpcRequest<AgentSnippet>("agents.snippet", {
+		method: "GET",
+		input: { agentId },
+	});
+}
+
+export function pauseAgent(agentId: string): Promise<AgentDto> {
+	return trpcRequest<AgentDto>("agents.pause", {
+		method: "POST",
+		input: { agentId },
+	});
+}
+
+export function resumeAgent(agentId: string): Promise<AgentDto> {
+	return trpcRequest<AgentDto>("agents.resume", {
+		method: "POST",
+		input: { agentId },
+	});
+}
+
+export type PersonalTokenScope = "read" | "write" | "govern";
+
+export interface PersonalTokenDto {
+	id: string;
+	name: string;
+	prefix: string;
+	scopes: PersonalTokenScope[];
+	status: "active" | "revoked";
+	expiresAt: number;
+	lastUsedAt: number | null;
+	createdAt: number;
+}
+
+export interface IssuedPersonalToken {
+	token: PersonalTokenDto;
+	/** Plaintext secret; the daemon returns it exactly once. */
+	secret: string;
+}
+
+export function fetchPersonalTokens(): Promise<PersonalTokenDto[]> {
+	return trpcRequest<PersonalTokenDto[]>("personalTokens.list", {
+		method: "GET",
+	});
+}
+
+export function createPersonalToken(input: {
+	name: string;
+	scope: PersonalTokenScope;
+	expiryDays: 30 | 90 | 365;
+}): Promise<IssuedPersonalToken> {
+	return trpcRequest<IssuedPersonalToken>("personalTokens.create", {
+		method: "POST",
+		input,
+	});
+}
+
+export function revokePersonalToken(id: string): Promise<PersonalTokenDto> {
+	return trpcRequest<PersonalTokenDto>("personalTokens.revoke", {
+		method: "POST",
+		input: { id },
+	});
+}
+
+export type GrantMode = "allow" | "readonly" | "draft" | "deny";
+export type CapabilityType = "skill" | "mcp" | "credential";
+
+export interface PackDto {
+	id: string;
+	task: string;
+	persona: string | null;
+	templateId: string | null;
+	scopes: string[];
+	capabilityRefs: string[];
+	grantIds: string[];
+	ttlSeconds: number;
+	tokenBudget: number;
+	status: "draft" | "preview" | "active" | "expired" | "revoked";
+	activatedAt: number | null;
+	expiresAt: number | null;
+	effectiveScopes: string[];
+	estimatedTokens: number | null;
+	createdAt: number;
+	updatedAt: number;
+}
+
+export interface PackPreviewResult {
+	packId: string;
+	task: string;
+	status: PackDto["status"];
+	packScopes: string[];
+	effectiveScopes: string[];
+	allowed: boolean;
+	estimatedTokens: number;
+	tokenBudget: number;
+	ttlSeconds: number;
+	capabilities: Array<{
+		capabilityType: CapabilityType;
+		capabilityId: string;
+		mode: GrantMode | null;
+		allowed: boolean;
+		scopes: string[];
+		reasons: string[];
+	}>;
+}
+
+export interface GrantDto {
+	id: string;
+	agentId: string;
+	capabilityType: CapabilityType;
+	capabilityId: string;
+	mode: GrantMode;
+	scopes: string[];
+	expiresAt: number | null;
+	status: "active" | "revoked";
+	version: number;
+}
+
+export interface CredentialDto {
+	id: string;
+	provider: string;
+	keychainService: string;
+	keychainAccount: string;
+	handlePrefix: string;
+	scopes: string[];
+	ttlSeconds: number;
+	rotationDueAt: number | null;
+	status: "active" | "revoked";
+}
+
+export interface CreatePackInput {
+	task: string;
+	persona?: string | null;
+	templateId?: string | null;
+	scopes: string[];
+	capabilityRefs?: string[];
+	grantIds?: string[];
+	ttlSeconds?: number;
+	tokenBudget?: number;
+}
+
+export function createPack(input: CreatePackInput): Promise<PackDto> {
+	return trpcRequest<PackDto>("packs.create", { method: "POST", input });
+}
+
+export function previewPack(packId: string): Promise<PackPreviewResult> {
+	return trpcRequest<PackPreviewResult>("packs.preview", {
+		method: "POST",
+		input: { packId },
+	});
+}
+
+export function activatePack(packId: string): Promise<PackDto> {
+	return trpcRequest<PackDto>("packs.activate", {
+		method: "POST",
+		input: { packId },
+	});
+}
+
+export function revokePack(packId: string): Promise<PackDto> {
+	return trpcRequest<PackDto>("packs.revoke", {
+		method: "POST",
+		input: { packId },
+	});
+}
+
+export function upsertGrant(input: {
+	agentId: string;
+	capabilityType: CapabilityType;
+	capabilityId: string;
+	mode: GrantMode;
+	scopes: string[];
+	expiresAt?: number | null;
+}): Promise<GrantDto> {
+	return trpcRequest<GrantDto>("grants.upsert", { method: "POST", input });
+}
+
+export function revokeGrant(id: string): Promise<GrantDto> {
+	return trpcRequest<GrantDto>("grants.revoke", {
+		method: "POST",
+		input: { id },
+	});
+}
+
+export function createCredential(input: {
+	provider: string;
+	secret: string;
+	scopes: string[];
+	ttlSeconds: number;
+}): Promise<CredentialDto> {
+	return trpcRequest<CredentialDto>("credentials.create", {
+		method: "POST",
+		input,
+	});
+}
+
+export function rotateCredential(input: {
+	id: string;
+	secret: string;
+}): Promise<CredentialDto> {
+	return trpcRequest<CredentialDto>("credentials.rotate", {
+		method: "POST",
+		input,
+	});
+}
+
+export function revokeCredential(id: string): Promise<CredentialDto> {
+	return trpcRequest<CredentialDto>("credentials.revoke", {
+		method: "POST",
+		input: { id },
+	});
+}
+
+export function replayAudit(
+	traceId: string,
+): Promise<{ traceId: string; events: ContextSnapshot["audit"] }> {
+	return trpcRequest("audit.replay", { method: "GET", input: { traceId } });
+}
+
+export interface AuditExportPackage {
+	schemaVersion: number;
+	exportedAt: number;
+	audit: ContextSnapshot["audit"];
+	evidence: ContextSnapshot["evidence"];
+}
+
+/** Redacted evidence package for offline review (US-18). */
+export function fetchAuditExport(): Promise<AuditExportPackage> {
+	return trpcRequest("audit.export", { method: "GET", input: {} });
+}
+
+export type ActionStatus =
+	| "pending"
+	| "approved"
+	| "denied"
+	| "executed"
+	| "failed"
+	| "cancelled";
+
+export interface ActionDto {
+	id: string;
+	agentId: string;
+	actionType: string;
+	target: string | null;
+	payload: Record<string, unknown>;
+	riskLevel: "g1" | "g2" | "g3";
+	status: ActionStatus;
+	decidedBy: string | null;
+	decidedAt: number | null;
+	createdAt: number;
+}
+
+export function fetchActions(
+	input: { status?: ActionStatus; agentId?: string; limit?: number } = {},
+): Promise<ActionDto[]> {
+	return trpcRequest("actions.list", { method: "GET", input });
+}
+
+export function decideAction(
+	id: string,
+	decision: "approved" | "denied",
+): Promise<ActionDto> {
+	return trpcRequest("actions.decide", {
+		method: "POST",
+		input: { id, decision },
+	});
+}
+
+/* ------------------------------------------------------------------ */
+/* Sources: local files and cookie-bridged external systems.           */
+/* ------------------------------------------------------------------ */
+
+export type SourceKind = "local_file" | "cookie_http";
+export type SourceStatus = "active" | "paused" | "error";
+
+export interface SourceDto {
+	id: string;
+	kind: SourceKind;
+	name: string;
+	scopes: string[];
+	status: SourceStatus;
+	credentialId: string | null;
+	lastSyncedAt: number | null;
+	lastError: string | null;
+	documentCount: number;
+	configSummary: {
+		path?: string;
+		url?: string;
+		extensions?: string[];
+	};
+	createdAt: number;
+}
+
+export interface SourceDocumentDto {
+	id: string;
+	sourceId: string;
+	path: string;
+	mime: string | null;
+	bytes: number;
+	hash: string;
+	content: string;
+	fetchedAt: number;
+}
+
+export interface SourceSyncReport {
+	sourceId: string;
+	documents: number;
+	removed: number;
+	errors: string[];
+}
+
+export function fetchSources(): Promise<SourceDto[]> {
+	return trpcRequest("sources.list", { method: "GET" });
+}
+
+export type LocalSkipReason =
+	| "sensitive"
+	| "unsupported"
+	| "depth"
+	| "limit"
+	| null;
+
+export interface LocalTreeNode {
+	name: string;
+	path: string;
+	kind: "dir" | "file";
+	ext: string | null;
+	bytes: number | null;
+	ingestable: boolean;
+	skip: LocalSkipReason;
+	children?: LocalTreeNode[];
+}
+
+export interface LocalDiscovery {
+	scannedAt: number;
+	roots: string[];
+	nodes: LocalTreeNode[];
+	files: number;
+	dirs: number;
+	documents: number;
+	skippedSensitive: number;
+	skippedUnsupported: number;
+	truncated: boolean;
+}
+
+/** Metadata-only scan of ~/Desktop, ~/Documents and ~/Downloads. */
+export function discoverLocalTree(): Promise<LocalDiscovery> {
+	return trpcRequest("sources.discoverLocal", { method: "GET" });
+}
+
+export function fetchSourceDocuments(
+	sourceId: string,
+	includeContent = false,
+): Promise<SourceDocumentDto[]> {
+	return trpcRequest("sources.documents", {
+		method: "GET",
+		input: { id: sourceId, includeContent },
+	});
+}
+
+export function createCookieSource(input: {
+	name: string;
+	url: string;
+	scopes: string[];
+	cookies: string;
+	headers?: Record<string, string>;
+	ttlSeconds?: number;
+}): Promise<SourceDto> {
+	return trpcRequest("sources.createCookie", { method: "POST", input });
+}
+
+export function createLocalSource(input: {
+	name: string;
+	path: string;
+	extensions?: string[];
+	scopes: string[];
+}): Promise<SourceDto> {
+	return trpcRequest("sources.createLocal", { method: "POST", input });
+}
+
+export function syncSource(sourceId: string): Promise<SourceSyncReport> {
+	return trpcRequest("sources.sync", {
+		method: "POST",
+		input: { id: sourceId },
+	});
+}
+
+export function pauseSource(sourceId: string): Promise<SourceDto> {
+	return trpcRequest("sources.pause", {
+		method: "POST",
+		input: { id: sourceId },
+	});
+}
+
+export function resumeSource(sourceId: string): Promise<SourceDto> {
+	return trpcRequest("sources.resume", {
+		method: "POST",
+		input: { id: sourceId },
+	});
+}
+
+/* ------------------------------------------------------------------ */
+/* IM channels: provider-specific configs, secrets stay in Keychain.   */
+/* ------------------------------------------------------------------ */
+
+export type ImProvider =
+	| "wechat_official"
+	| "wechat_work"
+	| "dingtalk"
+	| "feishu";
+
+export type ImChannelStatus = "active" | "paused" | "error";
+
+export interface ImChannelDto {
+	id: string;
+	provider: ImProvider;
+	name: string;
+	config: Record<string, unknown>;
+	status: ImChannelStatus;
+	credentialId: string | null;
+	hasSecret: boolean;
+	lastTestedAt: number | null;
+	lastTestOk: boolean | null;
+	lastError: string | null;
+	createdAt: number;
+	updatedAt: number;
+}
+
+export interface ImTestResult {
+	ok: boolean;
+	message: string;
+	testedAt: number;
+}
+
+export interface ImChannelInput {
+	id?: string;
+	provider: ImProvider;
+	name: string;
+	config: Record<string, string>;
+	secrets?: Record<string, string>;
+}
+
+export function fetchImChannels(): Promise<ImChannelDto[]> {
+	return trpcRequest("im.list", { method: "GET" });
+}
+
+export interface ImDetection {
+	provider: ImProvider;
+	label: string;
+	installed: boolean;
+	path: string | null;
+	version: string | null;
+	login: "unknown";
+}
+
+export function detectImClients(): Promise<ImDetection[]> {
+	return trpcRequest("im.detect", { method: "GET" });
+}
+
+export function saveImChannel(input: ImChannelInput): Promise<ImChannelDto> {
+	return trpcRequest("im.upsert", { method: "POST", input });
+}
+
+export function testImChannel(channelId: string): Promise<ImTestResult> {
+	return trpcRequest("im.test", {
+		method: "POST",
+		input: { id: channelId },
+	});
+}
+
+export function setImChannelStatus(
+	channelId: string,
+	status: "active" | "paused",
+): Promise<ImChannelDto> {
+	return trpcRequest("im.setStatus", {
+		method: "POST",
+		input: { id: channelId, status },
+	});
+}
+
+export function removeImChannel(channelId: string): Promise<{ id: string }> {
+	return trpcRequest("im.remove", {
+		method: "POST",
+		input: { id: channelId },
+	});
+}
+
+/* ------------------------------------------------------------------ */
+/* Ontology: deterministic entities, relations and scope filters.      */
+/* ------------------------------------------------------------------ */
+
+export interface OntologyStats {
+	entities: number;
+	relations: number;
+	terms: number;
+	byType: Record<string, number>;
+	documentsScanned: number;
+	businessEntities: number;
+	businessRelations: number;
+	lastBuiltAt: number;
+}
+
+export interface OntologyEntity {
+	id: string;
+	type: string;
+	name: string;
+	aliases: string[];
+	attributes: Record<string, unknown>;
+	scopes: string[];
+	evidenceRef: string | null;
+	sourceId: string | null;
+	documentId: string | null;
+	origin: "auto" | "manual";
+	createdAt: number;
+	updatedAt: number;
+}
+
+export interface OntologyTerm {
+	id: string;
+	kind: "entity" | "relation";
+	name: string;
+	label: string | null;
+	description: string | null;
+	scopes: string[];
+	updatedAt: number;
+}
+
+export async function fetchOntologyTerms(): Promise<OntologyTerm[]> {
+	const rows = await trpcRequest<
+		Array<{
+			id: string;
+			kind: "entity" | "relation";
+			name: string;
+			label: string | null;
+			description: string | null;
+			scopesJson: string;
+			updatedAt: number;
+		}>
+	>("ontology.terms", { method: "GET" });
+	return rows.map((row) => {
+		let scopes: string[] = [];
+		try {
+			const parsed: unknown = JSON.parse(row.scopesJson);
+			if (Array.isArray(parsed)) scopes = parsed.filter((item) => typeof item === "string");
+		} catch {
+			scopes = [];
+		}
+		return { ...row, scopes };
+	});
+}
+
+export function fetchOntologyStats(): Promise<OntologyStats> {
+	return trpcRequest("ontology.stats", { method: "GET" });
+}
+
+export function rebuildOntology(): Promise<
+	OntologyStats & { errors: string[] }
+> {
+	return trpcRequest("ontology.rebuild", { method: "POST" });
+}
+
+export function searchOntology(input: {
+	query?: string;
+	type?: string;
+	limit?: number;
+	scopes?: string[];
+}): Promise<OntologyEntity[]> {
+	return trpcRequest("ontology.search", { method: "GET", input });
+}
+
+export function fetchOntologyExport(): Promise<{
+	version: string;
+	generatedAt: number;
+	jsonld: Record<string, unknown>;
+	shacl: Record<string, unknown>;
+}> {
+	return trpcRequest("ontology.export", { method: "GET" });
+}
+
+export interface BusinessAttribute {
+	name: string;
+	label: string;
+	required?: boolean;
+}
+
+export interface BusinessEntityType {
+	type: string;
+	label: string;
+	description: string;
+	domain: string;
+	attributes: BusinessAttribute[];
+}
+
+export interface BusinessRelationType {
+	type: string;
+	label: string;
+	description: string;
+	domain: string;
+	from: string[];
+	to: string[];
+}
+
+export interface BusinessDomain {
+	id: string;
+	label: string;
+	description: string;
+}
+
+export interface BusinessModel {
+	domains: BusinessDomain[];
+	entityTypes: BusinessEntityType[];
+	relationTypes: BusinessRelationType[];
+}
+
+export interface OntologyRelation {
+	id: string;
+	type: string;
+	fromEntityId: string;
+	toEntityId: string;
+	attributes: Record<string, unknown>;
+	evidenceRef: string | null;
+	origin: "auto" | "manual";
+}
+
+export function fetchBusinessModel(): Promise<BusinessModel> {
+	return trpcRequest("ontology.business.model", { method: "GET" });
+}
+
+export function fetchBusinessGraph(): Promise<{
+	entities: OntologyEntity[];
+	relations: OntologyRelation[];
+}> {
+	return trpcRequest("ontology.business.list", { method: "GET" });
+}
+
+export function createBusinessEntity(input: {
+	type: string;
+	name: string;
+	aliases?: string[];
+	attributes?: Record<string, unknown>;
+	scopes?: string[];
+}): Promise<OntologyEntity> {
+	return trpcRequest("ontology.business.createEntity", {
+		method: "POST",
+		input,
+	});
+}
+
+export function deleteBusinessEntity(id: string): Promise<{ ok: boolean }> {
+	return trpcRequest("ontology.business.deleteEntity", {
+		method: "POST",
+		input: { id },
+	});
+}
+
+export function createBusinessRelation(input: {
+	type: string;
+	from: string;
+	to: string;
+	attributes?: Record<string, unknown>;
+}): Promise<OntologyRelation> {
+	return trpcRequest("ontology.business.createRelation", {
+		method: "POST",
+		input,
+	});
+}
+
+export function deleteBusinessRelation(id: string): Promise<{ ok: boolean }> {
+	return trpcRequest("ontology.business.deleteRelation", {
+		method: "POST",
+		input: { id },
+	});
+}
+
+/* ------------------------------------------------------------------ */
+/* Digital twins: named personas over a context pack.                  */
+/* ------------------------------------------------------------------ */
+
+export interface TwinDto {
+	id: string;
+	name: string;
+	persona: string | null;
+	packId: string | null;
+	scopes: string[];
+	grantIds: string[];
+	status: "active" | "paused";
+	createdAt: number;
+	updatedAt: number;
+}
+
+export interface ResolvedTwin {
+	twinId: string;
+	name: string;
+	persona: string | null;
+	packId: string;
+	scopes: string[];
+	grantIds: string[];
+	capabilities: Array<{
+		id: string;
+		type: CapabilityType;
+		mode: GrantMode;
+		scopes: string[];
+		tools: string[];
+	}>;
+	estimatedTokens: number;
+	tokenBudget: number;
+}
+
+export function fetchTwins(): Promise<TwinDto[]> {
+	return trpcRequest("twins.list", { method: "GET" });
+}
+
+export function resolveTwin(
+	id: string,
+	agentId: string,
+): Promise<ResolvedTwin> {
+	return trpcRequest("twins.resolve", {
+		method: "GET",
+		input: { id, agentId },
+	});
+}
+
+export function createTwin(input: {
+	name: string;
+	persona?: string;
+	packId: string;
+	scopes?: string[];
+	grantIds?: string[];
+}): Promise<TwinDto> {
+	return trpcRequest("twins.create", { method: "POST", input });
+}
+
+export function pauseTwin(id: string): Promise<TwinDto> {
+	return trpcRequest("twins.pause", { method: "POST", input: { id } });
+}
+
+export function resumeTwin(id: string): Promise<TwinDto> {
+	return trpcRequest("twins.resume", { method: "POST", input: { id } });
+}

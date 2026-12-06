@@ -6,12 +6,14 @@
 	"scripts": {
 		"dev": "bun run --hot src/index.ts",
 		"start": "bun run src/index.ts",
-		"build": "bun build src/index.ts --target bun --outdir dist --packages external && mkdir -p dist/migrations && cp -R src/db/migrations/. dist/migrations/",
+		"build": "bun build src/index.ts --target bun --outdir dist --packages external && mkdir -p dist/drizzle && cp -R drizzle/. dist/drizzle/",
 		"check-types": "tsc --noEmit",
-		"test": "bun test src test",
+		"test": "bun test",
 		"env:generate": "varlock codegen",
 		"db:generate": "drizzle-kit generate",
-		"db:migrate": "bun run src/db/migrate.ts"
+		"cli": "bun run bin/ctxmoor.ts",
+		"smoke": "bun run scripts/m1-smoke.ts",
+		"probe": "bun run scripts/foundation-probe.ts"
 	},
 	"dependencies": {
 		"@ctxmoor/core": "workspace:*",

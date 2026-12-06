@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { useEffect, useRef } from "react";
+
 import { AppUpdater } from "@/components/app-updater";
 import { FeedbackOutboxFlusher } from "@/components/feedback-outbox-flusher";
 import Header from "@/components/header";
@@ -29,11 +30,12 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 	head: () => ({
 		meta: [
 			{
-				title: "ctxmoor",
+				title: "ctxmoor · 可信上下文控制台",
 			},
 			{
 				name: "description",
-				content: "ctxmoor is a web application",
+				content:
+					"ctxmoor 把 Agent、Skill、MCP 与本地来源收敛成带证据与作用域的业务本体，并按场景分发给数字分身。",
 			},
 		],
 		links: [
@@ -51,6 +53,7 @@ function RootComponent() {
 	const pathname = useRouterState({
 		select: (state) => state.location.pathname,
 	});
+	const isConsole = pathname.startsWith("/context");
 	const mainRef = useRef<HTMLElement>(null);
 
 	useEffect(() => {
@@ -77,7 +80,7 @@ function RootComponent() {
 			<HeadContent />
 			<ThemeProvider
 				attribute="class"
-				defaultTheme="dark"
+				defaultTheme="light"
 				disableTransitionOnChange
 				storageKey="vite-ui-theme"
 			>
@@ -87,12 +90,18 @@ function RootComponent() {
 						<div className="ambient-orb ambient-orb-cyan" />
 						<div className="ambient-orb ambient-orb-violet" />
 					</div>
-					<div className="relative z-20 shrink-0">
-						<Header />
-					</div>
+					{!isConsole ? (
+						<div className="relative z-20 shrink-0">
+							<Header />
+						</div>
+					) : null}
 					<main
 						ref={mainRef}
-						className="relative z-10 min-h-0 flex-1 overflow-y-auto"
+						className={
+							isConsole
+								? "relative z-10 min-h-0 flex-1 overflow-hidden"
+								: "relative z-10 min-h-0 flex-1 overflow-y-auto"
+						}
 					>
 						<Outlet />
 					</main>

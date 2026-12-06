@@ -1,0 +1,363 @@
+import { Link, useRouterState } from "@tanstack/react-router";
+import {
+	ArrowUpRight,
+	Check,
+	ChevronDown,
+	Globe,
+	HelpCircle,
+	History,
+	Keyboard,
+	LogOut,
+	MessageSquare,
+	Monitor,
+	Moon,
+	Palette,
+	Sun,
+	User,
+} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+
+import { useTheme } from "@/components/theme-provider";
+import { authClient } from "@/lib/auth-client";
+
+import { Modal } from "./dialog";
+
+const THEME_LABEL: Record<string, string> = {
+	system: "跟随系统",
+	light: "浅色",
+	dark: "深色",
+};
+
+export function initialsOf(
+	name?: string | null,
+	email?: string | null,
+): string {
+	const source = name?.trim() || email?.trim() || "U";
+	const parts = source.split(/[\s@._-]+/).filter(Boolean);
+	const letters = parts.slice(0, 2).map((part) => part.charAt(0));
+	return letters.join("").toUpperCase() || "U";
+}
+
+export function ConsoleUserMenu({
+	variant = "rail",
+	className,
+	active,
+}: {
+	variant?: "rail" | "chip";
+	className?: string;
+	active?: boolean;
+}) {
+	const { data } = authClient.useSession();
+	const user = data?.user;
+	const { theme, setTheme } = useTheme();
+	const pathname = useRouterState({
+		select: (state) => state.location.pathname,
+	});
+
+	const triggerRef = useRef<HTMLButtonElement>(null);
+	const panelRef = useRef<HTMLDivElement>(null);
+	const [open, setOpen] = useState(false);
+	const [themeOpen, setThemeOpen] = useState(false);
+	const [languageOpen, setLanguageOpen] = useState(false);
+	const [shortcutsOpen, setShortcutsOpen] = useState(false);
+	const [signingOut, setSigningOut] = useState(false);
+	const [position, setPosition] = useState<{
+		left: number;
+		top?: number;
+		bottom?: number;
+	} | null>(null);
+
+	const place = useCallback(() => {
+		const rect = triggerRef.current?.getBoundingClientRect();
+		if (!rect) return;
+		const width = 272;
+		if (variant === "rail") {
+			setPosition({
+				left: rect.right + 10,
+				bottom: Math.max(8, window.innerHeight - rect.bottom),
+			});
+			return;
+		}
+		const left = Math.max(
+			8,
+			Math.min(rect.right - width, window.innerWidth - width - 8),
+		);
+		setPosition({ left, top: rect.bottom + 6 });
+	}, [variant]);
+
+	const close = useCallback(() => {
+		setOpen(false);
+		setThemeOpen(false);
+		setLanguageOpen(false);
+	}, []);
+
+	useEffect(() => {
+		if (open) place();
+	}, [open, place]);
+
+	useEffect(() => {
+		if (!open) return;
+		const onPointerDown = (event: PointerEvent) => {
+			const target = event.target as Node;
+			if (panelRef.current?.contains(target)) return;
+			if (triggerRef.current?.contains(target)) return;
+			close();
+		};
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") close();
+		};
+		const onResize = () => place();
+		document.addEventListener("pointerdown", onPointerDown);
+		document.addEventListener("keydown", onKeyDown);
+		window.addEventListener("resize", onResize);
+		return () => {
+			document.removeEventListener("pointerdown", onPointerDown);
+			document.removeEventListener("keydown", onKeyDown);
+			window.removeEventListener("resize", onResize);
+		};
+	}, [open, close, place]);
+
+	useEffect(() => {
+		close();
+	}, [pathname, close]);
+
+	const signOut = async () => {
+		setSigningOut(true);
+		await authClient.signOut();
+		window.location.replace("/login");
+	};
+
+	const name = user?.name?.trim() || "未登录";
+	const email = user?.email ?? "";
+	const themeLabel = THEME_LABEL[theme ?? "system"] ?? "跟随系统";
+
+	const trigger =
+		variant === "rail" ? (
+			<button
+				ref={triggerRef}
+				type="button"
+				className="ctx-rail-avatar"
+				aria-haspopup="menu"
+				aria-expanded={open}
+				aria-label={`个人中心 · ${name}`}
+				title="个人中心"
+				data-active={open || active}
+				onClick={() => (open ? close() : setOpen(true))}
+			>
+				{initialsOf(user?.name, user?.email)}
+			</button>
+		) : (
+			<button
+				ref={triggerRef}
+				type="button"
+				className={className ?? "ctx-user-chip"}
+				aria-haspopup="menu"
+				aria-expanded={open}
+				aria-label={`个人中心 · ${name}`}
+				onClick={() => (open ? close() : setOpen(true))}
+			>
+				<span className="ctx-rail-avatar">
+					{initialsOf(user?.name, user?.email)}
+				</span>
+				<span className="truncate">{name}</span>
+			</button>
+		);
+
+	return (
+		<>
+			{trigger}
+			{position ? (
+				<div
+					ref={panelRef}
+					role="menu"
+					aria-label="个人菜单"
+					className="umenu"
+					data-align={variant === "chip" ? "right" : undefined}
+					data-open={open}
+					style={position}
+				>
+					<div className="umenu-head">
+						<span className="umenu-avatar">
+							{initialsOf(user?.name, user?.email)}
+						</span>
+						<div className="umenu-id">
+							<div className="umenu-name">{name}</div>
+							<div className="umenu-mail">{email || "未绑定邮箱"}</div>
+						</div>
+					</div>
+					<Link
+						to="/context/account/profile"
+						role="menuitem"
+						className="umenu-item"
+					>
+						<User className="size-4" strokeWidth={1.8} />
+						<span>个人资料</span>
+					</Link>
+					<button
+						type="button"
+						role="menuitem"
+						className="umenu-item"
+						aria-expanded={themeOpen}
+						onClick={() => setThemeOpen((value) => !value)}
+					>
+						<Palette className="size-4" strokeWidth={1.8} />
+						<span>主题</span>
+						<span className="umenu-value">{themeLabel}</span>
+						<ChevronDown className="umenu-caret size-3.5" />
+					</button>
+					<div className="umenu-sub" data-open={themeOpen}>
+						{[
+							{ id: "system", label: "跟随系统", icon: Monitor },
+							{ id: "light", label: "浅色", icon: Sun },
+							{ id: "dark", label: "深色", icon: Moon },
+						].map((option) => {
+							const Icon = option.icon;
+							const active = (theme ?? "system") === option.id;
+							return (
+								<button
+									key={option.id}
+									type="button"
+									role="menuitemradio"
+									aria-checked={active}
+									data-active={active}
+									className="umenu-item"
+									onClick={() => {
+										setTheme(option.id);
+										toast.success(`已切换到${option.label}`);
+									}}
+								>
+									<Icon className="size-3.5" strokeWidth={1.8} />
+									<span>{option.label}</span>
+									<Check className="umenu-check size-3.5" />
+								</button>
+							);
+						})}
+					</div>
+					<button
+						type="button"
+						role="menuitem"
+						className="umenu-item"
+						aria-expanded={languageOpen}
+						onClick={() => setLanguageOpen((value) => !value)}
+					>
+						<Globe className="size-4" strokeWidth={1.8} />
+						<span>语言</span>
+						<span className="umenu-value">简体中文</span>
+						<ChevronDown className="umenu-caret size-3.5" />
+					</button>
+					<div className="umenu-sub" data-open={languageOpen}>
+						<button
+							type="button"
+							role="menuitemradio"
+							aria-checked="true"
+							data-active="true"
+							className="umenu-item"
+							onClick={() => toast.success("界面语言已设为简体中文")}
+						>
+							<Check className="size-3.5" />
+							<span>简体中文</span>
+						</button>
+						<button
+							type="button"
+							role="menuitemradio"
+							aria-checked="false"
+							disabled
+							className="umenu-item"
+						>
+							<Globe className="size-3.5" />
+							<span>English</span>
+							<span className="umenu-value">规划</span>
+						</button>
+					</div>
+					<button
+						type="button"
+						role="menuitem"
+						className="umenu-item"
+						onClick={() => {
+							close();
+							setShortcutsOpen(true);
+						}}
+					>
+						<Keyboard className="size-4" strokeWidth={1.8} />
+						<span>快捷键</span>
+						<span className="umenu-value">⇧ ?</span>
+					</button>
+					<div className="umenu-sep" />
+					<button
+						type="button"
+						role="menuitem"
+						className="umenu-item"
+						onClick={() => toast.info("帮助文档将在 M2 随部署包发布")}
+					>
+						<HelpCircle className="size-4" strokeWidth={1.8} />
+						<span>帮助文档</span>
+						<ArrowUpRight className="umenu-ext size-3.5" />
+					</button>
+					<button
+						type="button"
+						role="menuitem"
+						className="umenu-item"
+						onClick={() => toast.info("更新日志将在 M2 随部署包发布")}
+					>
+						<History className="size-4" strokeWidth={1.8} />
+						<span>更新日志</span>
+						<ArrowUpRight className="umenu-ext size-3.5" />
+					</button>
+					<button
+						type="button"
+						role="menuitem"
+						className="umenu-item"
+						onClick={() => toast.info("社区入口尚未开放")}
+					>
+						<MessageSquare className="size-4" strokeWidth={1.8} />
+						<span>社区</span>
+						<ArrowUpRight className="umenu-ext size-3.5" />
+					</button>
+					<div className="umenu-sep" />
+					<button
+						type="button"
+						role="menuitem"
+						className="umenu-item is-danger"
+						disabled={signingOut}
+						onClick={signOut}
+					>
+						<LogOut className="size-4" strokeWidth={1.8} />
+						<span>{signingOut ? "正在退出…" : "退出登录"}</span>
+					</button>
+				</div>
+			) : null}
+			<Modal
+				open={shortcutsOpen}
+				onClose={() => setShortcutsOpen(false)}
+				title="键盘快捷键"
+				description="快捷键在控制台全局生效；浮层按 Esc 关闭。"
+			>
+				<div className="space-y-1">
+					{[
+						{ label: "打开命令面板", keys: ["⌘", "K"] },
+						{ label: "关闭当前浮层", keys: ["Esc"] },
+						{ label: "快捷键帮助", keys: ["⇧", "?"] },
+					].map((row) => (
+						<div
+							key={row.label}
+							className="flex items-center justify-between py-1.5 text-[12.5px]"
+						>
+							<span>{row.label}</span>
+							<span className="text-muted-foreground flex items-center gap-1 font-mono text-[11px]">
+								{row.keys.map((key) => (
+									<kbd
+										key={key}
+										className="border-border bg-muted rounded border px-1.5 py-0.5"
+									>
+										{key}
+									</kbd>
+								))}
+							</span>
+						</div>
+					))}
+				</div>
+			</Modal>
+		</>
+	);
+}

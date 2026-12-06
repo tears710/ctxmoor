@@ -1,0 +1,16 @@
+model = "gpt-5-codex"
+
+[mcp_servers.docs]
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-docs"]
+enabled = true
+
+[mcp_servers.docs.env]
+DOCS_ROOT = "placeholder-not-a-secret"
+
+[mcp_servers.remote-notes]
+url = "http://127.0.0.1:7334/mcp"
+enabled = false
+
+[mcp_servers.remote-notes.headers]
+X-Workspace = "fixture"

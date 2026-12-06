@@ -1,239 +1,256 @@
-import { z } from "zod";
-import {
-	type ActionInput,
-	ActionInputSchema,
-	type CapabilityDependencies,
-	CapabilityDependenciesSchema,
-	EpochMsSchema,
-	type Grant,
-	type GrantMode,
-	GrantSchema,
-	type Policy,
-	PolicySchema,
-	type RiskLevel,
-	type Scope,
-	type ScopeAction,
-	ScopesSchema,
-	type ToolGrant,
-	ToolGrantSchema,
-} from "./schema";
+import type { GrantMode, GrantStatus, RiskLevel, Scope } from "./schema";
 
-export type EffectiveGrantInput = CapabilityDependencies & {
+/**
+ * Structural grant shape accepted by the pure policy functions. Mirrors the
+ * `agent_grants` / `tool_grants` rows from spec §5 without depending on zod.
+ */
+export interface GrantSnapshot {
+	mode: GrantMode;
+	scopes: Scope[];
+	expiresAt?: number | null;
+	status?: GrantStatus;
+}
+
+/** Policy-level allow list. An empty list is deny-all (spec §6.1). */
+export interface ActionPolicy {
+	scopes: Scope[];
+	deny?: boolean;
+}
+
+export interface EffectiveGrantInput {
 	packScopes: Scope[];
-	capabilityGrant: Grant;
-	toolGrant?: ToolGrant;
+	capabilityGrant: GrantSnapshot;
+	toolGrant?: GrantSnapshot;
+	/** Present for credential-backed capabilities; an empty list denies. */
 	credentialScope?: Scope[];
-	actionPolicy: Policy;
-	now: number;
-};
+	actionPolicy: ActionPolicy;
+	/** Injectable clock so tests stay deterministic. */
+	now?: number;
+}
 
-export type EffectiveGrant = {
+export interface EffectiveGrant {
 	allowed: boolean;
 	scopes: Scope[];
 	reasons: string[];
+}
+
+export type ActionTargetScope = "internal" | "system" | "external";
+
+export interface ActionInput {
+	actionType: string;
+	targetScope?: ActionTargetScope;
+	writesSystem?: boolean;
+	reversible?: boolean;
+	externallyVisible?: boolean;
+	sensitive?: boolean;
+}
+
+function covers(parent: Scope, child: Scope): boolean {
+	return child === parent || child.startsWith(`${parent}:`);
+}
+
+/** Public form of the hierarchy test; `parent` grants everything under it. */
+export function coverScope(parent: Scope, child: Scope): boolean {
+	return covers(parent, child);
+}
+
+/**
+ * Row/object level visibility for entities and documents. An untagged object
+ * is visible to every reader; a tagged object needs at least one matching
+ * grant scope (labels are alternative access categories, not cumulative).
+ */
+export function scopeVisible(allowed: Scope[], objectScopes: Scope[]): boolean {
+	if (objectScopes.length === 0) {
+		return true;
+	}
+	return objectScopes.some((required) =>
+		allowed.some((grant) => covers(grant, required)),
+	);
+}
+
+const MODE_RANK: Record<GrantMode, number> = {
+	deny: 0,
+	readonly: 1,
+	draft: 2,
+	allow: 3,
 };
 
-const EffectiveGrantInputSchema = CapabilityDependenciesSchema.extend({
-	packScopes: ScopesSchema,
-	capabilityGrant: GrantSchema,
-	toolGrant: z.unknown().optional(),
-	credentialScope: z.unknown().optional(),
-	actionPolicy: PolicySchema,
-	now: EpochMsSchema,
-});
-
-const modeActions: Record<GrantMode, ScopeAction[]> = {
-	allow: ["read", "draft", "request", "write", "delete", "send"],
-	readonly: ["read"],
-	draft: ["read", "draft", "request"],
-	deny: [],
-};
-
-function intersectIds(left: string[], right: string[]): string[] {
-	if (left.includes("*"))
-		return right.includes("*") ? ["*"] : [...new Set(right)];
-	if (right.includes("*")) return [...new Set(left)];
-	return [...new Set(left.filter((id) => right.includes(id)))];
-}
-
-function intersectScope(left: Scope, right: Scope): Scope | undefined {
-	const resourceType =
-		left.resourceType === "*"
-			? right.resourceType
-			: right.resourceType === "*" || left.resourceType === right.resourceType
-				? left.resourceType
-				: undefined;
-	if (resourceType === undefined) return undefined;
-
-	const resourceIds = intersectIds(left.resourceIds, right.resourceIds);
-	const actions = [
-		...new Set(left.actions.filter((action) => right.actions.includes(action))),
-	];
-	const from = Math.max(
-		left.from ?? Number.NEGATIVE_INFINITY,
-		right.from ?? Number.NEGATIVE_INFINITY,
-	);
-	const to = Math.min(
-		left.to ?? Number.POSITIVE_INFINITY,
-		right.to ?? Number.POSITIVE_INFINITY,
-	);
-	if (resourceIds.length === 0 || actions.length === 0 || from >= to)
-		return undefined;
-
-	return {
-		resourceType,
-		resourceIds,
-		actions,
-		...(from === Number.NEGATIVE_INFINITY ? {} : { from }),
-		...(to === Number.POSITIVE_INFINITY ? {} : { to }),
-	};
-}
-
-function intersectScopes(left: Scope[], right: Scope[]): Scope[] {
-	return left.flatMap((scope) =>
-		right.flatMap((other) => {
-			const intersection = intersectScope(scope, other);
-			return intersection ? [intersection] : [];
-		}),
+/** Most permissive mode when several grants back one capability. */
+export function resolveMode(modes: GrantMode[]): GrantMode {
+	return modes.reduce<GrantMode>(
+		(best, mode) => (MODE_RANK[mode] > MODE_RANK[best] ? mode : best),
+		"deny",
 	);
 }
 
-function constrainActions(
-	scopes: Scope[],
-	allowedActions: ScopeAction[],
-): Scope[] {
-	return scopes.flatMap((scope) => {
-		const actions = [
-			...new Set(
-				scope.actions.filter((action) => allowedActions.includes(action)),
-			),
-		];
-		return actions.length ? [{ ...scope, actions }] : [];
-	});
-}
-
-function grantReasons(grant: ToolGrant, prefix: string, now: number): string[] {
-	const reasons: string[] = [];
-	if (grant.status === "revoked") reasons.push(`${prefix}_revoked`);
-	if (grant.expiresAt <= now) reasons.push(`${prefix}_expired`);
-	if (grant.mode === "deny") reasons.push(`${prefix}_denied`);
-	if (grant.scopes.length === 0) reasons.push(`${prefix}_empty_scopes`);
-	return reasons;
-}
-
-export function effectiveGrant(input: EffectiveGrantInput): EffectiveGrant {
-	const parsed = EffectiveGrantInputSchema.safeParse(input);
-	if (!parsed.success)
-		return { allowed: false, scopes: [], reasons: ["invalid_input"] };
-
-	const {
-		packScopes,
-		capabilityGrant,
-		toolRequired,
-		credentialRequired,
-		actionPolicy,
-		now,
-	} = parsed.data;
-	const reasons = grantReasons(capabilityGrant, "capability", now);
-	if (packScopes.length === 0) reasons.push("pack_empty_scopes");
-	if (actionPolicy.allowedActions.length === 0)
-		reasons.push("policy_empty_actions");
-
-	let toolGrant: ToolGrant | undefined;
-	if (toolRequired) {
-		if (input.toolGrant === undefined) {
-			reasons.push("missing_tool_grant");
-		} else {
-			const tool = ToolGrantSchema.safeParse(input.toolGrant);
-			if (!tool.success) reasons.push("invalid_tool_grant");
-			else {
-				toolGrant = tool.data;
-				reasons.push(...grantReasons(toolGrant, "tool", now));
-			}
-		}
+/**
+ * Maps grant mode onto action risk. `readonly` never writes; `draft` lets only
+ * G1 internal reversible actions through without human approval.
+ */
+export function modeAllowsAction(mode: GrantMode, risk: RiskLevel): boolean {
+	if (mode === "allow") {
+		return true;
 	}
-
-	let credentialScope: Scope[] | undefined;
-	if (credentialRequired) {
-		if (input.credentialScope === undefined) {
-			reasons.push("missing_credential_scope");
-		} else {
-			const credential = ScopesSchema.safeParse(input.credentialScope);
-			if (!credential.success) reasons.push("invalid_credential_scope");
-			else {
-				credentialScope = credential.data;
-				if (credentialScope.length === 0)
-					reasons.push("credential_empty_scopes");
-			}
-		}
-	}
-
-	if (reasons.length) return { allowed: false, scopes: [], reasons };
-
-	let scopes = intersectScopes(
-		packScopes,
-		constrainActions(capabilityGrant.scopes, modeActions[capabilityGrant.mode]),
-	);
-	if (toolGrant) {
-		scopes = intersectScopes(
-			scopes,
-			constrainActions(toolGrant.scopes, modeActions[toolGrant.mode]),
-		);
-	}
-	if (credentialScope) scopes = intersectScopes(scopes, credentialScope);
-	scopes = constrainActions(scopes, actionPolicy.allowedActions);
-
-	return scopes.length
-		? { allowed: true, scopes, reasons: [] }
-		: { allowed: false, scopes: [], reasons: ["empty_intersection"] };
-}
-
-function coversInterval(scopes: Scope[], child: Scope): boolean {
-	const intervals = scopes
-		.map((scope) => ({
-			from: scope.from ?? Number.NEGATIVE_INFINITY,
-			to: scope.to ?? Number.POSITIVE_INFINITY,
-		}))
-		.sort((left, right) =>
-			left.from === right.from ? 0 : left.from < right.from ? -1 : 1,
-		);
-	let coveredTo = child.from ?? Number.NEGATIVE_INFINITY;
-	const requiredTo = child.to ?? Number.POSITIVE_INFINITY;
-	for (const interval of intervals) {
-		if (interval.to <= coveredTo) continue;
-		if (interval.from > coveredTo) return false;
-		coveredTo = interval.to;
-		if (coveredTo >= requiredTo) return true;
+	if (mode === "draft") {
+		return risk === "g1";
 	}
 	return false;
 }
 
-export function narrowScopes(parent: Scope[], child: Scope[]): Scope[] {
-	const parents = ScopesSchema.parse(parent);
-	const children = ScopesSchema.parse(child);
-	for (const scope of children) {
-		const ids = scope.resourceIds.includes("*") ? ["*"] : scope.resourceIds;
-		for (const id of ids) {
-			for (const action of scope.actions) {
-				const candidates = parents.filter(
-					(candidate) =>
-						(candidate.resourceType === "*" ||
-							candidate.resourceType === scope.resourceType) &&
-						(candidate.resourceIds.includes("*") ||
-							candidate.resourceIds.includes(id)) &&
-						candidate.actions.includes(action),
-				);
-				if (!coversInterval(candidates, scope)) {
-					throw new Error("Child scopes exceed parent authorization");
-				}
-			}
-		}
-	}
-	return children;
+function unique(scopes: Scope[]): Scope[] {
+	return [...new Set(scopes)];
 }
 
-export function classifyAction(input: ActionInput): RiskLevel {
-	const action = ActionInputSchema.parse(input);
-	if (action.external || action.sensitive || !action.reversible) return "g3";
-	return action.systemWrite ? "g2" : "g1";
+function intersectPair(a: Scope, b: Scope): Scope[] {
+	if (covers(a, b)) {
+		return [b];
+	}
+	if (covers(b, a)) {
+		return [a];
+	}
+	return [];
+}
+
+/**
+ * Intersects hierarchical scope sets, keeping the narrowest scope of each
+ * matching pair (`mcp:github` ∩ `mcp:github:read` → `mcp:github:read`).
+ */
+export function intersectScopes(sets: Scope[][]): Scope[] {
+	const [first, ...rest] = sets;
+	if (!first) {
+		return [];
+	}
+	let acc = unique(first);
+	for (const set of rest) {
+		const next: Scope[] = [];
+		for (const parent of acc) {
+			for (const child of set) {
+				next.push(...intersectPair(parent, child));
+			}
+		}
+		acc = unique(next);
+		if (acc.length === 0) {
+			return [];
+		}
+	}
+	return acc;
+}
+
+/**
+ * Validates that every child scope is covered by the parent set and returns the
+ * narrowed copy. Throws when the child would widen the parent (spec §5).
+ */
+export function narrowScopes(parent: Scope[], child: Scope[]): Scope[] {
+	const offending = child.filter(
+		(candidate) => !parent.some((p) => covers(p, candidate)),
+	);
+	if (offending.length > 0) {
+		throw new Error(
+			`scope exceeds parent: ${offending.map((s) => `"${s}"`).join(", ")}`,
+		);
+	}
+	return unique(child);
+}
+
+function collectReasons(input: EffectiveGrantInput, now: number): string[] {
+	const reasons: string[] = [];
+	const grant = input.capabilityGrant;
+
+	if (!input.packScopes.length) {
+		reasons.push("pack_scopes_empty");
+	}
+	if (grant.status && grant.status !== "active") {
+		reasons.push(`grant_status_${grant.status}`);
+	}
+	if (grant.mode === "deny") {
+		reasons.push("grant_mode_deny");
+	}
+	if (!grant.scopes.length) {
+		reasons.push("grant_scopes_empty");
+	}
+	if (grant.expiresAt != null && grant.expiresAt <= now) {
+		reasons.push("grant_expired");
+	}
+
+	const tool = input.toolGrant;
+	if (tool) {
+		if (tool.status && tool.status !== "active") {
+			reasons.push(`tool_grant_status_${tool.status}`);
+		}
+		if (tool.mode === "deny") {
+			reasons.push("tool_grant_mode_deny");
+		}
+		if (!tool.scopes.length) {
+			reasons.push("tool_grant_scopes_empty");
+		}
+		if (tool.expiresAt != null && tool.expiresAt <= now) {
+			reasons.push("tool_grant_expired");
+		}
+		try {
+			narrowScopes(grant.scopes, tool.scopes);
+		} catch {
+			reasons.push("tool_grant_exceeds_parent");
+		}
+	}
+
+	if (
+		input.credentialScope !== undefined &&
+		input.credentialScope.length === 0
+	) {
+		reasons.push("credential_scopes_empty");
+	}
+	if (input.actionPolicy.deny) {
+		reasons.push("policy_denied");
+	}
+	if (!input.actionPolicy.scopes.length) {
+		reasons.push("policy_scopes_empty");
+	}
+
+	return reasons;
+}
+
+/**
+ * Effective permission = intersection of pack scopes, capability grant, tool
+ * grant, credential scopes and action policy. Any empty step denies.
+ */
+export function effectiveGrant(input: EffectiveGrantInput): EffectiveGrant {
+	const now = input.now ?? Date.now();
+	const reasons = collectReasons(input, now);
+	if (reasons.length > 0) {
+		return { allowed: false, scopes: [], reasons };
+	}
+
+	const sets: Scope[][] = [input.packScopes, input.capabilityGrant.scopes];
+	if (input.toolGrant) {
+		sets.push(input.toolGrant.scopes);
+	}
+	if (input.credentialScope) {
+		sets.push(input.credentialScope);
+	}
+	sets.push(input.actionPolicy.scopes);
+
+	const scopes = intersectScopes(sets);
+	if (scopes.length === 0) {
+		return { allowed: false, scopes: [], reasons: ["no_scope_intersection"] };
+	}
+	return { allowed: true, scopes, reasons: [] };
+}
+
+/**
+ * G1 internal reversible / G2 system write that can roll back / G3 externally
+ * visible, irreversible or sensitive. Agents cannot downgrade the result.
+ */
+export function classifyAction(action: ActionInput): RiskLevel {
+	if (
+		action.sensitive === true ||
+		action.externallyVisible === true ||
+		action.targetScope === "external" ||
+		action.reversible === false
+	) {
+		return "g3";
+	}
+	if (action.writesSystem === true || action.targetScope === "system") {
+		return "g2";
+	}
+	return "g1";
 }

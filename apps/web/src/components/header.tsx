@@ -1,16 +1,15 @@
 import { Link } from "@tanstack/react-router";
-import { Command } from "lucide-react";
+import { Network } from "lucide-react";
 
 import { ModeToggle } from "./mode-toggle";
 import UserMenu from "./user-menu";
 
 export default function Header() {
 	const links = [
-		{ to: "/", label: "Home" },
-		{ to: "/dashboard", label: "Dashboard" },
-		{ to: "/todos", label: "Todos" },
-		{ to: "/ai", label: "AI Chat" },
-		{ to: "/billing", label: "Billing" },
+		{ to: "/", label: "首页" },
+		{ to: "/context", label: "控制台" },
+		{ to: "/context/ontology", label: "本体" },
+		{ to: "/context/audit", label: "审计" },
 	] as const;
 
 	return (
@@ -19,10 +18,10 @@ export default function Header() {
 				<div className="flex items-center justify-between gap-3">
 					<Link to="/" className="group flex items-center gap-2.5">
 						<span className="accent-gradient grid size-8 place-items-center rounded-xl text-white shadow-lg">
-							<Command className="size-4" />
+							<Network className="size-4" />
 						</span>
 						<span className="font-heading text-[15px] font-semibold tracking-tight">
-							ctxmoor
+							ctx<span className="text-muted-foreground">moor</span>
 						</span>
 					</Link>
 

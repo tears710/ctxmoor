@@ -1,384 +1,590 @@
+import type { ScanCandidate } from "@ctxmoor/core";
+import { Button } from "@ctxmoor/ui/components/button";
+import { StatusPill } from "@ctxmoor/ui/components/status-pill";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
 import {
-	mutate,
-	query,
-	useRpc,
-	useSnapshot,
-	useWriter,
-} from "@/features/context/api";
-import { GrantEditor } from "@/features/context/grant-editor";
-import { PackComposer } from "@/features/context/pack-composer";
-import { Registration } from "@/features/context/registration";
-import type { ScanResult } from "@/features/context/types";
-import {
-	Badge,
-	Button,
+	ArrowRight,
 	Check,
-	ConfirmButton,
-	Empty,
-	Field,
-	Input,
-	Notice,
-	Page,
+	KeyRound,
+	RefreshCw,
+	ScanSearch,
+	Sparkles,
+	Terminal,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+
+import {
+	type AgentDto,
+	type AgentSnippet,
+	fetchAgentSnippet,
+	fetchAgents,
+	onboardScan,
+	type PackPreviewResult,
+	previewPack,
+	startDaemonScan,
+} from "@/features/context/daemon-client";
+import { PACK_STATUS_LABEL, shortTime } from "@/features/context/mock-data";
+import { useSnapshot } from "@/features/context/mock-state";
+import {
+	formatNumber,
+	PageHeader,
 	Panel,
-	QueryState,
-	SecretOnce,
-	Select,
-	time,
+	ScopeChip,
+	ScreenEmpty,
+	ScreenError,
+	ScreenSkeleton,
 } from "@/features/context/ui";
+import {
+	DIFF_RISK_META,
+	MODE_META,
+	PACK_STATUS_TONE,
+} from "@/features/context/view-models";
+
 export const Route = createFileRoute("/context/onboarding")({
-	component: Onboarding,
+	component: OnboardingScreen,
 });
-function Onboarding() {
-	const owner = useRpc("owner.status", undefined);
-	const snapshot = useSnapshot();
-	const [code, setCode] = useState("");
-	const [scan, setScan] = useState<ScanResult | null>(null);
-	const [selected, setSelected] = useState<string[]>([]);
-	const [packId, setPackId] = useState("");
-	const [agentId, setAgentId] = useState("");
-	const [leaseToken, setLeaseToken] = useState<string | null>(null);
-	const writer = useWriter();
-	const currentScan = scan ?? snapshot.data?.scan;
-	const calls = useRpc(
-		"audit.query",
-		{ packId, kind: "call", limit: 1000 },
-		!!packId && owner.data?.isOwner === true,
+
+const KIND_LABEL: Record<string, string> = {
+	agent: "Agent",
+	skill: "Skill",
+	mcp: "MCP",
+};
+
+function candidateState(
+	candidate: ScanCandidate,
+	snapshot: {
+		agents: Array<{ name: string; configPath: string | null }>;
+		skills: Array<{ name: string }>;
+		mcpServers: Array<{ name: string }>;
+	},
+): { label: string; tone: "healthy" | "neutral" } {
+	if (candidate.kind === "agent") {
+		const connected = snapshot.agents.some(
+			(agent) =>
+				agent.name.toLowerCase() === candidate.name.toLowerCase() ||
+				(candidate.configPath !== null &&
+					agent.configPath === candidate.configPath),
+		);
+		return connected
+			? { label: "已接入", tone: "healthy" }
+			: { label: "已发现", tone: "neutral" };
+	}
+	const registered =
+		candidate.kind === "skill"
+			? snapshot.skills.some((skill) => skill.name === candidate.name)
+			: snapshot.mcpServers.some((server) => server.name === candidate.name);
+	return registered
+		? { label: "已纳管", tone: "healthy" }
+		: { label: "已发现", tone: "neutral" };
+}
+
+function OnboardingScreen() {
+	const { status, snapshot, error, retry } = useSnapshot();
+	const [scanning, setScanning] = useState(false);
+	const [scanError, setScanError] = useState<string | null>(null);
+	const [detailAgents, setDetailAgents] = useState<AgentDto[] | null>(null);
+	const [snippet, setSnippet] = useState<AgentSnippet | null>(null);
+	const [packPreview, setPackPreview] = useState<PackPreviewResult | null>(
+		null,
 	);
-	const successfulCall =
-		calls.data?.some(
-			(event) =>
-				event.kind === "call" &&
-				event.result === "succeeded" &&
-				event.policy.packId === packId,
-		) === true;
-	const pack = snapshot.data?.packs.find((item) => item.id === packId);
+	const [previewing, setPreviewing] = useState(false);
+	const [previewError, setPreviewError] = useState<string | null>(null);
+
+	const runScan = async () => {
+		setScanning(true);
+		setScanError(null);
+		try {
+			await startDaemonScan();
+			setTimeout(retry, 1200);
+		} catch (cause) {
+			setScanError(cause instanceof Error ? cause.message : String(cause));
+		} finally {
+			setScanning(false);
+		}
+	};
+
+	const [onboarding, setOnboarding] = useState(false);
+	const [onboardNote, setOnboardNote] = useState<string | null>(null);
+
+	const runOnboard = async () => {
+		const id = snapshot?.scan.id;
+		if (!id) {
+			setScanError("先完成一次扫描，再纳管发现项。");
+			return;
+		}
+		setOnboarding(true);
+		setScanError(null);
+		setOnboardNote(null);
+		try {
+			const result = await onboardScan(id);
+			setOnboardNote(
+				`已纳管 ${result.report.agents} Agent · ${result.report.skills} Skill · ${result.report.mcp} MCP，跳过 ${result.report.skipped} 项；本体 ${result.ontology.entities} 实体。`,
+			);
+			retry();
+		} catch (cause) {
+			setScanError(cause instanceof Error ? cause.message : String(cause));
+		} finally {
+			setOnboarding(false);
+		}
+	};
+
+	const scanId = snapshot?.scan.id;
+	useEffect(() => {
+		if (!scanId) {
+			return;
+		}
+		let alive = true;
+		const load = async () => {
+			try {
+				const list = await fetchAgents();
+				if (!alive) {
+					return;
+				}
+				setDetailAgents(list);
+				const withKey = list.find((agent) => agent.hasKey);
+				if (!withKey) {
+					setSnippet(null);
+					return;
+				}
+				const masked = await fetchAgentSnippet(withKey.id).catch(() => null);
+				if (alive) {
+					setSnippet(masked);
+				}
+			} catch {
+				if (alive) {
+					setDetailAgents(null);
+				}
+			}
+		};
+		void load();
+		return () => {
+			alive = false;
+		};
+	}, [scanId]);
+
+	if (status === "loading") {
+		return <ScreenSkeleton stats={0} rows={3} />;
+	}
+	if (status === "error" || !snapshot) {
+		return (
+			<ScreenError error={error ?? new Error("未知错误")} onRetry={retry} />
+		);
+	}
+	if (snapshot.candidates.length === 0) {
+		return (
+			<div className="space-y-6">
+				<PageHeader
+					eyebrow="首次激活 · 约 10 分钟"
+					title="把一个 Agent 接入受控上下文"
+					description="扫描本机 → 确认授权 → 生成场景包 → 复制接入片段。四步后 Agent 只能拿到你批准的最小上下文。"
+				/>
+				<ScreenEmpty
+					icon={<ScanSearch />}
+					title="还没有扫描到本机 Agent"
+					description="确认本机 Qoder / Claude Code / Codex 已安装后重新扫描；扫描只读配置，不读取任何密钥。"
+					action={
+						<Button size="sm" onClick={runScan} disabled={scanning}>
+							<RefreshCw className="size-3.5" />
+							{scanning ? "扫描中…" : "开始扫描"}
+						</Button>
+					}
+				/>
+				{scanError ? (
+					<p className="text-destructive text-sm">{scanError}</p>
+				) : null}
+			</div>
+		);
+	}
+
+	const meetingPack =
+		snapshot.packs.find((pack) => pack.status === "active") ??
+		snapshot.packs[0];
+	const keyAgent = detailAgents?.find((agent) => agent.hasKey) ?? null;
+	const activePack = snapshot.packs.find((pack) => pack.status === "active");
+
 	const steps = [
 		{
-			title: "登录与本机 Owner 确认",
-			done: owner.data?.isOwner === true,
-			text: "已有真实人类会话；首次绑定还需本机终端确认码。",
+			step: "01",
+			title: "扫描探测",
+			description: "读取本机 Agent 配置、Skill 与 MCP 声明，不读取密钥。",
+			done: snapshot.candidates.length > 0,
+			detail: `${snapshot.scan.agentsFound} Agent · ${snapshot.scan.skillsFound + snapshot.scan.mcpFound} 能力`,
 		},
 		{
-			title: "只读扫描",
-			done:
-				currentScan?.run.status === "completed" ||
-				currentScan?.run.status === "partial",
-			text: "读取本机元数据，不执行发现的配置，不保留配置中的 secret。",
+			step: "02",
+			title: "确认授权",
+			description: "逐条确认能力范围，默认拒绝，scope 只能收窄。",
+			done: snapshot.grants.length > 0,
+			detail: `${snapshot.grants.length} 条授权`,
 		},
 		{
-			title: "选择与登记",
-			done: selected.length > 0,
-			text: "只登记勾选项，手动补齐真实版本与范围；登记不等于获权。",
+			step: "03",
+			title: "生成场景包",
+			description: "按任务签发短期租约与凭据句柄。",
+			done: activePack !== undefined,
+			detail: meetingPack
+				? `${meetingPack.task} · ${PACK_STATUS_LABEL[meetingPack.status]}`
+				: "尚未创建",
 		},
 		{
-			title: "评测与授权 Diff",
-			done:
-				snapshot.data?.grants.some(
-					(grant) =>
-						grant.status === "active" &&
-						grant.mode !== "deny" &&
-						grant.expiresAt > Date.now(),
-				) === true,
-			text: "评测通过后，核对服务器 Diff 再提交精确范围。",
-		},
-		{
-			title: "首包预览与激活",
-			done: pack?.status === "active",
-			text: "当前输入对应当前指纹；签发短期运行租约。",
-		},
-		{
-			title: "Agent 实际 MCP 取包",
-			done: successfulCall,
-			text: "必须有该包的真实 MCP 成功取包证据；这不代表 Skill 或业务工具已经执行。",
+			step: "04",
+			title: "接入 Agent",
+			description: "签发 Agent Key，接入后即可受控调用。",
+			done: keyAgent !== null,
+			detail: keyAgent
+				? `已签发 · ${snippet?.maskedKey ?? "ctx_agent_***"}`
+				: "等待签发 Agent Key",
 		},
 	];
+	const doneCount = steps.filter((item) => item.done).length;
+	const currentIndex = steps.findIndex((item) => !item.done);
+
+	const runPackPreview = async () => {
+		if (!meetingPack) {
+			return;
+		}
+		setPreviewing(true);
+		setPreviewError(null);
+		try {
+			setPackPreview(await previewPack(meetingPack.id));
+			retry();
+		} catch (cause) {
+			setPreviewError(cause instanceof Error ? cause.message : String(cause));
+		} finally {
+			setPreviewing(false);
+		}
+	};
+	const visiblePreview =
+		meetingPack && packPreview?.packId === meetingPack.id ? packPreview : null;
+
 	return (
-		<Page
-			title="首次激活"
-			subtitle="从真实身份到第一次有效调用。每一步保留边界，不以 UI 进度代替执行证据。"
-		>
+		<div className="space-y-6">
+			<PageHeader
+				eyebrow="首次激活 · 约 10 分钟"
+				title="把一个 Agent 接入受控上下文"
+				description="扫描本机 → 确认授权 → 生成场景包 → 复制接入片段。四步后 Agent 只能拿到你批准的最小上下文。"
+				actions={
+					<>
+						<Button
+							variant="outline"
+							size="sm"
+							onClick={runScan}
+							disabled={scanning}
+						>
+							<RefreshCw className="size-3.5" />
+							{scanning ? "扫描中…" : "重新扫描"}
+						</Button>
+						<Button
+							size="sm"
+							onClick={runOnboard}
+							disabled={onboarding || !snapshot.scan.id}
+						>
+							<Sparkles className="size-3.5" />
+							{onboarding ? "纳管中…" : "一键纳管发现项"}
+						</Button>
+					</>
+				}
+			/>
+
+			{scanError ? (
+				<p className="text-destructive text-sm">{scanError}</p>
+			) : null}
+			{onboardNote ? (
+				<p className="text-muted-foreground text-[12px]">{onboardNote}</p>
+			) : null}
+
 			<Panel
-				title={successfulCall ? "该包首次调用已有成功证据" : "激活尚未完成"}
+				kicker="Progress"
+				title="激活进度"
+				badge={
+					<StatusPill tone={doneCount === steps.length ? "healthy" : "syncing"}>
+						{doneCount} / {steps.length}
+					</StatusPill>
+				}
 			>
-				<div className="ctx-stack">
-					{steps.map((step, index) => (
-						<div className="ctx-step" key={step.title}>
-							<span className="ctx-step-number">0{index + 1}</span>
-							<div>
-								<strong>
-									{step.title}{" "}
-									<Badge>
-										{step.done
-											? index === 2
-												? "已选择"
-												: "有真实状态"
-											: "待完成"}
-									</Badge>
-								</strong>
-								<p>{step.text}</p>
+				<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+					{steps.map((item, index) => {
+						const current = !item.done && index === currentIndex;
+						return (
+							<div
+								key={item.step}
+								className={
+									item.done
+										? "glass-row rounded-xl p-4"
+										: current
+											? "rounded-xl border border-violet-400/30 bg-violet-400/8 p-4"
+											: "border-border/50 rounded-xl border border-dashed p-4"
+								}
+							>
+								<div className="flex items-center justify-between">
+									<span className="font-heading text-muted-foreground text-[11px] tabular-nums">
+										{item.step}
+									</span>
+									{item.done ? (
+										<span className="flex size-5 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-600 dark:text-emerald-300">
+											<Check className="size-3" />
+										</span>
+									) : current ? (
+										<StatusPill tone="violet">当前</StatusPill>
+									) : (
+										<StatusPill tone="neutral">待开始</StatusPill>
+									)}
+								</div>
+								<div className="font-heading mt-2 text-[13px] font-medium">
+									{item.title}
+								</div>
+								<p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
+									{item.description}
+								</p>
+								<div className="text-muted-foreground mt-2 text-[10.5px]">
+									{item.detail}
+								</div>
 							</div>
-						</div>
-					))}
+						);
+					})}
 				</div>
 			</Panel>
-			{!owner.data?.bound && (
-				<Panel
-					title="绑定本机 Owner"
-					description="在运行 daemon 的本机终端获取确认码。此码仅用于本机激活，不是登录口令，不入 localStorage。"
-				>
-					<div className="ctx-stack">
-						<Field label="本机确认码">
-							<Input
-								aria-label="本机 Owner 确认码"
-								type="password"
-								autoComplete="off"
-								value={code}
-								onChange={(event) => setCode(event.target.value)}
-							/>
-						</Field>
-						<ConfirmButton
-							label="将当前人类账户绑定为本机 Owner"
-							disabled={writer.pending || !code.trim()}
-							diff={
-								<Notice>
-									未绑定 → 当前已登录人类账户成为 Owner；确认码不会保存或显示在
-									Diff。
-								</Notice>
-							}
-							onConfirm={() =>
-								writer.run(async () => {
-									const value = code.trim();
-									setCode("");
-									return mutate("owner.bind", { code: value });
-								}, "Owner 绑定已提交")
-							}
-						/>
-					</div>
-				</Panel>
-			)}
-			{owner.data?.isOwner && (
-				<QueryState pending={snapshot.isPending} error={snapshot.error}>
-					{snapshot.data && (
-						<>
-							<Panel
-								title="扫描与选择"
-								description="扫描失败 / 部分完成均保留真实状态；不自动选择所有能力。"
+
+			<div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
+				<div className="space-y-4">
+					<Panel
+						kicker="Step 01 · Scan"
+						title="扫描结果"
+						badge={
+							<StatusPill
+								tone={snapshot.scan.status === "succeeded" ? "healthy" : "risk"}
 							>
-								<div className="ctx-inline">
-									<ConfirmButton
-										label="开始本机只读扫描"
-										disabled={writer.pending}
-										diff={
-											<Notice>
-												新增一次扫描记录；读取受限配置元数据，不执行能力。
-											</Notice>
-										}
-										onConfirm={() =>
-											writer.run(async () => {
-												const result = await mutate("scan.start", undefined);
-												const latest = await query("scan.result", {
-													id: result.run.id,
-												});
-												setScan(latest ?? result);
-												setSelected([]);
-												return result;
-											}, "扫描请求完成，查看真实结果")
-										}
-									/>
-									{currentScan && (
-										<Button
-											variant="ghost"
-											disabled={writer.pending}
-											onClick={() =>
-												void writer.run(async () => {
-													const result = await query("scan.result", {
-														id: currentScan.run.id,
-													});
-													setScan(result);
-													return result;
-												}, "")
-											}
-										>
-											刷新本次扫描
-										</Button>
-									)}
+								{snapshot.scan.status === "succeeded" ? "已完成" : "异常"}
+							</StatusPill>
+						}
+						description={`开始 ${shortTime(snapshot.scan.startedAt)} · 只读配置，不落密钥`}
+					>
+						<div className="mb-4 grid grid-cols-3 gap-2">
+							{[
+								["Agent", snapshot.scan.agentsFound],
+								["Skill", snapshot.scan.skillsFound],
+								["MCP", snapshot.scan.mcpFound],
+							].map(([label, value]) => (
+								<div key={label} className="glass-row rounded-lg px-3 py-2">
+									<div className="text-muted-foreground text-[10px] tracking-[0.14em] uppercase">
+										{label}
+									</div>
+									<div className="font-heading mt-0.5 text-lg tabular-nums">
+										{value}
+									</div>
 								</div>
-								{currentScan ? (
-									<div className="ctx-stack">
-										<p>
-											扫描 {currentScan.run.id} ·{" "}
-											<Badge>{currentScan.run.status}</Badge> ·{" "}
-											{time(currentScan.run.finishedAt)}
-										</p>
-										{currentScan.run.error && (
-											<Notice danger>{currentScan.run.error}</Notice>
-										)}
-										{currentScan.candidates.map((candidate) => (
-											<div key={candidate.id}>
-												<Check
-													checked={selected.includes(candidate.id)}
-													disabled={candidate.kind === "credential_risk"}
-													onChange={(checked) =>
-														setSelected(
-															checked
-																? [...selected, candidate.id]
-																: selected.filter((id) => id !== candidate.id),
-														)
-													}
-												>
-													{candidate.name} <Badge>{candidate.kind}</Badge>
-												</Check>
-												<p className="ctx-muted">
-													{candidate.sourcePath ?? "来源未提供"}
-												</p>
-												{candidate.risks.length > 0 && (
-													<p className="ctx-muted">
-														风险：{candidate.risks.join("、")}
-													</p>
-												)}
-											</div>
-										))}
-										{!currentScan.candidates.length && (
-											<Empty>
-												未发现候选项。可在 Agent / 能力页手动登记真实配置。
-											</Empty>
-										)}
-									</div>
-								) : (
-									<Empty>尚无扫描记录。</Empty>
-								)}
-							</Panel>
-							{currentScan?.candidates
-								.filter(
-									(candidate) =>
-										selected.includes(candidate.id) &&
-										candidate.kind !== "credential_risk",
-								)
-								.map((candidate) => (
-									<Panel
-										key={candidate.id}
-										title={`登记选中项 · ${candidate.name}`}
-										description="不会自动把扫描路径或未知 MCP 配置提升为执行权限。"
+							))}
+						</div>
+						<ul className="divide-border/50 divide-y">
+							{snapshot.candidates.map((candidate) => {
+								const state = candidateState(candidate, snapshot);
+								return (
+									<li
+										key={`${candidate.kind}-${candidate.name}-${candidate.configPath}`}
+										className="flex flex-wrap items-center gap-2 py-2 first:pt-0 last:pb-0"
 									>
-										<Registration candidate={candidate} />
-									</Panel>
-								))}
-							<Panel
-								title="评测与精确授权"
-								description="先到能力页运行真实评测，返回后计算服务器授权 Diff。"
+										<span className="text-muted-foreground w-12 shrink-0 text-[10px] tracking-[0.12em] uppercase">
+											{KIND_LABEL[candidate.kind] ?? candidate.kind}
+										</span>
+										<span className="min-w-0 flex-1 truncate text-[12px]">
+											{candidate.name}
+										</span>
+										<span className="text-muted-foreground max-w-[46%] truncate font-mono text-[10.5px]">
+											{candidate.configPath}
+										</span>
+										<StatusPill tone={state.tone}>{state.label}</StatusPill>
+									</li>
+								);
+							})}
+						</ul>
+					</Panel>
+
+					<Panel
+						kicker="Step 02 · Grant"
+						title="授权建议"
+						description="默认拒绝；只读与草稿档位会进一步收窄 scope。"
+					>
+						<div className="overflow-x-auto">
+							<table className="w-full border-collapse text-left text-[11.5px]">
+								<thead>
+									<tr className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
+										<th className="pb-2 font-medium">Agent</th>
+										<th className="pb-2 font-medium">能力</th>
+										<th className="pb-2 font-medium">模式</th>
+										<th className="pb-2 font-medium">Scope</th>
+										<th className="pb-2 text-right font-medium">风险</th>
+									</tr>
+								</thead>
+								<tbody className="divide-border/50 divide-y">
+									{snapshot.grantDiff.map((row) => {
+										const mode = MODE_META[row.mode];
+										const risk = DIFF_RISK_META[row.risk];
+										return (
+											<tr key={`${row.agent}-${row.capability}`}>
+												<td className="py-2 pr-2 whitespace-nowrap">
+													{row.agent}
+												</td>
+												<td className="py-2 pr-2">{row.capability}</td>
+												<td className="py-2 pr-2">
+													<StatusPill tone={mode.tone}>{mode.label}</StatusPill>
+												</td>
+												<td className="py-2 pr-2">
+													<div className="flex flex-wrap gap-1">
+														{row.scopes.length === 0 ? (
+															<span className="text-muted-foreground">—</span>
+														) : (
+															row.scopes.map((scope) => (
+																<ScopeChip key={scope} muted>
+																	{scope}
+																</ScopeChip>
+															))
+														)}
+													</div>
+												</td>
+												<td className="py-2 text-right">
+													<StatusPill tone={risk.tone}>{risk.label}</StatusPill>
+												</td>
+											</tr>
+										);
+									})}
+								</tbody>
+							</table>
+						</div>
+					</Panel>
+				</div>
+
+				<div className="space-y-4">
+					<Panel
+						kicker="Step 03 · Pack"
+						title="第一个场景包"
+						badge={
+							<StatusPill
+								tone={
+									meetingPack ? PACK_STATUS_TONE[meetingPack.status] : "neutral"
+								}
 							>
-								<Link to="/context/capabilities">
-									查看登记能力、评测与工具依赖 →
-								</Link>
-								<GrantEditor
-									agents={snapshot.data.agents}
-									capabilities={snapshot.data.capabilities}
-								/>
-							</Panel>
-							<Panel title="创建首包">
-								<PackComposer data={snapshot.data} onActivated={setPackId} />
-							</Panel>
-							<Panel
-								title="租约与实际调用"
-								description="浏览器不伪造 MCP 调用。把一次性 Agent Key 配置到真实客户端，由 Agent 使用租约调用。"
-							>
-								<div className="ctx-stack">
-									<div className="ctx-grid">
-										<Field label="跟踪包">
-											<Select
-												label="首次调用跟踪包"
-												value={packId}
-												onChange={setPackId}
-												options={snapshot.data.packs.map((item) => ({
-													value: item.id,
-													label: `${item.task} · ${item.status}`,
-												}))}
-											/>
-										</Field>
-										<Field label="Agent">
-											<Select
-												label="首次调用 Agent"
-												value={agentId}
-												onChange={setAgentId}
-												options={snapshot.data.agents.map((agent) => ({
-													value: agent.id,
-													label: `${agent.name} · ${agent.hasKey ? "已有 Key" : "未签发 Key"}`,
-												}))}
-											/>
-										</Field>
-									</div>
-									<ConfirmButton
-										label="签发首包运行租约"
-										disabled={
-											writer.pending ||
-											!packId ||
-											!agentId ||
-											pack?.status !== "active"
-										}
-										diff={
-											<Notice>
-												新增短期租约：{packId} / {agentId}，TTL 1800
-												秒；这一步不完成实际调用。
-											</Notice>
-										}
-										onConfirm={() =>
-											writer.run(async () => {
-												const issued = await mutate("leases.issue", {
-													packId,
-													agentId,
-													ttlSeconds: 1800,
-												});
-												setLeaseToken(issued.token);
-												return issued.lease;
-											})
-										}
-									/>
-									<Link to="/context/agents">签发一次性 Agent Key →</Link>
-									{packId ? (
-										<QueryState pending={calls.isPending} error={calls.error}>
-											<Notice danger={!successfulCall}>
-												{successfulCall
-													? "此包已有实际成功调用证据。"
-													: "尚无此包的成功调用证据，首次激活未完成。"}
-											</Notice>
-											{calls.data?.map((event) => (
-												<p key={event.id}>
-													{time(event.occurredAt)} · {event.result} ·{" "}
-													<Link
-														to="/context/audit"
-														search={{ traceId: event.traceId }}
-													>
-														{event.traceId}
-													</Link>
-												</p>
-											))}
-										</QueryState>
+								{meetingPack ? PACK_STATUS_LABEL[meetingPack.status] : "未创建"}
+							</StatusPill>
+						}
+						description="任务级最小 scope，TTL 到期自动失效。"
+					>
+						{meetingPack ? (
+							<div className="glass-row space-y-1 rounded-xl p-3">
+								<div className="text-muted-foreground text-[10px] tracking-[0.14em] uppercase">
+									任务
+								</div>
+								<div className="font-heading text-[13px]">
+									{meetingPack.task}
+								</div>
+								<div className="flex flex-wrap gap-1.5 pt-1">
+									{meetingPack.scopes.length === 0 ? (
+										<ScopeChip muted>未设置 scope</ScopeChip>
 									) : (
-										<Empty>选择包后读取该包调用记录。</Empty>
+										meetingPack.scopes.map((scope) => (
+											<ScopeChip key={scope}>{scope}</ScopeChip>
+										))
 									)}
-									<Button
-										variant="outline"
-										disabled={!packId || calls.isFetching}
-										onClick={() => void calls.refetch()}
-									>
-										刷新实际调用状态
-									</Button>
 								</div>
-							</Panel>
-						</>
-					)}
-				</QueryState>
-			)}
-			{writer.error && <Notice danger>{writer.error}</Notice>}
-			{leaseToken && (
-				<SecretOnce
-					title="首包运行租约"
-					value={leaseToken}
-					onClose={() => setLeaseToken(null)}
-				/>
-			)}
-		</Page>
+							</div>
+						) : (
+							<p className="text-muted-foreground text-[11.5px]">
+								还没有场景包。先在场景包页描述任务、选择授权，再回来预览交集。
+							</p>
+						)}
+
+						<div className="mt-4 space-y-2">
+							<div className="flex items-center justify-between text-[11px]">
+								<span className="text-muted-foreground">Token 预算</span>
+								<span className="tabular-nums">
+									{meetingPack ? formatNumber(meetingPack.tokenBudget) : "—"}{" "}
+									tokens
+								</span>
+							</div>
+							{visiblePreview ? (
+								<div className="glass-row space-y-1 rounded-lg px-3 py-2 text-[10.5px] tabular-nums">
+									<div>
+										预计 {formatNumber(visiblePreview.estimatedTokens)} tokens ·{" "}
+										{visiblePreview.effectiveScopes.length} 个有效 scope
+									</div>
+									<div className="text-muted-foreground">
+										{visiblePreview.allowed
+											? "交集非空，可激活"
+											: `交集为空：${[...new Set(visiblePreview.capabilities.flatMap((cap) => cap.reasons))].join(", ") || "缺少授权"}`}
+									</div>
+								</div>
+							) : (
+								<p className="text-muted-foreground text-[10.5px]">
+									预览会由 daemon 计算 scope 交集，不写入任何授权。
+								</p>
+							)}
+							{previewError ? (
+								<p className="text-destructive text-[10.5px]">{previewError}</p>
+							) : null}
+						</div>
+
+						<div className="mt-4 flex flex-wrap gap-2">
+							<Link to="/context/packs" search={{ new: true }}>
+								<Button size="sm">
+									<Sparkles className="size-3.5" />
+									生成场景包
+								</Button>
+							</Link>
+							<Button
+								variant="outline"
+								size="sm"
+								onClick={() => void runPackPreview()}
+								disabled={!meetingPack || previewing}
+							>
+								{previewing ? "计算中…" : "预览 scope 交集"}
+							</Button>
+						</div>
+					</Panel>
+
+					<Panel
+						kicker="Step 04 · Connect"
+						title="接入片段"
+						badge={
+							<StatusPill tone={keyAgent ? "healthy" : "attention"}>
+								{keyAgent ? "已签发" : "待签发"}
+							</StatusPill>
+						}
+					>
+						<div className="space-y-3">
+							<div className="glass-row space-y-1 rounded-xl p-3">
+								<div className="text-muted-foreground flex items-center gap-1.5 text-[10px] tracking-[0.14em] uppercase">
+									<Terminal className="size-3" />
+									MCP 端点
+								</div>
+								<code className="block font-mono text-[11.5px]">
+									http://127.0.0.1:8787/mcp
+								</code>
+							</div>
+							<div className="glass-row space-y-1 rounded-xl p-3">
+								<div className="text-muted-foreground flex items-center gap-1.5 text-[10px] tracking-[0.14em] uppercase">
+									<KeyRound className="size-3" />
+									Agent Key
+								</div>
+								<code className="block font-mono text-[11.5px]">
+									{snippet?.maskedKey ?? "ctx_agent_***"}
+								</code>
+								<div className="text-muted-foreground text-[10.5px]">
+									只显示掩码。明文仅在生成时展示一次，之后无法再次读取。
+								</div>
+							</div>
+							<div className="flex items-center gap-1.5 text-[11px] text-emerald-600 dark:text-emerald-300">
+								<Check className="size-3.5" />
+								Agent 调用只会命中本机 daemon
+							</div>
+							<Link to="/context/agents">
+								<Button variant="outline" size="sm">
+									{keyAgent ? "轮换或查看接入片段" : "去签发 Agent Key"}
+									<ArrowRight className="size-3.5" />
+								</Button>
+							</Link>
+						</div>
+					</Panel>
+				</div>
+			</div>
+		</div>
 	);
 }

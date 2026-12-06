@@ -1,1 +1,0 @@
-ALTER TABLE `action_requests` ADD `result_json` text;

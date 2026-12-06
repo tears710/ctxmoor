@@ -1,0 +1,64 @@
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { z } from "zod";
+
+/** The daemon must never bind a public interface (spec §4, §11). */
+export const DAEMON_HOST = "127.0.0.1";
+export const DEFAULT_DAEMON_PORT = 8787;
+export const DAEMON_VERSION = "0.1.0-m1";
+
+const envSchema = z.object({
+	CTXMOOR_DAEMON_PORT: z.coerce
+		.number()
+		.int()
+		.min(1)
+		.max(65535)
+		.default(DEFAULT_DAEMON_PORT),
+	CTXMOOR_DAEMON_DB_PATH: z.string().min(1).optional(),
+	CTXMOOR_DATA_DIR: z.string().min(1).optional(),
+	CTXMOOR_KEYCHAIN_BACKEND: z.enum(["security", "file"]).optional(),
+	CTXMOOR_TEST_VAULT_DIR: z.string().min(1).optional(),
+	CTXMOOR_CONSOLE_TOKEN: z.string().min(16).optional(),
+	CTXMOOR_MCP_RATE_LIMIT_PER_MIN: z.coerce
+		.number()
+		.int()
+		.min(1)
+		.max(10_000)
+		.default(60),
+	NODE_ENV: z
+		.enum(["development", "test", "production"])
+		.default("development"),
+});
+
+export interface DaemonEnv {
+	host: typeof DAEMON_HOST;
+	port: number;
+	dbPath: string;
+	dataDir: string;
+	nodeEnv: "development" | "test" | "production";
+	keychainBackend?: "security" | "file";
+	testVaultDir?: string;
+	/** Explicit console token; when absent the daemon reads/creates the 0600 file. */
+	consoleToken?: string;
+	/** Per-agent MCP gateway rate limit (spec §7.1). */
+	mcpRateLimitPerMinute: number;
+}
+
+export function loadEnv(
+	source: Record<string, string | undefined> = process.env,
+): DaemonEnv {
+	const parsed = envSchema.parse(source);
+	const dataDir = parsed.CTXMOOR_DATA_DIR ?? join(homedir(), ".ctxmoor");
+	const dbPath = parsed.CTXMOOR_DAEMON_DB_PATH ?? join(dataDir, "ctxmoor.db");
+	return {
+		host: DAEMON_HOST,
+		port: parsed.CTXMOOR_DAEMON_PORT,
+		dbPath,
+		dataDir,
+		nodeEnv: parsed.NODE_ENV,
+		keychainBackend: parsed.CTXMOOR_KEYCHAIN_BACKEND,
+		testVaultDir: parsed.CTXMOOR_TEST_VAULT_DIR,
+		consoleToken: parsed.CTXMOOR_CONSOLE_TOKEN,
+		mcpRateLimitPerMinute: parsed.CTXMOOR_MCP_RATE_LIMIT_PER_MIN,
+	};
+}

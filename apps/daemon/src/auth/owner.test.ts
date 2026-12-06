@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { createDatabase, type DaemonDatabase } from "../db";
+import { type DaemonDatabase, openDatabase } from "../db/client";
 import { auditEvents, ownerBindings } from "../db/schema";
 import { OwnerAuthService } from "./owner";
 import {
@@ -19,9 +19,9 @@ const human = (userId = "human-1"): AuthSession => ({
 });
 
 function database() {
-	const db = createDatabase(":memory:");
-	databases.push(db);
-	db.$client.exec(`
+	const db = openDatabase(":memory:");
+	databases.push(db.db);
+	db.sqlite.exec(`
 		CREATE TABLE owner_bindings (
 			id TEXT PRIMARY KEY NOT NULL CHECK (id = 'owner'),
 			user_id TEXT NOT NULL CHECK (length(trim(user_id)) > 0),
@@ -35,7 +35,7 @@ function database() {
 			request_id TEXT,
 			actor TEXT NOT NULL,
 			policy_json TEXT NOT NULL CHECK (json_valid(policy_json) AND json_type(policy_json) = 'object'),
-			authorization_snapshot_json TEXT NOT NULL CHECK (json_valid(authorization_snapshot_json) AND json_type(authorization_snapshot_json) = 'object'),
+			authorization_snapshot_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(authorization_snapshot_json) AND json_type(authorization_snapshot_json) = 'object'),
 			evidence_ref TEXT,
 			result TEXT NOT NULL,
 			trace_id TEXT NOT NULL,
@@ -44,7 +44,7 @@ function database() {
 		CREATE TRIGGER audit_no_update BEFORE UPDATE ON audit_events BEGIN SELECT RAISE(ABORT, 'append only'); END;
 		CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit_events BEGIN SELECT RAISE(ABORT, 'append only'); END;
 	`);
-	return db;
+	return db.db;
 }
 
 function service(
@@ -268,14 +268,14 @@ describe("OwnerAuthService (in-memory SQLite only)", () => {
 		expect(event?.occurredAt).toBe(NOW);
 		expect(event?.createdAt).toBe(NOW);
 		expect(event?.updatedAt).toBe(NOW);
-		expect(event?.policyJson).toEqual({
+		expect(JSON.parse(event?.policyJson ?? "null")).toEqual({
 			action: "owner.bind",
 			version: 1,
 			humanSessionRequired: true,
 			localConfirmationRequired: true,
 			immutableBinding: true,
 		});
-		expect(event?.authorizationSnapshotJson).toEqual({
+		expect(JSON.parse(event?.authorizationSnapshotJson ?? "null")).toEqual({
 			authenticated: true,
 			isOwner: true,
 		});
@@ -307,7 +307,9 @@ describe("OwnerAuthService (in-memory SQLite only)", () => {
 		const events = db.select().from(auditEvents).all();
 		expect(events).toHaveLength(2);
 		expect(events[0]).toEqual(firstAudit);
-		expect(events[1]?.policyJson.localConfirmationRequired).toBe(false);
+		expect(
+			JSON.parse(events[1]?.policyJson ?? "null").localConfirmationRequired,
+		).toBe(false);
 		expect(events[1]?.id).not.toBe(firstAudit?.id);
 		expect(events[1]?.traceId).not.toBe(firstAudit?.traceId);
 	});

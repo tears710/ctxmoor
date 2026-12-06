@@ -1,462 +1,355 @@
-import type { Scope, ScopeAction } from "@ctxmoor/core";
-import { redact, ScopesSchema } from "@ctxmoor/core";
 import { Button } from "@ctxmoor/ui/components/button";
-import { Input } from "@ctxmoor/ui/components/input";
-import { type ReactNode, useId, useState } from "react";
+import { Skeleton } from "@ctxmoor/ui/components/skeleton";
+import { cn } from "@ctxmoor/ui/lib/utils";
+import { AlertTriangle, Inbox, RefreshCw } from "lucide-react";
+import type * as React from "react";
 
-export { Button, Input };
-export const actionLabels: Record<ScopeAction, string> = {
-	read: "读取",
-	draft: "草拟",
-	request: "申请",
-	write: "写入",
-	delete: "删除",
-	send: "发送",
+const TONE_DOT: Record<string, string> = {
+	violet: "bg-violet-500",
+	cyan: "bg-cyan-500",
+	amber: "bg-amber-500",
+	emerald: "bg-emerald-500",
+	rose: "bg-rose-500",
 };
-export const scopeActions = Object.keys(actionLabels) as ScopeAction[];
-export function time(value: number | null | undefined) {
-	return value == null ? "—" : new Date(value).toLocaleString("zh-CN");
-}
-export function localDate(value: number | undefined) {
-	if (value === undefined) return "";
-	const date = new Date(value);
-	return new Date(value - date.getTimezoneOffset() * 60000)
-		.toISOString()
-		.slice(0, 16);
-}
-export function dateValue(value: string) {
-	return value ? new Date(value).getTime() : undefined;
-}
-export function splitIds(value: string) {
-	return [
-		...new Set(
-			value
-				.split(/[\n,，]/)
-				.map((id) => id.trim())
-				.filter(Boolean),
-		),
-	];
-}
-export function validateScopes(scopes: Scope[], readOnly = false) {
-	const parsed = ScopesSchema.safeParse(scopes);
-	if (!parsed.success || !scopes.length)
-		throw new Error(
-			"请选择至少一个有效范围：资源类型、具体 ID、动作；起始时间需早于结束时间",
-		);
-	if (
-		readOnly &&
-		scopes.some((scope) => scope.actions.some((action) => action !== "read"))
-	)
-		throw new Error("个人令牌仅支持读取范围");
-	return parsed.data;
-}
-export function Page({
+
+export function PageHeader({
+	eyebrow,
 	title,
-	subtitle,
-	children,
+	description,
+	tone = "violet",
 	actions,
+	className,
 }: {
-	title: string;
-	subtitle: string;
-	children: ReactNode;
-	actions?: ReactNode;
+	eyebrow?: React.ReactNode;
+	title: React.ReactNode;
+	description?: React.ReactNode;
+	tone?: keyof typeof TONE_DOT;
+	actions?: React.ReactNode;
+	className?: string;
 }) {
 	return (
-		<div className="ctx-page">
-			<header className="ctx-page-heading">
-				<div>
-					<p className="ctx-eyebrow">CONTEXT OS / M1</p>
-					<h1>{title}</h1>
-					<p>{subtitle}</p>
-				</div>
-				{actions}
-			</header>
-			{children}
-		</div>
+		<header
+			className={cn(
+				"flex flex-col justify-between gap-3 md:flex-row md:items-center",
+				className,
+			)}
+		>
+			<div className="max-w-3xl min-w-0 space-y-1">
+				{eyebrow ? (
+					<div className="text-muted-foreground flex items-center gap-1.5 text-[12px]">
+						<span className={cn("size-1.5 rounded-full", TONE_DOT[tone])} />
+						{eyebrow}
+					</div>
+				) : null}
+				<h1 className="text-[20px] leading-7 font-semibold tracking-tight text-balance">
+					{title}
+				</h1>
+				{description ? (
+					<p className="text-muted-foreground max-w-2xl text-[13px] leading-5">
+						{description}
+					</p>
+				) : null}
+			</div>
+			{actions ? (
+				<div className="flex flex-wrap items-center gap-2">{actions}</div>
+			) : null}
+		</header>
 	);
 }
+
 export function Panel({
 	title,
-	children,
+	kicker,
 	description,
+	badge,
+	action,
+	children,
+	className,
+	bodyClassName,
 }: {
-	title: string;
-	children: ReactNode;
-	description?: string;
+	title?: React.ReactNode;
+	kicker?: React.ReactNode;
+	description?: React.ReactNode;
+	badge?: React.ReactNode;
+	action?: React.ReactNode;
+	children?: React.ReactNode;
+	className?: string;
+	bodyClassName?: string;
 }) {
+	const hasHeader = title || action || badge || kicker || description;
 	return (
-		<section className="ctx-panel-box">
-			<div className="ctx-panel-heading">
-				<h2>{title}</h2>
-				{description && <p>{description}</p>}
-			</div>
-			<div className="ctx-panel-content">{children}</div>
+		<section className={cn("glass-panel rounded-lg", className)}>
+			{hasHeader ? (
+				<div className="border-border flex items-start justify-between gap-3 border-b px-4 py-3">
+					<div className="min-w-0">
+						{kicker ? (
+							<div className="text-muted-foreground text-[11px]">{kicker}</div>
+						) : null}
+						{title ? (
+							<div className="flex flex-wrap items-center gap-2">
+								<h2 className="text-[14px] leading-5 font-medium">{title}</h2>
+								{badge}
+							</div>
+						) : null}
+						{description ? (
+							<p className="text-muted-foreground max-w-xl text-[12px] leading-4">
+								{description}
+							</p>
+						) : null}
+					</div>
+					{action ? (
+						<div className="flex shrink-0 items-center gap-2">{action}</div>
+					) : null}
+				</div>
+			) : null}
+			<div className={cn("p-4", bodyClassName)}>{children}</div>
 		</section>
 	);
 }
-export function Field({
+
+export function StatCard({
 	label,
-	children,
-	hint,
-}: {
-	label: string;
-	children: ReactNode;
-	hint?: string;
-}) {
-	const id = useId();
-	return (
-		<fieldset className="ctx-field" aria-labelledby={id}>
-			<legend id={id}>{label}</legend>
-			{children}
-			{hint && <small>{hint}</small>}
-		</fieldset>
-	);
-}
-export function Select({
 	value,
-	onChange,
-	options,
-	label,
-	empty = "请选择",
+	unit,
+	hint,
+	badge,
+	className,
 }: {
-	value: string;
-	onChange: (value: string) => void;
-	options: { value: string; label: string }[];
-	label: string;
-	empty?: string;
+	label: React.ReactNode;
+	value: React.ReactNode;
+	unit?: React.ReactNode;
+	hint?: React.ReactNode;
+	badge?: React.ReactNode;
+	className?: string;
 }) {
 	return (
-		<select
-			className="ctx-select"
-			value={value}
-			onChange={(event) => onChange(event.target.value)}
-			aria-label={label}
+		<div className={cn("glass-card rounded-lg p-4", className)}>
+			<div className="text-muted-foreground flex items-center justify-between gap-2 text-[12px]">
+				<span className="truncate">{label}</span>
+				{badge}
+			</div>
+			<div className="mt-1 flex items-baseline gap-1">
+				<span className="text-[24px] leading-8 font-semibold tracking-tight tabular-nums">
+					{value}
+				</span>
+				{unit ? (
+					<span className="text-muted-foreground text-[12px]">{unit}</span>
+				) : null}
+			</div>
+			{hint ? (
+				<div className="text-muted-foreground mt-1 text-[11px] leading-4">
+					{hint}
+				</div>
+			) : null}
+		</div>
+	);
+}
+
+export function ScopeChip({
+	children,
+	className,
+	muted,
+}: {
+	children: React.ReactNode;
+	className?: string;
+	muted?: boolean;
+}) {
+	return (
+		<span
+			className={cn(
+				"inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[11px] leading-4",
+				muted
+					? "border-border bg-muted text-muted-foreground"
+					: "border-border bg-muted/60 text-foreground",
+				className,
+			)}
 		>
-			<option value="">{empty}</option>
-			{options.map((option) => (
-				<option key={option.value} value={option.value}>
-					{option.label}
-				</option>
-			))}
-		</select>
+			{children}
+		</span>
 	);
 }
-export function Check({
-	checked,
-	onChange,
-	children,
-	disabled,
+
+export function ScreenSkeleton({
+	stats = 3,
+	rows = 1,
 }: {
-	checked: boolean;
-	onChange: (value: boolean) => void;
-	children: ReactNode;
-	disabled?: boolean;
+	stats?: number;
+	rows?: number;
 }) {
 	return (
-		<label className="ctx-check">
-			<input
-				type="checkbox"
-				checked={checked}
-				disabled={disabled}
-				onChange={(event) => onChange(event.target.checked)}
-			/>
-			{children}
-		</label>
+		<div className="space-y-5">
+			<div className="space-y-2">
+				<Skeleton className="h-3 w-28" />
+				<Skeleton className="h-7 w-[22rem] max-w-full" />
+				<Skeleton className="h-4 w-[32rem] max-w-full" />
+			</div>
+			{stats > 0 ? (
+				<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+					{Array.from({ length: stats }, (_, index) => (
+						<Skeleton key={index} className="h-24 rounded-lg" />
+					))}
+				</div>
+			) : null}
+			{Array.from({ length: rows }, (_, index) => (
+				<Skeleton key={index} className="h-56 rounded-lg" />
+			))}
+		</div>
 	);
 }
-export function Notice({
-	children,
-	danger = false,
+
+export function ScreenError({
+	error,
+	onRetry,
+	className,
 }: {
-	children: ReactNode;
-	danger?: boolean;
+	error: Error;
+	onRetry?: () => void;
+	className?: string;
 }) {
 	return (
 		<div
-			className={`ctx-notice ${danger ? "ctx-danger" : ""}`}
-			role={danger ? "alert" : "status"}
-		>
-			{children}
-		</div>
-	);
-}
-export function Badge({ children }: { children: ReactNode }) {
-	return <span className="ctx-badge">{children}</span>;
-}
-export function Empty({
-	children = "暂无真实记录。",
-}: {
-	children?: ReactNode;
-}) {
-	return <div className="ctx-empty">{children}</div>;
-}
-export function QueryState({
-	pending,
-	error,
-	children,
-}: {
-	pending: boolean;
-	error: Error | null;
-	children: ReactNode;
-}) {
-	return pending ? (
-		<Empty>正在读取服务器…</Empty>
-	) : error ? (
-		<Notice danger>{error.message}</Notice>
-	) : (
-		<>{children}</>
-	);
-}
-export function ScopeList({ scopes }: { scopes: Scope[] }) {
-	if (!scopes.length) return <small className="ctx-muted">无授权范围</small>;
-	return (
-		<div className="ctx-scope-list">
-			{scopes.map((scope, index) => (
-				<div className="ctx-scope" key={`${scope.resourceType}-${index}`}>
-					<strong>{scope.resourceType}</strong>
-					<span>{scope.resourceIds.join("、")}</span>
-					<span>
-						{scope.actions.map((action) => actionLabels[action]).join(" · ")}
-					</span>
-					{(scope.from !== undefined || scope.to !== undefined) && (
-						<small>
-							数据窗口：{time(scope.from)} → {time(scope.to)}
-						</small>
-					)}
-				</div>
-			))}
-		</div>
-	);
-}
-export function ScopeEditor({
-	value,
-	onChange,
-	readOnly = false,
-}: {
-	value: Scope[];
-	onChange: (scopes: Scope[]) => void;
-	readOnly?: boolean;
-}) {
-	const update = (index: number, patch: Partial<Scope>) =>
-		onChange(
-			value.map((scope, i) => (i === index ? { ...scope, ...patch } : scope)),
-		);
-	return (
-		<div className="ctx-scope-editor">
-			<p className="ctx-muted">
-				仅授权明确选择的 ID 和动作。时间为数据窗口，不是权限有效期；不会自动添加
-				* 或全资源。
-			</p>
-			{value.map((scope, index) => (
-				<fieldset className="ctx-scope-row" key={index}>
-					<legend>范围 {index + 1}</legend>
-					<div className="ctx-grid">
-						<Field label="资源类型">
-							<Input
-								aria-label={`范围 ${index + 1} 资源类型`}
-								value={scope.resourceType}
-								onChange={(event) =>
-									update(index, { resourceType: event.target.value })
-								}
-								placeholder="例如 pack / document"
-							/>
-						</Field>
-						<Field label="具体资源 ID（逗号分隔）">
-							<Input
-								aria-label={`范围 ${index + 1} 资源 ID`}
-								value={scope.resourceIds.join(",")}
-								onChange={(event) =>
-									update(index, { resourceIds: event.target.value.split(",") })
-								}
-								onBlur={() =>
-									update(index, {
-										resourceIds: splitIds(scope.resourceIds.join(",")),
-									})
-								}
-							/>
-						</Field>
-					</div>
-					<div className="ctx-inline">
-						{(readOnly ? ["read" as const] : scopeActions).map((action) => (
-							<Check
-								key={action}
-								checked={scope.actions.includes(action)}
-								onChange={(checked) =>
-									update(index, {
-										actions: checked
-											? [...scope.actions, action]
-											: scope.actions.filter((item) => item !== action),
-									})
-								}
-							>
-								{actionLabels[action]}
-							</Check>
-						))}
-					</div>
-					<div className="ctx-grid">
-						<Field label="数据起始时间（可选）">
-							<Input
-								aria-label="数据起始时间"
-								type="datetime-local"
-								value={localDate(scope.from)}
-								onChange={(event) =>
-									update(index, { from: dateValue(event.target.value) })
-								}
-							/>
-						</Field>
-						<Field label="数据结束时间（可选）">
-							<Input
-								aria-label="数据结束时间"
-								type="datetime-local"
-								value={localDate(scope.to)}
-								onChange={(event) =>
-									update(index, { to: dateValue(event.target.value) })
-								}
-							/>
-						</Field>
-					</div>
-					<Button
-						variant="ghost"
-						size="sm"
-						onClick={() => onChange(value.filter((_, i) => i !== index))}
-					>
-						移除此范围
-					</Button>
-				</fieldset>
-			))}
-			<Button
-				variant="outline"
-				size="sm"
-				onClick={() =>
-					onChange([
-						...value,
-						{ resourceType: "", resourceIds: [], actions: [] },
-					])
-				}
-			>
-				添加范围
-			</Button>
-		</div>
-	);
-}
-const forbidden =
-	/secret|tokenHash|apiKeyHash|keychain|locator|manifest|(^|_)env($|_)|password|cookie|authorizationHeader/i;
-function safe(value: unknown, depth = 0): unknown {
-	if (depth > 10) return "[深度限制]";
-	if (Array.isArray(value)) return value.map((item) => safe(item, depth + 1));
-	if (value !== null && typeof value === "object")
-		return Object.fromEntries(
-			Object.entries(value)
-				.filter(([key]) => !forbidden.test(key))
-				.map(([key, item]) => [key, safe(item, depth + 1)]),
-		);
-	if (typeof value === "string" && /-----BEGIN.*PRIVATE KEY/i.test(value))
-		return "[已隐藏]";
-	return typeof value === "string" ? redact(value) : value;
-}
-export function Metadata({ value }: { value: unknown }) {
-	return (
-		<pre className="ctx-metadata">{JSON.stringify(safe(value), null, 2)}</pre>
-	);
-}
-export function ConfirmButton({
-	label,
-	diff,
-	onConfirm,
-	disabled,
-	danger = false,
-}: {
-	label: string;
-	diff: ReactNode;
-	onConfirm: () => Promise<unknown>;
-	disabled?: boolean;
-	danger?: boolean;
-}) {
-	const [open, setOpen] = useState(false);
-	return (
-		<>
-			<Button
-				variant={danger ? "destructive" : "outline"}
-				size="sm"
-				disabled={disabled}
-				onClick={() => setOpen(true)}
-			>
-				{label}
-			</Button>
-			{open && (
-				<div className="ctx-modal-backdrop">
-					<dialog
-						ref={(dialog) => {
-							if (dialog && !dialog.open) dialog.showModal();
-						}}
-						onCancel={(event) => {
-							event.preventDefault();
-							if (!disabled) setOpen(false);
-						}}
-						aria-modal="true"
-						aria-label={label}
-						className="ctx-modal"
-					>
-						<h2>{label}</h2>
-						<p className="ctx-muted">
-							核对变更后明确提交。失败不会显示为完成。
-						</p>
-						{diff}
-						<div className="ctx-inline">
-							<Button
-								disabled={disabled}
-								variant={danger ? "destructive" : "default"}
-								onClick={async () => {
-									const result = await onConfirm();
-									if (result !== undefined) setOpen(false);
-								}}
-							>
-								确认提交
-							</Button>
-							<Button
-								variant="ghost"
-								disabled={disabled}
-								onClick={() => setOpen(false)}
-							>
-								取消
-							</Button>
-						</div>
-					</dialog>
-				</div>
+			className={cn(
+				"glass-panel flex min-h-[18rem] flex-col items-center justify-center gap-3 rounded-lg p-8 text-center",
+				className,
 			)}
-		</>
-	);
-}
-export function SecretOnce({
-	value,
-	onClose,
-	title,
-}: {
-	value: string;
-	onClose: () => void;
-	title: string;
-}) {
-	return (
-		<div className="ctx-modal-backdrop">
-			<dialog
-				ref={(dialog) => {
-					if (dialog && !dialog.open) dialog.showModal();
-				}}
-				onCancel={(event) => {
-					event.preventDefault();
-					onClose();
-				}}
-				aria-modal="true"
-				aria-label={title}
-				className="ctx-modal"
-			>
-				<h2>{title}</h2>
-				<Notice>
-					明文仅本次响应显示。关闭、离开页面或刷新后无法重新查看，不写入本地存储。
-				</Notice>
-				<code className="ctx-secret">{value}</code>
-				<Button onClick={onClose}>我已保存，清除显示</Button>
-			</dialog>
+		>
+			<div className="flex size-10 items-center justify-center rounded-lg border border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400">
+				<AlertTriangle className="size-5" />
+			</div>
+			<h2 className="text-[15px] font-medium">本地服务暂时不可用</h2>
+			<p className="text-muted-foreground max-w-md text-[13px] leading-5">
+				{error.message}
+			</p>
+			{onRetry ? (
+				<Button variant="outline" size="sm" onClick={onRetry}>
+					<RefreshCw className="size-3.5" />
+					重试
+				</Button>
+			) : null}
+			<p className="text-muted-foreground mt-1 text-[11px]">
+				控制台只连接本机 daemon，错误详情不会上传。
+			</p>
 		</div>
 	);
+}
+
+export function ScreenEmpty({
+	title,
+	description,
+	action,
+	icon,
+	className,
+}: {
+	title: React.ReactNode;
+	description?: React.ReactNode;
+	action?: React.ReactNode;
+	icon?: React.ReactNode;
+	className?: string;
+}) {
+	return (
+		<div
+			className={cn(
+				"glass-panel flex min-h-[18rem] flex-col items-center justify-center gap-3 rounded-lg p-8 text-center",
+				className,
+			)}
+		>
+			<div className="border-border bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-lg border [&_svg]:size-5">
+				{icon ?? <Inbox />}
+			</div>
+			<h2 className="text-[15px] font-medium">{title}</h2>
+			{description ? (
+				<p className="text-muted-foreground max-w-md text-[13px] leading-5">
+					{description}
+				</p>
+			) : null}
+			{action}
+		</div>
+	);
+}
+
+export type ScanTone = "green" | "amber" | "cyan" | "slate" | "rose";
+
+const SCAN_DOT: Record<ScanTone, string> = {
+	green: "bg-emerald-500",
+	amber: "bg-amber-500",
+	cyan: "bg-cyan-500",
+	slate: "bg-muted-foreground/40",
+	rose: "bg-rose-500",
+};
+
+export function ScanStrip({
+	items,
+	className,
+}: {
+	items: Array<{ tone: ScanTone; title: React.ReactNode; sub?: React.ReactNode }>;
+	className?: string;
+}) {
+	return (
+		<div
+			className={cn(
+				"border-border/70 grid gap-3 border-t py-3 sm:grid-cols-2 xl:grid-cols-4",
+				className,
+			)}
+		>
+			{items.map((item, index) => (
+				<div key={index} className="flex min-w-0 items-start gap-2">
+					<span
+						className={cn(
+							"mt-1.5 size-1.5 shrink-0 rounded-full",
+							SCAN_DOT[item.tone],
+						)}
+					/>
+					<div className="min-w-0">
+						<div className="truncate text-[12px] font-medium">{item.title}</div>
+						{item.sub ? (
+							<div className="text-muted-foreground truncate text-[11px]">
+								{item.sub}
+							</div>
+						) : null}
+					</div>
+				</div>
+			))}
+		</div>
+	);
+}
+
+export function Switch({
+	checked,
+	onChange,
+	disabled,
+	label,
+}: {
+	checked: boolean;
+	onChange: (checked: boolean) => void;
+	disabled?: boolean;
+	label: string;
+}) {
+	return (
+		<button
+			type="button"
+			role="switch"
+			aria-checked={checked}
+			aria-label={label}
+			disabled={disabled}
+			onClick={() => onChange(!checked)}
+			className={cn(
+				"relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full border transition-colors",
+				checked
+					? "border-primary bg-primary"
+					: "border-border bg-muted-foreground/25",
+				disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
+			)}
+		>
+			<span
+				className={cn(
+					"bg-background inline-block size-3.5 rounded-full shadow-sm transition-transform",
+					checked ? "translate-x-[15px]" : "translate-x-[1.5px]",
+				)}
+			/>
+		</button>
+	);
+}
+
+export function formatNumber(value: number): string {
+	return new Intl.NumberFormat("zh-CN").format(value);
 }

@@ -1,677 +1,246 @@
-import { describe, expect, spyOn, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import {
-	type ActionInput,
 	classifyAction,
+	coverScope,
 	type EffectiveGrantInput,
 	effectiveGrant,
-	type Grant,
-	type GrantMode,
+	intersectScopes,
+	modeAllowsAction,
 	narrowScopes,
-	type Scope,
-	type ScopeAction,
-	type ToolGrant,
-} from "../src";
+	resolveMode,
+	scopeVisible,
+} from "../src/policy";
 
-const actions: ScopeAction[] = [
-	"read",
-	"draft",
-	"request",
-	"write",
-	"delete",
-	"send",
-];
-const now = 1000;
-
-function scope(overrides: Partial<Scope> = {}): Scope {
-	return {
-		resourceType: "document",
-		resourceIds: ["doc_1"],
-		actions: ["read"],
-		...overrides,
-	};
-}
-
-function grant(overrides: Partial<Grant> = {}): Grant {
-	return {
-		id: "grant_1",
-		agentId: "agent_1",
-		capabilityType: "mcp",
-		capabilityId: "capability_1",
-		mode: "allow",
-		scopes: [scope({ resourceType: "*", resourceIds: ["*"], actions })],
-		expiresAt: 2000,
-		status: "active",
-		version: 1,
-		...overrides,
-	};
-}
-
-function tool(overrides: Partial<ToolGrant> = {}): ToolGrant {
-	return {
-		mode: "allow",
-		scopes: [scope({ resourceType: "*", resourceIds: ["*"], actions })],
-		expiresAt: 2000,
-		status: "active",
-		version: 1,
-		...overrides,
-	};
-}
+const NOW = 1_700_000_000_000;
 
 function input(
 	overrides: Partial<EffectiveGrantInput> = {},
 ): EffectiveGrantInput {
 	return {
-		packScopes: [scope()],
-		capabilityGrant: grant(),
-		toolRequired: false,
-		credentialRequired: false,
-		actionPolicy: { allowedActions: actions },
-		now,
+		packScopes: ["mcp:github", "skill:brief"],
+		capabilityGrant: {
+			mode: "allow",
+			scopes: ["mcp:github:read", "skill:brief:read"],
+			status: "active",
+			expiresAt: NOW + 60_000,
+		},
+		toolGrant: {
+			mode: "readonly",
+			scopes: ["mcp:github:read"],
+			status: "active",
+			expiresAt: NOW + 60_000,
+		},
+		credentialScope: ["mcp:github:read"],
+		actionPolicy: { scopes: ["mcp:github", "skill:brief"] },
+		now: NOW,
 		...overrides,
 	};
 }
 
-function permits(
-	scopes: Scope[],
-	resourceType: string,
-	id: string,
-	action: ScopeAction,
-	time: number,
-) {
-	return scopes.some(
-		(entry) =>
-			(entry.resourceType === "*" || entry.resourceType === resourceType) &&
-			(entry.resourceIds.includes("*") || entry.resourceIds.includes(id)) &&
-			entry.actions.includes(action) &&
-			(entry.from === undefined || time >= entry.from) &&
-			(entry.to === undefined || time < entry.to),
-	);
-}
+describe("narrowScopes", () => {
+	test("accepts equal and child scopes", () => {
+		expect(
+			narrowScopes(["mcp:github"], ["mcp:github", "mcp:github:read"]),
+		).toEqual(["mcp:github", "mcp:github:read"]);
+	});
+
+	test("deduplicates the result", () => {
+		expect(narrowScopes(["mcp"], ["mcp:read", "mcp:read"])).toEqual([
+			"mcp:read",
+		]);
+	});
+
+	test("throws when the child widens the parent", () => {
+		expect(() => narrowScopes(["mcp:github:read"], ["mcp:github"])).toThrow(
+			/scope exceeds parent/,
+		);
+	});
+
+	test("treats prefixes as segment boundaries, not string prefixes", () => {
+		expect(() => narrowScopes(["mcp:git"], ["mcp:github"])).toThrow(
+			/scope exceeds parent/,
+		);
+	});
+
+	test("empty child is always allowed", () => {
+		expect(narrowScopes(["mcp:github"], [])).toEqual([]);
+	});
+});
+
+describe("intersectScopes", () => {
+	test("keeps the narrowest scope of each pair", () => {
+		expect(intersectScopes([["mcp:github"], ["mcp:github:read"]])).toEqual([
+			"mcp:github:read",
+		]);
+	});
+
+	test("drops unrelated scopes", () => {
+		expect(intersectScopes([["mcp:github"], ["skill:brief"]])).toEqual([]);
+	});
+
+	test("returns empty when any set is empty", () => {
+		expect(intersectScopes([["mcp:github"], []])).toEqual([]);
+	});
+});
 
 describe("effectiveGrant", () => {
-	test("intersects resource type, IDs, actions, time and applicable dependencies", () => {
-		const result = effectiveGrant(
-			input({
-				packScopes: [
-					scope({
-						resourceIds: ["doc_1", "doc_2"],
-						actions: ["read", "draft"],
-						from: 0,
-						to: 100,
-					}),
-				],
-				capabilityGrant: grant({
-					scopes: [
-						scope({
-							resourceIds: ["doc_2", "doc_3"],
-							actions: ["read", "send"],
-							from: 10,
-							to: 90,
-						}),
-					],
-				}),
-				toolRequired: true,
-				toolGrant: tool({
-					scopes: [
-						scope({
-							resourceIds: ["doc_2"],
-							actions: ["read", "write"],
-							from: 20,
-						}),
-					],
-				}),
-				credentialRequired: true,
-				credentialScope: [scope({ resourceIds: ["doc_2"], to: 80 })],
-				actionPolicy: { allowedActions: ["read"] },
-			}),
-		);
+	test("allows and returns the five-way intersection", () => {
+		const result = effectiveGrant(input());
 		expect(result).toEqual({
 			allowed: true,
-			scopes: [scope({ resourceIds: ["doc_2"], from: 20, to: 80 })],
+			scopes: ["mcp:github:read"],
 			reasons: [],
 		});
 	});
 
-	test("allows literal wildcard type/IDs and preserves missing interval bounds", () => {
-		expect(effectiveGrant(input()).scopes).toEqual([scope()]);
-		expect(
-			effectiveGrant(
-				input({
-					packScopes: [
-						scope({
-							resourceType: "*",
-							resourceIds: ["*", "redundant"],
-							actions,
-						}),
-					],
-					capabilityGrant: grant({
-						scopes: [
-							scope({
-								resourceType: "message",
-								resourceIds: ["message_1"],
-								from: 0,
-							}),
-						],
-					}),
-				}),
-			).scopes,
-		).toEqual([
-			scope({ resourceType: "message", resourceIds: ["message_1"], from: 0 }),
-		]);
-		expect(
-			effectiveGrant(
-				input({
-					packScopes: [scope({ resourceType: "*", resourceIds: ["*"] })],
-				}),
-			).scopes,
-		).toEqual([scope({ resourceType: "*", resourceIds: ["*"] })]);
+	test("denies grant mode deny", () => {
+		const result = effectiveGrant(
+			input({ capabilityGrant: { mode: "deny", scopes: ["mcp:github:read"] } }),
+		);
+		expect(result.allowed).toBe(false);
+		expect(result.scopes).toEqual([]);
+		expect(result.reasons).toContain("grant_mode_deny");
 	});
 
-	test.each([
-		scope({ resourceType: "message" }),
-		scope({ resourceIds: ["doc_2"] }),
-		scope({ resourceType: "document*" }),
-		scope({ resourceIds: ["doc_*"] }),
-		scope({ resourceIds: ["doc_?"] }),
-		scope({ actions: ["draft"] }),
-		scope({ from: 10, to: 20 }),
-	])(
-		"denies disjoint scopes, including non-wildcard glob-like literals: %j",
-		(other) => {
-			expect(
-				effectiveGrant(
-					input({
-						packScopes: [scope({ from: 0, to: 10 })],
-						capabilityGrant: grant({ scopes: [other] }),
-					}),
-				),
-			).toEqual({
-				allowed: false,
-				scopes: [],
-				reasons: ["empty_intersection"],
-			});
-		},
-	);
-
-	test("does not merge independent scope axes into Cartesian permissions", () => {
+	test("denies pending or revoked grants", () => {
 		const result = effectiveGrant(
 			input({
-				packScopes: [
-					scope({
-						resourceIds: ["doc_1", "doc_2"],
-						actions: ["read", "draft"],
-					}),
-				],
-				capabilityGrant: grant({
-					scopes: [
-						scope({ resourceIds: ["doc_1"], actions: ["read"] }),
-						scope({ resourceIds: ["doc_2"], actions: ["draft"] }),
-					],
-				}),
+				capabilityGrant: {
+					mode: "allow",
+					scopes: ["mcp:github"],
+					status: "pending",
+				},
 			}),
 		);
-		expect(result.scopes).toEqual([
-			scope({ resourceIds: ["doc_1"], actions: ["read"] }),
-			scope({ resourceIds: ["doc_2"], actions: ["draft"] }),
-		]);
-		expect(permits(result.scopes, "document", "doc_1", "draft", 0)).toBe(false);
-		expect(permits(result.scopes, "document", "doc_2", "read", 0)).toBe(false);
+		expect(result.reasons).toContain("grant_status_pending");
 	});
 
-	test.each([
-		["readonly", ["read"]],
-		["draft", ["read", "draft", "request"]],
-		["allow", actions],
-	] satisfies [GrantMode, ScopeAction[]][])(
-		"enforces %s for both capability and tool modes",
-		(mode, permitted) => {
-			const broad = [scope({ actions })];
-			const capability = effectiveGrant(
-				input({ packScopes: broad, capabilityGrant: grant({ mode }) }),
-			);
-			const requiredTool = effectiveGrant(
-				input({
-					packScopes: broad,
-					toolRequired: true,
-					toolGrant: tool({ mode }),
-				}),
-			);
-			expect(capability.scopes[0]?.actions).toEqual(permitted);
-			expect(requiredTool.scopes[0]?.actions).toEqual(permitted);
-		},
-	);
-
-	test.each(["write", "delete", "send"] satisfies ScopeAction[])(
-		"draft never directly permits %s",
-		(action) => {
-			expect(
-				effectiveGrant(
-					input({
-						packScopes: [scope({ actions: [action] })],
-						capabilityGrant: grant({ mode: "draft" }),
-					}),
-				).allowed,
-			).toBe(false);
-		},
-	);
-
-	test("allow is still constrained by scope and action policy, not ID intersection", () => {
+	test("denies expired grants using the injected clock", () => {
 		const result = effectiveGrant(
 			input({
-				packScopes: [
-					scope({
-						resourceIds: ["draft"],
-						actions: ["read", "draft", "write"],
-					}),
-				],
-				actionPolicy: { allowedActions: ["read"] },
+				capabilityGrant: {
+					mode: "allow",
+					scopes: ["mcp:github:read"],
+					status: "active",
+					expiresAt: NOW,
+				},
 			}),
 		);
-		expect(result.scopes).toEqual([scope({ resourceIds: ["draft"] })]);
-		expect(
-			effectiveGrant(input({ actionPolicy: { allowedActions: ["send"] } }))
-				.allowed,
-		).toBe(false);
-		expect(
-			effectiveGrant(input({ actionPolicy: { allowedActions: [] } })).reasons,
-		).toEqual(["policy_empty_actions"]);
+		expect(result.reasons).toContain("grant_expired");
 	});
 
-	test.each([
-		[{ status: "revoked" }, "capability_revoked"],
-		[{ expiresAt: now }, "capability_expired"],
-		[{ expiresAt: now - 1 }, "capability_expired"],
-		[{ mode: "deny" }, "capability_denied"],
-		[{ scopes: [] }, "capability_empty_scopes"],
-	] satisfies [Partial<Grant>, string][])(
-		"rejects invalid capability state: %j",
-		(override, reason) => {
-			expect(
-				effectiveGrant(input({ capabilityGrant: grant(override) })),
-			).toEqual({
-				allowed: false,
-				scopes: [],
-				reasons: [reason],
-			});
-		},
-	);
+	test("denies tool grants that widen the parent grant", () => {
+		const result = effectiveGrant(
+			input({
+				capabilityGrant: {
+					mode: "allow",
+					scopes: ["mcp:github:read"],
+					status: "active",
+				},
+				toolGrant: { mode: "allow", scopes: ["mcp:github"], status: "active" },
+			}),
+		);
+		expect(result.reasons).toContain("tool_grant_exceeds_parent");
+	});
 
-	test.each([
-		[{ status: "revoked" }, "tool_revoked"],
-		[{ expiresAt: now }, "tool_expired"],
-		[{ mode: "deny" }, "tool_denied"],
-		[{ scopes: [] }, "tool_empty_scopes"],
-	] satisfies [Partial<ToolGrant>, string][])(
-		"rejects required tool state: %j",
-		(override, reason) => {
-			expect(
-				effectiveGrant(
-					input({ toolRequired: true, toolGrant: tool(override) }),
-				),
-			).toEqual({
-				allowed: false,
-				scopes: [],
-				reasons: [reason],
-			});
-		},
-	);
+	test("denies an empty credential scope", () => {
+		expect(effectiveGrant(input({ credentialScope: [] })).reasons).toContain(
+			"credential_scopes_empty",
+		);
+	});
 
-	test("denies missing required dependencies, empty ranges and collects reasons", () => {
+	test("denies when policy denies", () => {
 		expect(
-			effectiveGrant(input({ toolRequired: true, credentialRequired: true }))
+			effectiveGrant(input({ actionPolicy: { scopes: ["mcp"], deny: true } }))
 				.reasons,
-		).toEqual(["missing_tool_grant", "missing_credential_scope"]);
-		expect(effectiveGrant(input({ packScopes: [] })).reasons).toEqual([
-			"pack_empty_scopes",
-		]);
-		expect(
-			effectiveGrant(input({ credentialRequired: true, credentialScope: [] }))
-				.reasons,
-		).toEqual(["credential_empty_scopes"]);
-		expect(
-			effectiveGrant(
-				input({
-					capabilityGrant: grant({
-						status: "revoked",
-						mode: "deny",
-						expiresAt: 0,
-						scopes: [],
-					}),
-				}),
-			).reasons,
-		).toEqual([
-			"capability_revoked",
-			"capability_expired",
-			"capability_denied",
-			"capability_empty_scopes",
-		]);
+		).toContain("policy_denied");
 	});
 
-	test("ignores dependencies not applicable, even revoked, empty or malformed ones", () => {
-		const expected = effectiveGrant(input());
-		expect(
-			effectiveGrant(
-				input({
-					toolGrant: tool({
-						status: "revoked",
-						mode: "deny",
-						expiresAt: 0,
-						scopes: [],
-					}),
-					credentialScope: [],
-				}),
-			),
-		).toEqual(expected);
-		expect(
-			effectiveGrant(
-				input({
-					toolGrant: { version: 0 } as ToolGrant,
-					credentialScope: [scope({ from: 1, to: 0 })],
-				}),
-			),
-		).toEqual(expected);
+	test("denies when no scope overlaps", () => {
+		const result = effectiveGrant(input({ packScopes: ["file:local"] }));
+		expect(result.allowed).toBe(false);
+		expect(result.reasons).toContain("no_scope_intersection");
 	});
 
-	test("rejects disjoint required tool and credential scopes", () => {
-		expect(
-			effectiveGrant(
-				input({
-					toolRequired: true,
-					toolGrant: tool({ scopes: [scope({ resourceType: "message" })] }),
-				}),
-			).reasons,
-		).toEqual(["empty_intersection"]);
-		expect(
-			effectiveGrant(
-				input({
-					credentialRequired: true,
-					credentialScope: [scope({ resourceIds: ["doc_2"] })],
-				}),
-			).reasons,
-		).toEqual(["empty_intersection"]);
-	});
-
-	test("fails closed on malformed applicable inputs instead of returning scopes", () => {
-		for (const malformed of [
-			input({ now: Number.NaN }),
-			input({ now: Number.POSITIVE_INFINITY }),
-			input({ capabilityGrant: grant({ version: 0 }) }),
-			input({ packScopes: [scope({ from: 20, to: 10 })] }),
-			{ ...input(), now: undefined },
-			{ ...input(), toolRequired: undefined },
-		]) {
-			expect(effectiveGrant(malformed as EffectiveGrantInput)).toEqual({
-				allowed: false,
-				scopes: [],
-				reasons: ["invalid_input"],
-			});
-		}
-		expect(
-			effectiveGrant(
-				input({ toolRequired: true, toolGrant: tool({ version: 0 }) }),
-			).reasons,
-		).toEqual(["invalid_tool_grant"]);
-		expect(
-			effectiveGrant(
-				input({
-					credentialRequired: true,
-					credentialScope: [scope({ actions: [] })],
-				}),
-			).reasons,
-		).toEqual(["invalid_credential_scope"]);
-	});
-
-	test("uses only explicit now, keeps scope time separate from expiry, and does not mutate", () => {
-		const value = input({ capabilityGrant: grant({ expiresAt: now + 1 }) });
-		const before = JSON.stringify(value);
-		const clock = spyOn(Date, "now").mockImplementation(() => {
-			throw new Error("Implicit clock forbidden");
+	test("works without tool or credential steps", () => {
+		const result = effectiveGrant({
+			packScopes: ["mcp:github"],
+			capabilityGrant: {
+				mode: "allow",
+				scopes: ["mcp:github:read"],
+				status: "active",
+			},
+			actionPolicy: { scopes: ["mcp:github"] },
+			now: NOW,
 		});
-		try {
-			const first = effectiveGrant(value);
-			expect(first.allowed).toBe(true);
-			expect(first).toEqual(effectiveGrant(value));
-			expect(effectiveGrant({ ...value, now: now + 1 }).reasons).toEqual([
-				"capability_expired",
-			]);
-			expect(
-				effectiveGrant(input({ packScopes: [scope({ from: 3000, to: 4000 })] }))
-					.scopes,
-			).toEqual([scope({ from: 3000, to: 4000 })]);
-			first.scopes[0]?.resourceIds.push("mutation");
-			expect(JSON.stringify(value)).toBe(before);
-		} finally {
-			clock.mockRestore();
-		}
-	});
-
-	test("pairwise scope unions equal permission conjunction over a synthetic grid", () => {
-		const sets: Scope[][] = [
-			[scope({ resourceType: "*", resourceIds: ["*"], actions })],
-			[
-				scope({ from: 0, to: 10 }),
-				scope({ resourceIds: ["doc_2"], actions: ["draft"], from: 10, to: 20 }),
-			],
-			[
-				scope({
-					resourceType: "message",
-					resourceIds: ["doc_1"],
-					actions: ["request"],
-					to: 0,
-				}),
-			],
-			[
-				scope({
-					resourceIds: ["doc_1", "doc_2"],
-					actions: ["read", "draft"],
-					from: 10,
-				}),
-			],
-			[scope({ resourceIds: ["*"], actions: ["draft"], from: 0, to: 20 })],
-			[scope({ resourceType: "document*", resourceIds: ["doc_*"], to: 10 })],
-		];
-		for (const packScopes of sets) {
-			for (const capabilityScopes of sets) {
-				const effective = effectiveGrant(
-					input({
-						packScopes,
-						capabilityGrant: grant({ scopes: capabilityScopes }),
-					}),
-				);
-				for (const resourceType of ["document", "message", "document*"]) {
-					for (const id of ["doc_1", "doc_2", "doc_3", "doc_*"]) {
-						for (const action of actions) {
-							for (const time of [-1, 0, 9, 10, 19, 20]) {
-								expect(
-									permits(effective.scopes, resourceType, id, action, time),
-								).toBe(
-									permits(packScopes, resourceType, id, action, time) &&
-										permits(capabilityScopes, resourceType, id, action, time),
-								);
-							}
-						}
-					}
-				}
-			}
-		}
+		expect(result.allowed).toBe(true);
+		expect(result.scopes).toEqual(["mcp:github:read"]);
 	});
 });
 
-describe("narrowScopes", () => {
-	test("allows exact scopes, proper subsets, empty children and unbounded parents", () => {
-		const parent = [
-			scope({
-				resourceIds: ["doc_1", "doc_2"],
-				actions: ["read", "draft"],
-				from: 0,
-				to: 20,
-			}),
-		];
-		const child = [scope({ from: 5, to: 10 })];
-		expect(narrowScopes(parent, parent)).toEqual(parent);
-		expect(narrowScopes(parent, child)).toEqual(child);
-		expect(narrowScopes(parent, [])).toEqual([]);
-		expect(narrowScopes([], [])).toEqual([]);
-		expect(narrowScopes(grant().scopes, child)).toEqual(child);
-		const clone = narrowScopes(parent, child);
-		clone[0]?.actions.push("write");
-		expect(child[0]?.actions).toEqual(["read"]);
+describe("grant modes", () => {
+	test("resolveMode picks the most permissive mode", () => {
+		expect(resolveMode(["readonly", "allow", "draft"])).toBe("allow");
+		expect(resolveMode(["deny", "readonly"])).toBe("readonly");
+		expect(resolveMode([])).toBe("deny");
 	});
 
-	test("uses union coverage across independent IDs and actions without multiplying permissions", () => {
-		const parent = [
-			scope({ resourceIds: ["doc_1"], actions: ["read"] }),
-			scope({ resourceIds: ["doc_2"], actions: ["draft"] }),
-		];
-		expect(narrowScopes(parent, parent)).toEqual(parent);
-		expect(() =>
-			narrowScopes(parent, [
-				scope({ resourceIds: ["doc_1", "doc_2"], actions: ["read", "draft"] }),
-			]),
-		).toThrow("exceed");
-		expect(
-			narrowScopes(
-				[scope({ actions: ["read"] }), scope({ actions: ["draft"] })],
-				[scope({ actions: ["read", "draft"] })],
-			),
-		).toEqual([scope({ actions: ["read", "draft"] })]);
-		expect(
-			narrowScopes(
-				[scope({ resourceIds: ["doc_1"] }), scope({ resourceIds: ["doc_2"] })],
-				[scope({ resourceIds: ["doc_1", "doc_2"] })],
-			),
-		).toEqual([scope({ resourceIds: ["doc_1", "doc_2"] })]);
+	test("readonly never allows actions, draft allows only G1", () => {
+		expect(modeAllowsAction("readonly", "g1")).toBe(false);
+		expect(modeAllowsAction("draft", "g1")).toBe(true);
+		expect(modeAllowsAction("draft", "g2")).toBe(false);
+		expect(modeAllowsAction("draft", "g3")).toBe(false);
+		expect(modeAllowsAction("allow", "g3")).toBe(true);
+		expect(modeAllowsAction("deny", "g1")).toBe(false);
+	});
+});
+
+describe("scope visibility for row-level ACL", () => {
+	test("untagged objects are visible to everyone", () => {
+		expect(scopeVisible([], [])).toBe(true);
+		expect(scopeVisible(["a:b"], [])).toBe(true);
 	});
 
-	test("accepts adjacent/overlapping half-open time union in any parent order", () => {
-		const child = [scope({ from: 0, to: 30 })];
-		expect(
-			narrowScopes(
-				[
-					scope({ from: 20, to: 30 }),
-					scope({ from: 0, to: 10 }),
-					scope({ from: 10, to: 25 }),
-				],
-				child,
-			),
-		).toEqual(child);
-		expect(
-			narrowScopes([scope({ to: 0 }), scope({ from: 0 })], [scope()]),
-		).toEqual([scope()]);
-		expect(
-			narrowScopes(
-				[scope({ to: 5 }), scope({ from: 0, to: 10 })],
-				[scope({ to: 10 })],
-			),
-		).toEqual([scope({ to: 10 })]);
-		expect(
-			narrowScopes(
-				[scope({ from: 0, to: 10 }), scope({ from: 5 })],
-				[scope({ from: 0 })],
-			),
-		).toEqual([scope({ from: 0 })]);
+	test("tagged objects need a covering grant", () => {
+		expect(scopeVisible(["source:local"], ["source:local:crm"])).toBe(true);
+		expect(scopeVisible(["source:local:crm"], ["source:local"])).toBe(false);
+		expect(scopeVisible(["source:other"], ["source:local:crm"])).toBe(false);
 	});
 
-	test.each([
-		scope({ resourceType: "message" }),
-		scope({ resourceType: "*" }),
-		scope({ resourceIds: ["doc_2"] }),
-		scope({ resourceIds: ["*"] }),
-		scope({ actions: ["write"] }),
-		scope({ from: -1, to: 10 }),
-		scope({ from: 0, to: 21 }),
-		scope({ from: 0 }),
-		scope({ to: 20 }),
-	])("rejects resource, ID, action or interval expansion: %j", (child) => {
-		expect(() => narrowScopes([scope({ from: 0, to: 20 })], [child])).toThrow(
-			"exceed",
-		);
-	});
-
-	test("rejects uncovered time gaps and does not borrow another resource/action interval", () => {
-		const child = [scope({ from: 0, to: 20 })];
-		for (const later of [
-			scope({ from: 11, to: 20 }),
-			scope({ from: 10, to: 20, resourceIds: ["doc_2"] }),
-			scope({ from: 10, to: 20, resourceType: "message" }),
-			scope({ from: 10, to: 20, actions: ["draft"] }),
-		]) {
-			expect(() =>
-				narrowScopes([scope({ from: 0, to: 10 }), later], child),
-			).toThrow("exceed");
-		}
-		expect(() => narrowScopes([], [scope()])).toThrow("exceed");
-		expect(() =>
-			narrowScopes([scope({ from: 0, to: 10 })], [scope({ from: 10, to: 20 })]),
-		).toThrow("exceed");
-	});
-
-	test("only literal star grants all; finite parent types and IDs cannot cover wildcard children", () => {
-		expect(() =>
-			narrowScopes(
-				[scope({ resourceType: "document*", resourceIds: ["doc_*"] })],
-				[scope()],
-			),
-		).toThrow("exceed");
-		expect(
-			narrowScopes(
-				[scope({ resourceType: "document*", resourceIds: ["doc_*"] })],
-				[scope({ resourceType: "document*", resourceIds: ["doc_*"] })],
-			),
-		).toEqual([scope({ resourceType: "document*", resourceIds: ["doc_*"] })]);
-		expect(() =>
-			narrowScopes(
-				[scope(), scope({ resourceType: "message" })],
-				[scope({ resourceType: "*" })],
-			),
-		).toThrow("exceed");
-		expect(() =>
-			narrowScopes(
-				[scope(), scope({ resourceIds: ["doc_2"] })],
-				[scope({ resourceIds: ["*"] })],
-			),
-		).toThrow("exceed");
-	});
-
-	test("validates external scopes before narrowing", () => {
-		expect(() => narrowScopes([scope()], [scope({ actions: [] })])).toThrow();
-		expect(() => narrowScopes([scope({ from: 2, to: 1 })], [])).toThrow();
+	test("coverScope respects segment boundaries", () => {
+		expect(coverScope("mcp:github", "mcp:github:read")).toBe(true);
+		expect(coverScope("mcp:git", "mcp:github")).toBe(false);
 	});
 });
 
 describe("classifyAction", () => {
-	test("checks all flag combinations with G3 taking precedence", () => {
-		for (const external of [false, true]) {
-			for (const reversible of [false, true]) {
-				for (const sensitive of [false, true]) {
-					for (const systemWrite of [false, true]) {
-						const result = classifyAction({
-							external,
-							reversible,
-							sensitive,
-							systemWrite,
-						});
-						expect(result).toBe(
-							external || sensitive || !reversible
-								? "g3"
-								: systemWrite
-									? "g2"
-									: "g1",
-						);
-					}
-				}
-			}
-		}
+	test("G1 for internal reversible actions", () => {
+		expect(
+			classifyAction({ actionType: "draft.summary", targetScope: "internal" }),
+		).toBe("g1");
 	});
 
-	test("rejects malformed flags instead of misclassifying truthy strings", () => {
-		expect(() =>
-			classifyAction({
-				external: "false",
-				reversible: true,
-				sensitive: false,
-				systemWrite: false,
-			} as unknown as ActionInput),
-		).toThrow();
+	test("G2 for rollbackable system writes", () => {
+		expect(
+			classifyAction({ actionType: "db.update", targetScope: "system" }),
+		).toBe("g2");
+		expect(
+			classifyAction({ actionType: "db.update", writesSystem: true }),
+		).toBe("g2");
+	});
+
+	test("G3 for external, irreversible or sensitive actions", () => {
+		expect(
+			classifyAction({ actionType: "email.send", targetScope: "external" }),
+		).toBe("g3");
+		expect(
+			classifyAction({ actionType: "file.delete", reversible: false }),
+		).toBe("g3");
+		expect(classifyAction({ actionType: "crm.share", sensitive: true })).toBe(
+			"g3",
+		);
+		expect(
+			classifyAction({ actionType: "post.publish", externallyVisible: true }),
+		).toBe("g3");
 	});
 });

@@ -1,0 +1,506 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { eq } from "drizzle-orm";
+import { createApp } from "../src/app";
+import { activationEvidence, runtimeLeases } from "../src/db/schema";
+import { createMcpGateway } from "../src/mcp/gateway";
+import { AgentRateLimiter } from "../src/mcp/rate-limit";
+import { issueAgentKey, setAgentStatus } from "../src/services/agent-service";
+import { revokeGrant } from "../src/services/grant-service";
+import { OntologyService } from "../src/services/ontology-service";
+import {
+	CODEX,
+	createHarness,
+	GRANT,
+	type Harness,
+	QODER,
+	SERVER,
+	SKILL,
+	START,
+} from "./fixtures/ctx5";
+
+interface ToolBody {
+	traceId?: string;
+	error?: { code: string; message: string };
+	[key: string]: unknown;
+}
+
+interface Fixture {
+	h: Harness;
+	url: string;
+	qoderKey: string;
+	codexKey: string;
+	close(): void;
+}
+
+const openServers: Array<() => void> = [];
+
+afterEach(() => {
+	while (openServers.length > 0) {
+		openServers.pop()?.();
+	}
+});
+
+function createFixture(limitPerMinute?: number): Fixture {
+	const h = createHarness();
+	const qoderKey = issueAgentKey(h.db, QODER, h.clock.now).key;
+	const codexKey = issueAgentKey(h.db, CODEX, h.clock.now).key;
+	const gateway = createMcpGateway({
+		db: h.db,
+		services: h.services,
+		now: h.clock.now,
+		rateLimitPerMinute: limitPerMinute,
+	});
+	const app = createApp({
+		db: h.db,
+		sqlite: h.sqlite,
+		services: h.services,
+		mcpGateway: gateway,
+	});
+	const server = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		fetch: app.fetch,
+	});
+	const url = `http://127.0.0.1:${server.port}`;
+	const close = () => {
+		server.stop(true);
+		h.close();
+	};
+	openServers.push(close);
+	return { h, url, qoderKey, codexKey, close };
+}
+
+function activePack(h: Harness, ttlSeconds = 3600, task = "weekly-brief") {
+	const pack = h.services.compiler.create({
+		task,
+		scopes: ["mcp:github:read"],
+		grantIds: [GRANT],
+		capabilityRefs: [SKILL, SERVER],
+		ttlSeconds,
+	});
+	h.services.compiler.preview(pack.id);
+	h.services.compiler.activate(pack.id);
+	return pack.id;
+}
+
+async function connect(fx: Fixture, key: string): Promise<Client> {
+	const client = new Client({ name: "ctxmoor-gateway-test", version: "0.1.0" });
+	const transport = new StreamableHTTPClientTransport(
+		new URL(`${fx.url}/mcp`),
+		{ requestInit: { headers: { Authorization: `Bearer ${key}` } } },
+	);
+	await client.connect(transport);
+	return client;
+}
+
+async function call(
+	client: Client,
+	name: string,
+	args: Record<string, unknown>,
+): Promise<{ isError: boolean; body: ToolBody }> {
+	const result = await client.callTool({ name, arguments: args });
+	return {
+		isError: result.isError === true,
+		body: (result.structuredContent ?? {}) as ToolBody,
+	};
+}
+
+async function issueLease(
+	client: Client,
+	packId: string,
+	ttlSeconds?: number,
+): Promise<{ leaseId: string; leaseToken: string }> {
+	const { isError, body } = await call(client, "context.pack", {
+		packId,
+		...(ttlSeconds === undefined ? {} : { ttlSeconds }),
+	});
+	expect(isError).toBe(false);
+	return {
+		leaseId: body.leaseId as string,
+		leaseToken: body.leaseToken as string,
+	};
+}
+
+describe("MCP gateway tools", () => {
+	test("exposes the spec tools plus ontology reads", async () => {
+		const fx = createFixture();
+		const client = await connect(fx, fx.qoderKey);
+		const tools = (await client.listTools()).tools.map((tool) => tool.name);
+		expect(tools.sort()).toEqual(
+			[
+				"action.request",
+				"action.status",
+				"capability.request",
+				"capability.search",
+				"context.pack",
+				"ontology.get",
+				"ontology.neighbors",
+				"ontology.search",
+				"ontology.stats",
+			].sort(),
+		);
+	});
+
+	test("context.pack issues an agent-bound lease and lists authorized capabilities", async () => {
+		const fx = createFixture();
+		const client = await connect(fx, fx.qoderKey);
+		const packId = activePack(fx.h);
+
+		const { isError, body } = await call(client, "context.pack", { packId });
+		expect(isError).toBe(false);
+		const leaseId = body.leaseId as string;
+		expect(leaseId.startsWith("lease_")).toBe(true);
+		expect((body.leaseToken as string).startsWith("ctx_lease_")).toBe(true);
+		expect(body.packId).toBe(packId);
+		expect(body.scopes).toEqual(["mcp:github:read"]);
+
+		const capabilities = body.capabilities as Array<{
+			id: string;
+			type: string;
+			tools: string[];
+		}>;
+		const serverCapability = capabilities.find((cap) => cap.id === SERVER);
+		expect(serverCapability?.tools).toEqual(["list_issues"]);
+		expect(body.tools).toEqual(["list_issues"]);
+
+		// The lease is persisted for this agent only.
+		const lease = fx.h.db
+			.select()
+			.from(runtimeLeases)
+			.where(eq(runtimeLeases.id, leaseId))
+			.get();
+		expect(lease?.agentId).toBe(QODER);
+	});
+
+	test("context.pack resolves an active pack by task", async () => {
+		const fx = createFixture();
+		const client = await connect(fx, fx.qoderKey);
+		const packId = activePack(fx.h, 3600, "quarterly-review");
+		const { isError, body } = await call(client, "context.pack", {
+			task: "quarterly-review",
+		});
+		expect(isError).toBe(false);
+		expect(body.packId).toBe(packId);
+	});
+
+	test("capability.search filters the lease's capabilities", async () => {
+		const fx = createFixture();
+		const client = await connect(fx, fx.qoderKey);
+		const { leaseToken } = await issueLease(client, activePack(fx.h));
+
+		const all = await call(client, "capability.search", { leaseToken });
+		expect(all.isError).toBe(false);
+		expect((all.body.capabilities as unknown[]).length).toBeGreaterThan(0);
+
+		const filtered = await call(client, "capability.search", {
+			leaseToken,
+			query: "list_issues",
+		});
+		expect(filtered.isError).toBe(false);
+		const capabilities = filtered.body.capabilities as Array<{ id: string }>;
+		expect(capabilities.map((cap) => cap.id)).toEqual([SERVER]);
+	});
+
+	test("capability.request creates a pending, policy-rated request", async () => {
+		const fx = createFixture();
+		const client = await connect(fx, fx.qoderKey);
+
+		const { isError, body } = await call(client, "capability.request", {
+			capabilityId: SKILL,
+			scopes: ["skill:weekly-brief:read"],
+			ttlSeconds: 900,
+			reason: "need the weekly brief skill for this task",
+		});
+		expect(isError).toBe(false);
+		expect(body.status).toBe("pending");
+		expect(body.riskLevel).toBe("g2");
+		expect((body.requestId as string).startsWith("action_")).toBe(true);
+	});
+
+	test("action.request classifies G1/G2 as admitted and G3 as pending", async () => {
+		const fx = createFixture();
+		const client = await connect(fx, fx.qoderKey);
+		const { leaseToken } = await issueLease(client, activePack(fx.h));
+
+		const g1 = await call(client, "action.request", {
+			leaseToken,
+			actionType: "read_file",
+			target: "workspace/report.md",
+		});
+		expect(g1.isError).toBe(false);
+		expect(g1.body.riskLevel).toBe("g1");
+		expect(g1.body.status).toBe("approved");
+		expect(g1.body.requiresApproval).toBe(false);
+
+		const g2 = await call(client, "action.request", {
+			leaseToken,
+			actionType: "update_record",
+			target: "records/42",
+		});
+		expect(g2.body.riskLevel).toBe("g2");
+		expect(g2.body.status).toBe("approved");
+
+		const g3 = await call(client, "action.request", {
+			leaseToken,
+			actionType: "send_email",
+			target: "customer@example.com",
+		});
+		expect(g3.body.riskLevel).toBe("g3");
+		expect(g3.body.status).toBe("pending");
+		expect(g3.body.requiresApproval).toBe(true);
+	});
+
+	test("a caller cannot downgrade a G3 action by claiming it is reversible", async () => {
+		const fx = createFixture();
+		const client = await connect(fx, fx.qoderKey);
+		const { leaseToken } = await issueLease(client, activePack(fx.h));
+
+		const { body } = await call(client, "action.request", {
+			leaseToken,
+			actionType: "delete_record",
+			target: "records/7",
+			reversible: true,
+			writesSystem: false,
+		});
+		expect(body.riskLevel).toBe("g3");
+		expect(body.status).toBe("pending");
+	});
+
+	test("context.pack resolves a twin into a scope-capped lease", async () => {
+		const fx = createFixture();
+		const client = await connect(fx, fx.qoderKey);
+		const packId = activePack(fx.h);
+		fx.h.services.twins.create({
+			name: "github-reviewer",
+			persona: "You review issues read-only.",
+			packId,
+			scopes: ["mcp:github:read"],
+			grantIds: [GRANT],
+		});
+
+		const { isError, body } = await call(client, "context.pack", {
+			twin: "github-reviewer",
+		});
+		expect(isError).toBe(false);
+		expect(body.twinName).toBe("github-reviewer");
+		expect(body.persona).toContain("read-only");
+		expect(body.scopes).toEqual(["mcp:github:read"]);
+		expect((body.leaseToken as string).startsWith("ctx_lease_")).toBe(true);
+	});
+
+	test("ontology tools expose only entities visible to the lease", async () => {
+		const fx = createFixture();
+		new OntologyService({ db: fx.h.db }).rebuild();
+		const client = await connect(fx, fx.qoderKey);
+		const { leaseToken } = await issueLease(client, activePack(fx.h));
+
+		const stats = await call(client, "ontology.stats", { leaseToken });
+		expect(stats.isError).toBe(false);
+		expect((stats.body.stats as { entities: number }).entities).toBeGreaterThan(
+			0,
+		);
+
+		const found = await call(client, "ontology.search", {
+			leaseToken,
+			query: "github",
+			type: "mcp_server",
+		});
+		expect(found.isError).toBe(false);
+		const entities = found.body.entities as Array<{ name: string }>;
+		expect(entities.map((entity) => entity.name)).toContain("github");
+	});
+
+	test("action.status returns the request with its payload redacted", async () => {
+		const fx = createFixture();
+		const client = await connect(fx, fx.qoderKey);
+		const { leaseToken } = await issueLease(client, activePack(fx.h));
+
+		const created = await call(client, "action.request", {
+			leaseToken,
+			actionType: "read_file",
+			target: "workspace/report.md",
+			payload: { note: "token: abcdef123456" },
+		});
+		const requestId = created.body.requestId as string;
+
+		const { isError, body } = await call(client, "action.status", {
+			requestId,
+		});
+		expect(isError).toBe(false);
+		expect(body.status).toBe("approved");
+		expect(JSON.stringify(body.payload)).toContain("[REDACTED:secret]");
+		expect(JSON.stringify(body.payload)).not.toContain("abcdef123456");
+	});
+});
+
+describe("MCP gateway auth and error codes", () => {
+	test("missing Authorization is UNAUTHENTICATED with HTTP 401", async () => {
+		const fx = createFixture();
+		const response = await fetch(`${fx.url}/mcp`, {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+		});
+		expect(response.status).toBe(401);
+		const body = (await response.json()) as {
+			error: { code: string; traceId: string };
+		};
+		expect(body.error.code).toBe("UNAUTHENTICATED");
+		expect(body.error.traceId.startsWith("trace_")).toBe(true);
+	});
+
+	test("an unknown Agent Key is UNAUTHENTICATED", async () => {
+		const fx = createFixture();
+		await expect(
+			connect(
+				fx,
+				"ctx_agent_0000000000000000000000000000000000000000000000000000000000000000",
+			),
+		).rejects.toThrow(/UNAUTHENTICATED/);
+	});
+
+	test("a paused agent is DENIED", async () => {
+		const fx = createFixture();
+		setAgentStatus(fx.h.db, QODER, "paused", fx.h.clock.now);
+		await expect(connect(fx, fx.qoderKey)).rejects.toThrow(/DENIED/);
+	});
+
+	test("DENIED when the agent owns none of the pack's grants, with deny evidence and audit", async () => {
+		const fx = createFixture();
+		const packId = activePack(fx.h);
+		const client = await connect(fx, fx.codexKey);
+
+		const { isError, body } = await call(client, "context.pack", { packId });
+		expect(isError).toBe(true);
+		expect(body.error?.code).toBe("DENIED");
+		const traceId = body.traceId as string;
+
+		const replay = fx.h.services.audit.replay(traceId);
+		expect(
+			replay.some(
+				(event) => event.source === "evidence" && event.kind === "deny",
+			),
+		).toBe(true);
+		expect(replay.some((event) => event.source === "audit")).toBe(true);
+	});
+
+	test("NOT_FOUND for an unknown pack", async () => {
+		const fx = createFixture();
+		const client = await connect(fx, fx.qoderKey);
+		const { isError, body } = await call(client, "context.pack", {
+			packId: "pack_01ARZ3NDEKTSV4RRFFQ69G5F99",
+		});
+		expect(isError).toBe(true);
+		expect(body.error?.code).toBe("NOT_FOUND");
+	});
+
+	test("another agent cannot read or extend this agent's lease", async () => {
+		const fx = createFixture();
+		const qoder = await connect(fx, fx.qoderKey);
+		const { leaseToken } = await issueLease(qoder, activePack(fx.h));
+
+		const codex = await connect(fx, fx.codexKey);
+		const { isError, body } = await call(codex, "capability.search", {
+			leaseToken,
+		});
+		expect(isError).toBe(true);
+		expect(body.error?.code).toBe("DENIED");
+	});
+
+	test("LEASE_EXPIRED once the lease TTL passes", async () => {
+		const fx = createFixture();
+		const client = await connect(fx, fx.qoderKey);
+		const { leaseToken } = await issueLease(client, activePack(fx.h), 30);
+
+		fx.h.clock.advance(31_000);
+		const { isError, body } = await call(client, "capability.search", {
+			leaseToken,
+		});
+		expect(isError).toBe(true);
+		expect(body.error?.code).toBe("LEASE_EXPIRED");
+	});
+
+	test("PACK_EXPIRED when the pack expires under a still-valid lease", async () => {
+		const fx = createFixture();
+		const client = await connect(fx, fx.qoderKey);
+		const packId = activePack(fx.h, 60);
+		const { leaseId, leaseToken } = await issueLease(client, packId);
+
+		// The lease is capped by the pack expiry at issue time; extend it so the
+		// pack check, not the lease check, is what fails.
+		fx.h.db
+			.update(runtimeLeases)
+			.set({ expiresAt: START + 24 * 60 * 60 * 1000 })
+			.where(eq(runtimeLeases.id, leaseId))
+			.run();
+		fx.h.clock.advance(61_000);
+
+		const { isError, body } = await call(client, "capability.search", {
+			leaseToken,
+		});
+		expect(isError).toBe(true);
+		expect(body.error?.code).toBe("PACK_EXPIRED");
+	});
+
+	test("authorization is re-checked per call: revoking the grant denies a live lease", async () => {
+		const fx = createFixture();
+		const client = await connect(fx, fx.qoderKey);
+		const { leaseToken } = await issueLease(client, activePack(fx.h));
+
+		// The lease exists and the tool grant is untouched; only the parent grant dies.
+		revokeGrant(fx.h.db, GRANT);
+
+		const { isError, body } = await call(client, "capability.search", {
+			leaseToken,
+		});
+		expect(isError).toBe(true);
+		expect(body.error?.code).toBe("DENIED");
+	});
+});
+
+describe("MCP gateway rate limiting", () => {
+	test("RATE_LIMITED after the per-agent limit, with deny evidence", async () => {
+		const fx = createFixture(2);
+		const client = await connect(fx, fx.qoderKey);
+
+		let limited: Error | null = null;
+		for (let i = 0; i < 4; i++) {
+			try {
+				await call(client, "capability.search", {
+					leaseToken: "ctx_lease_01ARZ3NDEKTSV4RRFFQ69G5F00",
+				});
+			} catch (error) {
+				limited = error as Error;
+				break;
+			}
+		}
+		expect(limited).not.toBeNull();
+		expect(limited?.message).toMatch(/RATE_LIMITED/);
+
+		const denyRows = fx.h.db
+			.select()
+			.from(activationEvidence)
+			.where(eq(activationEvidence.kind, "deny"))
+			.all();
+		expect(denyRows.length).toBeGreaterThan(0);
+	});
+});
+
+describe("AgentRateLimiter", () => {
+	test("allows the limit, denies the next call, and resets on a new window", () => {
+		let now = 0;
+		const limiter = new AgentRateLimiter({
+			limit: 2,
+			windowMs: 1000,
+			now: () => now,
+		});
+		expect(limiter.take("agent_a")).toBe(true);
+		expect(limiter.take("agent_a")).toBe(true);
+		expect(limiter.take("agent_a")).toBe(false);
+		expect(limiter.take("agent_b")).toBe(true);
+		now = 1000;
+		expect(limiter.take("agent_a")).toBe(true);
+	});
+});

@@ -1,109 +1,225 @@
-import type { Capability } from "@ctxmoor/core/protocol";
-import { PROTOCOL_VERSION } from "@ctxmoor/core/protocol";
-import { DAEMON_SCHEMA_VERSION, PRODUCT_VERSION } from "@ctxmoor/core/version.generated";
 import { trpcServer } from "@hono/trpc-server";
 import { Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
+import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
-import type { OwnerAuthService } from "./auth/owner";
 import type { AuthProxy } from "./auth/proxy";
+import type { OwnerAuthService } from "./auth/owner";
 import { AuthError, type AuthSession } from "./auth/session";
-import type { DaemonDatabase } from "./db";
-import { daemonRouter } from "./routers";
-import type { Services } from "./services";
+import type { SecretStore } from "./broker/secret-store";
+import { type DbHandle, probeDatabase } from "./db/client";
+import { DAEMON_VERSION } from "./daemon-env";
+import { createMcpGateway, type McpGateway } from "./mcp/gateway";
+import { appRouter } from "./routers";
+import { createScanService, type ScanService } from "./scanner/service";
+import { createServices, type Services } from "./services";
 
-export { daemonRouter } from "./routers";
-const DAEMON_CAPABILITIES = ["system.status"] as const satisfies readonly Capability[];
-export const DEFAULT_CONSOLE_ORIGINS = [
-	"http://localhost:3001", "http://127.0.0.1:3001", "http://localhost:8787", "http://127.0.0.1:8787",
-	"http://tauri.localhost", "tauri://localhost",
-];
-export type AppOptions = {
-	ownerAuth?: OwnerAuthService;
-	authProxy?: AuthProxy;
+export interface AppDependencies extends Pick<DbHandle, "db" | "sqlite"> {
+	secrets?: SecretStore;
+	/** Tests inject a fixture-backed scanner; the daemon builds the real one. */
+	scan?: ScanService;
+	/** Optional prebuilt pack / lease / audit services (tests inject a clock). */
 	services?: Services;
+	/** MCP gateway rate limit per agent, per minute (spec §7.1). */
+	mcpRateLimitPerMinute?: number;
+	/** Tests may inject a gateway (custom limiter / clock). */
+	mcpGateway?: McpGateway;
+	/** Better Auth owner gate; when absent every /trpc request is closed. */
+	ownerAuth?: OwnerAuthService;
+	/** Same-origin proxy for /api/auth/* (login/logout) to the auth service. */
+	authProxy?: AuthProxy;
 	afterBind?: (userId: string) => Promise<void> | void;
 	trustedOrigins?: string[];
-	mcp?: (request: Request) => Promise<Response>;
-};
-function readDbSchemaVersion(database: DaemonDatabase): number {
-	return database.$client.query<{ count: number }, []>("SELECT count(*) AS count FROM __drizzle_migrations").get()?.count ?? 0;
 }
 
-export function createDaemonApp(database: DaemonDatabase, options: AppOptions = {}) {
+/** The console runs on a separate loopback origin during local dev. */
+const LOOPBACK_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const DEFAULT_CONSOLE_ORIGINS = [
+	"http://localhost:3001",
+	"http://127.0.0.1:3001",
+	"http://tauri.localhost",
+	"tauri://localhost",
+];
+/** Reachable before an owner exists; everything else needs a bound owner. */
+const PRE_BIND_PROCEDURES = new Set(["owner.status", "owner.bind"]);
+
+export function createApp(deps: AppDependencies): Hono<{
+	Variables: { authSession: AuthSession | null };
+}> {
 	const app = new Hono<{ Variables: { authSession: AuthSession | null } }>();
-	const origins = new Set(options.trustedOrigins ?? DEFAULT_CONSOLE_ORIGINS);
+	const scan = deps.scan ?? createScanService({ db: deps.db });
+	const services = deps.services ?? createServices(deps.db);
+	const mcp =
+		deps.mcpGateway ??
+		createMcpGateway({
+			db: deps.db,
+			services,
+			rateLimitPerMinute: deps.mcpRateLimitPerMinute,
+		});
+	const origins = new Set([
+		...DEFAULT_CONSOLE_ORIGINS,
+		...(deps.trustedOrigins ?? []),
+	]);
+
 	app.use(secureHeaders());
+	app.use(bodyLimit({ maxSize: 1024 * 1024 }));
+
 	app.use(async (c, next) => {
 		c.header("Cache-Control", "no-store");
 		const hostname = new URL(c.req.url).hostname;
 		const host = c.req.header("host");
-		if ((hostname !== "127.0.0.1" && hostname !== "localhost") ||
-			(host !== undefined && !/^(127\.0\.0\.1|localhost)(?::\d{1,5})?$/.test(host))) {
+		if (
+			(hostname !== "127.0.0.1" && hostname !== "localhost") ||
+			(host !== undefined && !/^(127\.0\.0\.1|localhost)(?::\d{1,5})?$/.test(host))
+		) {
 			return c.json({ error: "Untrusted host" }, 403);
 		}
 		await next();
 	});
-	app.use(bodyLimit({ maxSize: 1024 * 1024 }));
 
+	// Unauthenticated liveness endpoint (spec §4).
 	app.get("/healthz", (c) => {
-		try {
-			database.$client.query("SELECT 1").get();
-			return c.json({ service: "ctxmoor-daemon", version: PRODUCT_VERSION, database: "ready" });
-		} catch {
-			return c.json({ service: "ctxmoor-daemon", version: PRODUCT_VERSION, database: "unavailable" }, 503);
-		}
-	});
-	app.get("/version", (c) => {
-		try {
-			return c.json({ service: "ctxmoor-daemon", surface: "daemon", productVersion: PRODUCT_VERSION,
-				protocolVersion: PROTOCOL_VERSION, schemaVersion: DAEMON_SCHEMA_VERSION,
-				dbSchemaVersion: readDbSchemaVersion(database), capabilities: DAEMON_CAPABILITIES });
-		} catch { return c.json({ error: "Database unavailable" }, 503); }
+		const dbOk = probeDatabase(deps.sqlite);
+		return c.json(
+			{
+				status: dbOk ? "ok" : "degraded",
+				service: "ctxmoor-daemon",
+				version: DAEMON_VERSION,
+				db: dbOk ? "ok" : "error",
+			},
+			dbOk ? 200 : 503,
+		);
 	});
 
-	app.use("/trpc/*", cors({
-		origin: (origin) => origins.has(origin) ? origin : undefined,
-		allowMethods: ["GET", "POST", "OPTIONS"], allowHeaders: ["Content-Type"], credentials: true,
-	}));
+	// Stateless Streamable HTTP MCP gateway, Agent-Key authenticated (spec §7).
+	app.all("/mcp", (c) => mcp.handle(c.req.raw));
+
+	// Browser console reads the control plane cross-origin; only trusted
+	// loopback origins are echoed and cookies ride along for session auth.
+	app.use(
+		"/trpc/*",
+		cors({
+			origin: (origin) =>
+				origin && (origins.has(origin) || LOOPBACK_ORIGIN.test(origin))
+					? origin
+					: undefined,
+			allowMethods: ["GET", "POST", "OPTIONS"],
+			allowHeaders: ["content-type"],
+			credentials: true,
+			maxAge: 600,
+		}),
+	);
+
 	app.use("/trpc/*", async (c, next) => {
-		if (options.ownerAuth) {
-			const origin = c.req.header("origin");
-			if ((origin !== undefined && !origins.has(origin)) || (c.req.method === "POST" && origin === undefined)) {
-				return c.json({ error: { message: "Untrusted origin", data: { code: "FORBIDDEN" } } }, 403);
-			}
-			try { c.set("authSession", await options.ownerAuth.resolveSession(c.req.raw.headers)); }
-			catch (error) {
-				const unavailable = error instanceof AuthError && error.code === "AUTH_UNAVAILABLE";
-				return c.json({ error: { message: unavailable ? "Authentication unavailable" : "Authentication required",
-					data: { code: unavailable ? "INTERNAL_SERVER_ERROR" : "UNAUTHORIZED" } } }, unavailable ? 503 : 401);
-			}
-		} else c.set("authSession", null);
+		if (c.req.method === "OPTIONS") {
+			await next();
+			return;
+		}
+		const origin = c.req.header("origin");
+		if (
+			(origin !== undefined &&
+				!origins.has(origin) &&
+				!LOOPBACK_ORIGIN.test(origin)) ||
+			(c.req.method === "POST" && origin === undefined)
+		) {
+			return c.json({ error: "Untrusted origin" }, 403);
+		}
+		const ownerAuth = deps.ownerAuth;
+		if (!ownerAuth) {
+			return c.json(
+				{
+					error: {
+						message: "Owner authentication is not configured",
+						data: { code: "INTERNAL_SERVER_ERROR" },
+					},
+				},
+				503,
+			);
+		}
+		let session: AuthSession | null;
+		try {
+			session = await ownerAuth.resolveSession(c.req.raw.headers);
+		} catch (error) {
+			const unavailable =
+				error instanceof AuthError && error.code === "AUTH_UNAVAILABLE";
+			return c.json(
+				{
+					error: {
+						message: unavailable
+							? "Authentication unavailable"
+							: "Authentication required",
+						data: { code: unavailable ? "INTERNAL_SERVER_ERROR" : "UNAUTHORIZED" },
+					},
+				},
+				unavailable ? 503 : 401,
+			);
+		}
+		if (!session) {
+			return c.json(
+				{ error: { message: "Authentication required", data: { code: "UNAUTHORIZED" } } },
+				401,
+			);
+		}
+		c.set("authSession", session);
+		const procedure = new URL(c.req.url).pathname
+			.slice("/trpc/".length)
+			.split("?")[0] ?? "";
+		if (!PRE_BIND_PROCEDURES.has(procedure) && !ownerAuth.status(session).isOwner) {
+			return c.json(
+				{ error: { message: "Owner required", data: { code: "FORBIDDEN" } } },
+				403,
+			);
+		}
 		await next();
 	});
-	app.use("/trpc/*", trpcServer({
-		endpoint: "/trpc", router: daemonRouter,
-		createContext: (_opts, context) => ({ database, ownerAuth: options.ownerAuth,
-			session: context.get("authSession") ?? null, services: options.services, afterBind: options.afterBind }),
-	}));
-	app.all("/mcp", async (c) => options.mcp
-		? await options.mcp(c.req.raw)
-		: c.json({ error: "Agent authentication is not configured" }, 401));
+
+	app.use(
+		"/trpc/*",
+		trpcServer({
+			router: appRouter,
+			createContext: (_opts, context) => ({
+				db: deps.db,
+				sqlite: deps.sqlite,
+				secrets: deps.secrets,
+				scan,
+				services,
+				ownerAuth: deps.ownerAuth,
+				session: context.get("authSession") ?? null,
+				afterBind: deps.afterBind,
+			}),
+		}),
+	);
+
 	app.all("/api/auth/*", async (c) => {
-		if (!options.authProxy) return c.json({ error: "Identity proxy is not configured" }, 503);
+		if (!deps.authProxy) {
+			return c.json({ error: "Identity proxy is not configured" }, 503);
+		}
 		const origin = c.req.header("origin");
-		if ((origin !== undefined && !origins.has(origin)) || (c.req.method === "POST" && origin === undefined)) {
+		if (
+			(origin !== undefined &&
+				!origins.has(origin) &&
+				!LOOPBACK_ORIGIN.test(origin)) ||
+			(c.req.method === "POST" && origin === undefined)
+		) {
 			return c.json({ error: "Untrusted authentication origin" }, 403);
 		}
-		return options.authProxy(c.req.raw);
+		return deps.authProxy(c.req.raw);
 	});
+
 	app.notFound((c) => c.json({ error: "Not found" }, 404));
 	app.onError((error, c) => {
-		if (error instanceof HTTPException) return c.json({ error: "Request rejected" }, error.status);
-		if (error instanceof AuthError) return c.json({ error: error.message }, error.code === "AUTH_UNAVAILABLE" ? 503 : 401);
+		if (error instanceof HTTPException) {
+			return c.json({ error: "Request rejected" }, error.status);
+		}
+		if (error instanceof AuthError) {
+			return c.json(
+				{ error: error.message },
+				error.code === "AUTH_UNAVAILABLE" ? 503 : 401,
+			);
+		}
 		return c.json({ error: "Request could not be processed" }, 500);
 	});
+
 	return app;
 }

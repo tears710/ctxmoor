@@ -1,1 +1,0 @@
-ALTER TABLE `scan_runs` ADD `candidates_json` text DEFAULT '[]' NOT NULL;

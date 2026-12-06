@@ -1,23 +1,24 @@
+import { fileURLToPath } from "node:url";
 import { migrate } from "drizzle-orm/bun-sqlite/migrator";
-import { resolveDaemonConfig } from "../config";
-import { assertMigrationHistory, migrationsFolder } from "./history";
-import { createDatabase, type DaemonDatabase } from "./index";
+import type { DaemonDatabase } from "./client";
 
-export async function migrateDatabase(database: DaemonDatabase): Promise<void> {
-	assertMigrationHistory(database.$client);
-	await migrate(database, { migrationsFolder });
-	assertMigrationHistory(database.$client);
+const DEFAULT_MIGRATIONS_FOLDER = fileURLToPath(
+	new URL("../../drizzle", import.meta.url),
+);
+
+export interface MigrateOptions {
+	migrationsFolder?: string;
 }
 
-if (import.meta.main) {
-	await import("varlock/auto-load");
-	const { ENV } = await import("../env");
-	const config = resolveDaemonConfig(ENV);
-	const database = createDatabase(config.databasePath);
-	try {
-		await migrateDatabase(database);
-		console.log("Local daemon migrations applied");
-	} finally {
-		database.$client.close();
-	}
+/** Applies pending SQLite migrations. Returns the migration folder used. */
+export function migrateDatabase(
+	db: DaemonDatabase,
+	options: MigrateOptions = {},
+): string {
+	const migrationsFolder =
+		options.migrationsFolder ?? DEFAULT_MIGRATIONS_FOLDER;
+	migrate(db, { migrationsFolder });
+	return migrationsFolder;
 }
+
+export const migrationsFolderPath = DEFAULT_MIGRATIONS_FOLDER;

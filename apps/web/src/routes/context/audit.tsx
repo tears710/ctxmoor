@@ -1,254 +1,412 @@
-import type { ActivationKind } from "@ctxmoor/core";
+import { Button } from "@ctxmoor/ui/components/button";
+import { StatusPill } from "@ctxmoor/ui/components/status-pill";
+import { cn } from "@ctxmoor/ui/lib/utils";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { useRpc } from "@/features/context/api";
-import type { AuditFilter } from "@/features/context/types";
+import { Download, History, Play, ShieldCheck } from "lucide-react";
+import { useState } from "react";
+
 import {
-	Badge,
-	Button,
-	dateValue,
-	Empty,
-	Field,
-	Input,
-	Metadata,
-	Notice,
-	Page,
+	fetchAuditExport,
+	replayAudit,
+} from "@/features/context/daemon-client";
+import { type ContextSnapshot, shortTime } from "@/features/context/mock-data";
+import { useSnapshot } from "@/features/context/mock-state";
+import {
+	formatNumber,
+	PageHeader,
 	Panel,
-	QueryState,
-	Select,
-	time,
+	ScreenEmpty,
+	ScreenError,
+	ScreenSkeleton,
+	StatCard,
 } from "@/features/context/ui";
+import { AUDIT_RESULT_META, actorLabel } from "@/features/context/view-models";
+
 export const Route = createFileRoute("/context/audit")({
-	validateSearch: (search: Record<string, unknown>): { traceId?: string } => ({
-		traceId: typeof search.traceId === "string" ? search.traceId : undefined,
-	}),
-	component: Audit,
+	component: AuditScreen,
 });
-function Audit() {
-	const search = Route.useSearch();
-	const [trace, setTrace] = useState(search.traceId ?? "");
-	const [traceFilter, setTraceFilter] = useState("");
-	const [taskId, setTaskId] = useState("");
-	const [packId, setPackId] = useState("");
-	const [actor, setActor] = useState("");
-	const [kind, setKind] = useState("");
-	const [result, setResult] = useState("");
-	const [from, setFrom] = useState("");
-	const [to, setTo] = useState("");
-	const [filter, setFilter] = useState<AuditFilter>({ limit: 100 });
+
+type AuditFilter = "all" | "denied" | "approval";
+
+const FILTERS: Array<{ value: AuditFilter; label: string }> = [
+	{ value: "all", label: "全部" },
+	{ value: "denied", label: "拒绝" },
+	{ value: "approval", label: "审批" },
+];
+
+function policySummary(policy: Record<string, unknown>): string {
+	return Object.entries(policy)
+		.map(([key, value]) => `${key}: ${String(value)}`)
+		.join(" · ");
+}
+
+function AuditScreen() {
+	const { status, snapshot, error, retry } = useSnapshot();
+	const [filter, setFilter] = useState<AuditFilter>("all");
+	const [selectedId, setSelectedId] = useState<string | null>(null);
+	const [replay, setReplay] = useState<{
+		traceId: string;
+		events: ContextSnapshot["audit"];
+	} | null>(null);
 	const [replaying, setReplaying] = useState(false);
-	const events = useRpc("audit.query", filter);
-	const detail = useRpc(
-		"audit.query",
-		{ traceId: trace, limit: 1000 },
-		!!trace,
-	);
-	const replay = useRpc(
-		"audit.replay",
-		{ traceId: trace },
-		!!trace && replaying,
-	);
-	useEffect(() => {
-		setTrace(search.traceId ?? "");
-		setReplaying(false);
-	}, [search.traceId]);
-	function openTrace(value: string) {
-		setTrace(value);
-		setReplaying(false);
+	const [actionError, setActionError] = useState<string | null>(null);
+
+	if (status === "loading") {
+		return <ScreenSkeleton stats={4} rows={2} />;
 	}
+	if (status === "error" || !snapshot) {
+		return (
+			<ScreenError error={error ?? new Error("未知错误")} onRetry={retry} />
+		);
+	}
+	if (snapshot.audit.length === 0) {
+		return (
+			<div className="space-y-6">
+				<PageHeader
+					eyebrow="审计回放"
+					title="每次放行与拒绝都有证据"
+					description="按 trace 回放完整的授权判定链；日志默认脱敏，不保存任何凭据明文。"
+				/>
+				<ScreenEmpty
+					icon={<History />}
+					title="还没有审计事件"
+					description="Agent 完成第一次受控调用后，这里会出现可回放的 trace。"
+				/>
+			</div>
+		);
+	}
+
+	const filtered = snapshot.audit.filter((event) => {
+		if (filter === "all") return true;
+		if (filter === "denied") return event.result === "denied";
+		return event.result === "pending" || event.result === "approved";
+	});
+	const selected =
+		filtered.find((event) => event.id === selectedId) ?? filtered[0] ?? null;
+	const evidence = selected?.evidenceRef
+		? snapshot.evidence.find((item) => item.id === selected.evidenceRef)
+		: undefined;
+	const denies = snapshot.audit.filter((e) => e.result === "denied").length;
+	const approvals = snapshot.audit.filter(
+		(e) => e.result === "pending" || e.result === "approved",
+	).length;
+
+	const exportAudit = async () => {
+		const payload = await fetchAuditExport().catch(() => ({
+			schemaVersion: 1,
+			exportedAt: Date.now(),
+			audit: snapshot.audit,
+			evidence: snapshot.evidence,
+		}));
+		const blob = new Blob([JSON.stringify(payload, null, 2)], {
+			type: "application/json",
+		});
+		const url = URL.createObjectURL(blob);
+		const anchor = document.createElement("a");
+		anchor.href = url;
+		anchor.download = `ctxmoor-audit-${new Date().toISOString().slice(0, 10)}.json`;
+		anchor.click();
+		URL.revokeObjectURL(url);
+	};
+
+	const runReplay = async () => {
+		if (!selected) {
+			return;
+		}
+		setReplaying(true);
+		setActionError(null);
+		try {
+			setReplay(await replayAudit(selected.traceId));
+		} catch (cause) {
+			setActionError(cause instanceof Error ? cause.message : String(cause));
+		} finally {
+			setReplaying(false);
+		}
+	};
+
 	return (
-		<Page
-			title="审计与回放"
-			subtitle="按 Trace 核对完整授权快照与调用证据。回放只读取历史，不重新执行、不重签权限。"
-		>
-			<Panel title="查询真实事件">
-				<form
-					className="ctx-stack"
-					onSubmit={(event) => {
-						event.preventDefault();
-						setFilter({
-							...(traceFilter.trim() ? { traceId: traceFilter.trim() } : {}),
-							...(taskId.trim() ? { taskId: taskId.trim() } : {}),
-							...(packId.trim() ? { packId: packId.trim() } : {}),
-							...(actor.trim() ? { actor: actor.trim() } : {}),
-							...(kind ? { kind: kind as ActivationKind } : {}),
-							...(result ? { result: result as AuditFilter["result"] } : {}),
-							from: dateValue(from),
-							to: dateValue(to),
-							limit: 1000,
-						});
-					}}
-				>
-					<div className="ctx-grid">
-						<Field label="Trace ID">
-							<Input
-								aria-label="过滤 Trace ID"
-								value={traceFilter}
-								onChange={(event) => setTraceFilter(event.target.value)}
-							/>
-						</Field>
-						<Field label="Task ID">
-							<Input
-								aria-label="过滤 Task ID"
-								value={taskId}
-								onChange={(event) => setTaskId(event.target.value)}
-							/>
-						</Field>
-						<Field label="Pack ID">
-							<Input
-								aria-label="过滤 Pack ID"
-								value={packId}
-								onChange={(event) => setPackId(event.target.value)}
-							/>
-						</Field>
-						<Field label="执行者">
-							<Input
-								aria-label="过滤执行者"
-								value={actor}
-								onChange={(event) => setActor(event.target.value)}
-							/>
-						</Field>
-						<Field label="阶段">
-							<Select
-								label="过滤阶段"
-								value={kind}
-								onChange={setKind}
-								empty="全部"
-								options={["load", "cite", "call", "deny", "writeback"].map(
-									(value) => ({ value, label: value }),
-								)}
-							/>
-						</Field>
-						<Field label="结果">
-							<Select
-								label="过滤结果"
-								value={result}
-								onChange={setResult}
-								empty="全部"
-								options={[
-									"allowed",
-									"denied",
-									"succeeded",
-									"failed",
-									"unknown",
-								].map((value) => ({ value, label: value }))}
-							/>
-						</Field>
-						<Field label="开始时间">
-							<Input
-								aria-label="审计开始时间"
-								type="datetime-local"
-								value={from}
-								onChange={(event) => setFrom(event.target.value)}
-							/>
-						</Field>
-						<Field label="结束时间">
-							<Input
-								aria-label="审计结束时间"
-								type="datetime-local"
-								value={to}
-								onChange={(event) => setTo(event.target.value)}
-							/>
-						</Field>
-					</div>
-					<Button type="submit" disabled={events.isFetching}>
-						查询
-					</Button>
-				</form>
-			</Panel>
-			<Panel
-				title="事件列表"
-				description="查询最多 1000 条；点击 Trace 查看该 Trace 的完整历史回放。"
-			>
-				<QueryState pending={events.isPending} error={events.error}>
-					<div className="ctx-table-wrap">
-						<table className="ctx-table">
-							<thead>
-								<tr>
-									<th>时间</th>
-									<th>阶段 / 结果</th>
-									<th>执行者</th>
-									<th>请求 / 证据</th>
-									<th>Trace</th>
-								</tr>
-							</thead>
-							<tbody>
-								{events.data?.map((event) => (
-									<tr key={event.id}>
-										<td>{time(event.occurredAt)}</td>
-										<td>
-											{event.kind ?? "审计"} <Badge>{event.result}</Badge>
-										</td>
-										<td>{event.actor}</td>
-										<td>
-											{event.requestId ?? "—"}
-											<br />
-											{event.evidenceRef ?? "—"}
-										</td>
-										<td>
-											<Button
-												variant="ghost"
-												size="sm"
-												onClick={() => openTrace(event.traceId)}
-											>
-												{event.traceId}
-											</Button>
-										</td>
-									</tr>
-								))}
-							</tbody>
-						</table>
-					</div>
-					{!events.data?.length && <Empty />}
-				</QueryState>
-			</Panel>
-			{trace && (
-				<Panel title={`Trace 详情 · ${trace}`}>
-					<Notice>
-						所有对象按各自 ID、source 和 traceId
-						展示，不按位置拼接其他请求、包或证据。
-					</Notice>
-					<QueryState pending={detail.isPending} error={detail.error}>
-						<div className="ctx-stack">
-							{detail.data?.map((event) => (
-								<article key={event.id} className="ctx-review">
-									<h3>
-										{event.id} · {time(event.occurredAt)}
-									</h3>
-									<Metadata value={event} />
-								</article>
-							))}
-							{!detail.data?.length && <Empty>该 Trace 未找到审计事件。</Empty>}
-						</div>
-					</QueryState>
+		<div className="space-y-6">
+			<PageHeader
+				eyebrow="审计回放"
+				title="每次放行与拒绝都有证据"
+				description="按 trace 回放完整的授权判定链；日志默认脱敏，不保存任何凭据明文。"
+				actions={
 					<Button
 						variant="outline"
-						onClick={() => setReplaying(true)}
-						disabled={replay.isFetching}
+						size="sm"
+						onClick={() => void exportAudit()}
 					>
-						读取完整只读回放
+						<Download className="size-3.5" />
+						导出 JSON
 					</Button>
-					{replaying && (
-						<QueryState pending={replay.isPending} error={replay.error}>
-							<div className="ctx-stack">
-								{replay.data?.map((entry) => (
-									<article
-										key={`${entry.source}:${entry.id}`}
-										className="ctx-review"
-									>
-										<h3>
-											<Badge>{entry.source}</Badge> {time(entry.occurredAt)} ·{" "}
-											{entry.kind ?? "审计"} · {entry.result}
-										</h3>
-										<Metadata value={entry} />
-									</article>
-								))}
-								{!replay.data?.length && <Empty>没有历史回放条目。</Empty>}
-							</div>
-						</QueryState>
+				}
+			/>
+
+			{actionError ? (
+				<p className="text-destructive text-[12px]">{actionError}</p>
+			) : null}
+
+			<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+				<StatCard
+					label="今日事件"
+					value={formatNumber(snapshot.audit.length)}
+					unit="条"
+				/>
+				<StatCard label="拒绝" value={denies} unit="次" hint="越权与缺授权" />
+				<StatCard label="审批" value={approvals} unit="条" hint="G3 与待处理" />
+				<StatCard
+					label="证据链"
+					value={snapshot.evidence.length}
+					unit="条"
+					hint="可关联 trace"
+				/>
+			</div>
+
+			<div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
+				<Panel
+					kicker="Timeline"
+					title="事件时间线"
+					badge={<StatusPill tone="neutral">{filtered.length} 条</StatusPill>}
+					action={
+						<div className="border-border/50 bg-background/25 flex gap-0.5 rounded-lg border p-0.5">
+							{FILTERS.map((item) => (
+								<button
+									key={item.value}
+									type="button"
+									onClick={() => setFilter(item.value)}
+									aria-pressed={filter === item.value}
+									className={cn(
+										"rounded-md px-2 py-1 text-[10.5px] transition-colors",
+										filter === item.value
+											? "bg-foreground/10 text-foreground font-medium"
+											: "text-muted-foreground hover:text-foreground",
+									)}
+								>
+									{item.label}
+								</button>
+							))}
+						</div>
+					}
+				>
+					{filtered.length === 0 ? (
+						<p className="text-muted-foreground py-6 text-center text-[12px]">
+							当前筛选下没有事件。
+						</p>
+					) : (
+						<ul className="space-y-1">
+							{filtered.map((event) => {
+								const active = event.id === selected?.id;
+								const actor = actorLabel(snapshot, event.actor);
+								const result = AUDIT_RESULT_META[event.result] ?? {
+									label: event.result,
+									tone: "neutral" as const,
+								};
+								return (
+									<li key={event.id}>
+										<button
+											type="button"
+											onClick={() => setSelectedId(event.id)}
+											aria-pressed={active}
+											className={cn(
+												"flex w-full flex-wrap items-center gap-2 rounded-xl px-2.5 py-2 text-left transition-colors",
+												active
+													? "bg-violet-400/10 ring-1 ring-violet-400/30"
+													: "hover:bg-card/40",
+											)}
+										>
+											<span className="text-muted-foreground w-11 shrink-0 font-mono text-[10px] tabular-nums">
+												{shortTime(event.occurredAt)}
+											</span>
+											<span className="w-16 shrink-0 truncate text-[11.5px]">
+												{actor.label}
+											</span>
+											<span className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-[10.5px]">
+												{policySummary(event.policy)}
+											</span>
+											<StatusPill tone={result.tone}>{result.label}</StatusPill>
+										</button>
+									</li>
+								);
+							})}
+						</ul>
 					)}
 				</Panel>
-			)}
-		</Page>
+
+				<div className="space-y-4">
+					<Panel
+						kicker="Detail"
+						title="事件详情"
+						badge={
+							<span className="text-muted-foreground inline-flex items-center gap-1 text-[10.5px]">
+								<ShieldCheck className="size-3" />
+								已脱敏
+							</span>
+						}
+					>
+						{selected ? (
+							<div className="space-y-3">
+								<div className="grid grid-cols-2 gap-2 text-[10.5px]">
+									{[
+										["事件", selected.id],
+										["Trace", selected.traceId],
+										["Actor", actorLabel(snapshot, selected.actor).label],
+										[
+											"结果",
+											AUDIT_RESULT_META[selected.result]?.label ??
+												selected.result,
+										],
+									].map(([label, value]) => (
+										<div
+											key={label}
+											className="glass-row rounded-lg px-2.5 py-2"
+										>
+											<div className="text-muted-foreground text-[9.5px] tracking-[0.12em] uppercase">
+												{label}
+											</div>
+											<div className="mt-0.5 truncate font-mono text-[10.5px]">
+												{value}
+											</div>
+										</div>
+									))}
+								</div>
+								<div>
+									<div className="text-muted-foreground mb-1 text-[10px] tracking-[0.14em] uppercase">
+										Policy decision
+									</div>
+									<pre className="glass-row overflow-x-auto rounded-xl p-2.5 font-mono text-[10.5px] leading-relaxed">
+										{JSON.stringify(selected.policy, null, 2)}
+									</pre>
+								</div>
+								<div>
+									<div className="text-muted-foreground mb-1 text-[10px] tracking-[0.14em] uppercase">
+										关联证据
+									</div>
+									{evidence ? (
+										<div className="glass-row flex flex-wrap items-center gap-2 rounded-lg px-2.5 py-2 text-[10.5px]">
+											<span className="font-mono">{evidence.kind}</span>
+											<span className="text-muted-foreground min-w-0 flex-1 truncate font-mono">
+												{evidence.ref}
+											</span>
+											<StatusPill
+												tone={evidence.result === "ok" ? "healthy" : "risk"}
+											>
+												{evidence.result}
+											</StatusPill>
+										</div>
+									) : (
+										<p className="text-muted-foreground text-[10.5px]">
+											该事件没有关联证据（仅审批类事件）。
+										</p>
+									)}
+								</div>
+							</div>
+						) : (
+							<p className="text-muted-foreground py-6 text-center text-[12px]">
+								选择左侧事件查看详情。
+							</p>
+						)}
+					</Panel>
+
+					<Panel
+						kicker="Replay"
+						title="Trace 回放"
+						description="回放只读取脱敏快照，不重新执行任何动作。"
+					>
+						<div className="flex flex-wrap items-center gap-2">
+							<code className="glass-row min-w-0 flex-1 truncate rounded-lg px-2.5 py-2 font-mono text-[11px]">
+								{selected?.traceId ?? "—"}
+							</code>
+							<Button
+								variant="outline"
+								size="sm"
+								disabled={!selected || replaying}
+								onClick={() => void runReplay()}
+							>
+								<Play className="size-3.5" />
+								{replaying ? "回放中…" : "回放"}
+							</Button>
+						</div>
+						<p className="text-muted-foreground mt-2 text-[10.5px] leading-relaxed">
+							回放会按时间顺序展开同 trace
+							的授权、审批与执行事件；凭据始终以句柄表示。
+						</p>
+						{replay ? (
+							<div className="border-border/50 mt-3 space-y-1.5 border-t pt-3">
+								<div className="text-muted-foreground text-[10px] tracking-[0.14em] uppercase">
+									回放 · {replay.traceId} · {replay.events.length} 条
+								</div>
+								{replay.events.map((event) => {
+									const actor = actorLabel(snapshot, event.actor);
+									const result = AUDIT_RESULT_META[event.result] ?? {
+										label: event.result,
+										tone: "neutral" as const,
+									};
+									return (
+										<div
+											key={event.id}
+											className="glass-row flex flex-wrap items-center gap-2 rounded-lg px-2.5 py-2 text-[10.5px]"
+										>
+											<span className="text-muted-foreground w-11 shrink-0 font-mono tabular-nums">
+												{shortTime(event.occurredAt)}
+											</span>
+											<span className="w-16 shrink-0 truncate">
+												{actor.label}
+											</span>
+											<span className="text-muted-foreground min-w-0 flex-1 truncate font-mono">
+												{policySummary(event.policy)}
+											</span>
+											<StatusPill tone={result.tone}>{result.label}</StatusPill>
+										</div>
+									);
+								})}
+							</div>
+						) : null}
+					</Panel>
+				</div>
+			</div>
+
+			<Panel
+				kicker="Evidence"
+				title="证据链"
+				description="每条证据都绑定 traceId 与场景包，可用于事后核对。"
+			>
+				<div className="overflow-x-auto">
+					<table className="w-full min-w-[640px] border-collapse text-left text-[11.5px]">
+						<thead>
+							<tr className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
+								<th className="pb-2 font-medium">时间</th>
+								<th className="pb-2 font-medium">Trace</th>
+								<th className="pb-2 font-medium">类型</th>
+								<th className="pb-2 font-medium">引用</th>
+								<th className="pb-2 text-right font-medium">结果</th>
+							</tr>
+						</thead>
+						<tbody className="divide-border/50 divide-y">
+							{snapshot.evidence.map((item) => (
+								<tr key={item.id}>
+									<td className="text-muted-foreground py-2 pr-2 text-[10.5px] tabular-nums">
+										{shortTime(item.occurredAt)}
+									</td>
+									<td className="py-2 pr-2 font-mono text-[10.5px]">
+										{item.traceId}
+									</td>
+									<td className="py-2 pr-2">{item.kind}</td>
+									<td className="text-muted-foreground max-w-[22rem] truncate py-2 pr-2 font-mono text-[10.5px]">
+										{item.ref}
+									</td>
+									<td className="py-2 text-right">
+										<StatusPill
+											tone={item.result === "ok" ? "healthy" : "risk"}
+										>
+											{item.result}
+										</StatusPill>
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			</Panel>
+		</div>
 	);
 }

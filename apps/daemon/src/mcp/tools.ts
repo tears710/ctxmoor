@@ -1,0 +1,671 @@
+import {
+	LEASE_MAX_TTL_SECONDS,
+	modeAllowsAction,
+	redact,
+	resolveMode,
+	type Scope,
+} from "@ctxmoor/core";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import type { DaemonDatabase } from "../db/client";
+import { parseStringArray } from "../db/json";
+import { agentGrants } from "../db/schema";
+import type { Services } from "../services";
+import {
+	classifyRequest,
+	createActionRequest,
+	getActionRequest,
+} from "../services/action-service";
+import { listCapabilities } from "../services/capability-registry";
+import { ContextError } from "../services/errors";
+import { newId } from "../services/ids";
+import { OntologyService } from "../services/ontology-service";
+import type { AgentPrincipal } from "./auth";
+import {
+	resolveLease,
+	resolvePackForAgent,
+	type UsableLease,
+} from "./authorization";
+import { McpError, toMcpError } from "./errors";
+
+export interface ToolRuntime {
+	db: DaemonDatabase;
+	services: Services;
+	principal: AgentPrincipal;
+	now: () => number;
+}
+
+export interface ToolRefs {
+	packId?: string | null;
+	leaseId?: string | null;
+}
+
+interface ToolOutcome {
+	data: Record<string, unknown>;
+	ref?: string;
+	packId?: string;
+	leaseId?: string;
+	requestId?: string;
+	policy?: Record<string, unknown>;
+}
+
+function successResult(
+	data: Record<string, unknown>,
+	traceId: string,
+): CallToolResult {
+	const body = { traceId, ...data };
+	return {
+		content: [{ type: "text", text: JSON.stringify(body) }],
+		structuredContent: body,
+	};
+}
+
+function failureResult(error: McpError, traceId: string): CallToolResult {
+	const message = redact(error.message);
+	return {
+		content: [
+			{ type: "text", text: `${error.code}: ${message} (trace ${traceId})` },
+		],
+		structuredContent: {
+			traceId,
+			error: { code: error.code, message },
+		},
+		isError: true,
+	};
+}
+
+/**
+ * Wraps one tool call: fresh trace id, per-call authorization, synchronous
+ * evidence write, and deny evidence on every refusal (spec §6.3, §7.1). An
+ * audit failure fails closed — the call is refused.
+ */
+async function runTool(
+	runtime: ToolRuntime,
+	kind: "load" | "cite" | "call",
+	body: (refs: ToolRefs) => Promise<ToolOutcome>,
+): Promise<CallToolResult> {
+	const traceId = newId("trace", runtime.now());
+	const refs: ToolRefs = {};
+	let outcome: ToolOutcome;
+	try {
+		outcome = await body(refs);
+	} catch (error) {
+		return refuse(runtime, traceId, toMcpError(error), refs);
+	}
+
+	try {
+		runtime.services.audit.record({
+			traceId,
+			actor: runtime.principal.agentId,
+			kind,
+			result: "ok",
+			ref: outcome.ref ?? `${kind}:ok`,
+			packId: outcome.packId ?? refs.packId ?? null,
+			leaseId: outcome.leaseId ?? refs.leaseId ?? null,
+			requestId: outcome.requestId ?? null,
+			policy: outcome.policy,
+		});
+	} catch (error) {
+		return refuse(runtime, traceId, toMcpError(error), refs);
+	}
+	return successResult(outcome.data, traceId);
+}
+
+function refuse(
+	runtime: ToolRuntime,
+	traceId: string,
+	error: McpError,
+	refs: ToolRefs,
+): CallToolResult {
+	try {
+		runtime.services.audit.record({
+			traceId,
+			actor: runtime.principal.agentId,
+			kind: "deny",
+			result: "denied",
+			ref: `${error.code}: ${redact(error.message)}`,
+			packId: refs.packId ?? null,
+			leaseId: refs.leaseId ?? null,
+			policy: { code: error.code, message: redact(error.message) },
+		});
+	} catch {
+		return failureResult(
+			new McpError(
+				"DENIED",
+				"deny evidence could not be written; call refused",
+				500,
+			),
+			traceId,
+		);
+	}
+	return failureResult(error, traceId);
+}
+
+function requireLease(
+	runtime: ToolRuntime,
+	leaseToken: string,
+	refs: ToolRefs,
+): UsableLease {
+	const usable = resolveLease(
+		runtime.db,
+		runtime.services,
+		leaseToken,
+		runtime.principal.agentId,
+	);
+	refs.packId = usable.pack.id;
+	refs.leaseId = usable.lease.id;
+	return usable;
+}
+
+function packContent(
+	runtime: ToolRuntime,
+	scopes: Scope[],
+): Array<{
+	id: string;
+	type: string;
+	name: string;
+	attributes: Record<string, unknown>;
+	evidenceRef: string | null;
+}> {
+	return new OntologyService({ db: runtime.db })
+		.search({ limit: 12 }, scopes)
+		.map((entity) => ({
+			id: entity.id,
+			type: entity.type,
+			name: entity.name,
+			attributes: Object.fromEntries(
+				Object.entries(entity.attributes).map(([key, value]) => [
+					key,
+					typeof value === "string" && value.length > 280
+						? `${value.slice(0, 280)}…`
+						: value,
+				]),
+			),
+			evidenceRef: entity.evidenceRef,
+		}));
+}
+
+/**
+ * The gateway tools from spec §7.1 plus the ontology reads. Nothing else is
+ * registered; the names are part of the public contract.
+ */
+export const GATEWAY_TOOL_NAMES = [
+	"capability.search",
+	"capability.request",
+	"context.pack",
+	"action.request",
+	"action.status",
+	"ontology.search",
+	"ontology.get",
+	"ontology.neighbors",
+	"ontology.stats",
+] as const;
+
+export function registerGatewayTools(
+	server: McpServer,
+	runtime: ToolRuntime,
+): void {
+	server.registerTool(
+		"capability.search",
+		{
+			description:
+				"Search the capabilities this lease currently authorizes. Read-only; every call re-checks the lease and live grants.",
+			inputSchema: {
+				leaseToken: z.string().min(1),
+				query: z.string().optional(),
+				limit: z.number().int().min(1).max(50).optional(),
+			},
+		},
+		async ({ leaseToken, query, limit }) =>
+			runTool(runtime, "cite", async (refs) => {
+				const usable = requireLease(runtime, leaseToken, refs);
+				const needle = query?.trim().toLowerCase();
+				const matches = usable.capabilities.filter(
+					(capability) =>
+						!needle ||
+						capability.id.toLowerCase().includes(needle) ||
+						capability.name.toLowerCase().includes(needle) ||
+						capability.type.toLowerCase().includes(needle) ||
+						capability.tools.some((tool) =>
+							tool.toLowerCase().includes(needle),
+						),
+				);
+				const capabilities = matches.slice(0, limit ?? 20);
+				return {
+					data: {
+						leaseId: usable.lease.id,
+						packId: usable.pack.id,
+						packTask: usable.pack.task,
+						scopes: usable.scopes,
+						total: matches.length,
+						capabilities,
+					},
+					ref: `capability.search:${capabilities.length}/${matches.length}`,
+					leaseId: usable.lease.id,
+					policy: { query: query ?? null },
+				};
+			}),
+	);
+
+	server.registerTool(
+		"context.pack",
+		{
+			description:
+				"Load a context pack by id (or active task name), or a digital twin by name, and receive a short-lived lease token bound to this agent. Read-only; the lease only contains grants this agent owns.",
+			inputSchema: {
+				packId: z.string().min(1).optional(),
+				task: z.string().min(1).optional(),
+				twin: z.string().min(1).optional(),
+				ttlSeconds: z
+					.number()
+					.int()
+					.min(1)
+					.max(LEASE_MAX_TTL_SECONDS)
+					.optional(),
+			},
+		},
+		async ({ packId, task, twin, ttlSeconds }) =>
+			runTool(runtime, "load", async (refs) => {
+				if (twin) {
+					const resolved = runtime.services.twins.resolve(
+						twin,
+						runtime.principal.agentId,
+					);
+					refs.packId = resolved.pack.id;
+					const issued = runtime.services.leases.issue({
+						packId: resolved.pack.id,
+						agentId: runtime.principal.agentId,
+						ttlSeconds,
+						grantIds: resolved.grantIds,
+						scopes: resolved.scopes,
+					});
+					refs.leaseId = issued.lease.id;
+					return {
+						data: {
+							twinId: resolved.twin.id,
+							twinName: resolved.twin.name,
+							persona: resolved.twin.persona,
+							packId: resolved.pack.id,
+							task: resolved.pack.task,
+							leaseId: issued.lease.id,
+							leaseToken: issued.token,
+							expiresAt: issued.lease.expiresAt,
+							scopes: resolved.scopes,
+							credentialHandles: parseStringArray(
+								issued.lease.credentialRefsJson,
+							),
+							content: packContent(runtime, resolved.scopes),
+							tokenBudget: resolved.summary.tokenBudget,
+							estimatedTokens: resolved.summary.estimatedTokens,
+							capabilities: resolved.capabilities,
+						},
+						ref: `twin:${resolved.twin.id}`,
+						packId: resolved.pack.id,
+						leaseId: issued.lease.id,
+						policy: {
+							twin: resolved.twin.name,
+							packStatus: resolved.pack.status,
+						},
+					};
+				}
+				const resolved = resolvePackForAgent(
+					runtime.db,
+					runtime.services,
+					{ packId, task },
+					runtime.principal.agentId,
+				);
+				refs.packId = resolved.pack.id;
+				const grantIds = resolved.summary.capabilities
+					.filter((capability) => capability.allowed)
+					.map((capability) => capability.grantId);
+				const issued = runtime.services.leases.issue({
+					packId: resolved.pack.id,
+					agentId: runtime.principal.agentId,
+					ttlSeconds,
+					grantIds,
+				});
+				refs.leaseId = issued.lease.id;
+				const tools = [
+					...new Set(
+						resolved.capabilities.flatMap((capability) => capability.tools),
+					),
+				];
+				const scopes = parseStringArray(issued.lease.scopesJson) as Scope[];
+				return {
+					data: {
+						packId: resolved.pack.id,
+						task: resolved.pack.task,
+						persona: resolved.pack.persona,
+						leaseId: issued.lease.id,
+						leaseToken: issued.token,
+						expiresAt: issued.lease.expiresAt,
+						scopes,
+						credentialHandles: parseStringArray(
+							issued.lease.credentialRefsJson,
+						),
+						content: packContent(runtime, scopes),
+						tokenBudget: resolved.summary.tokenBudget,
+						estimatedTokens: resolved.summary.estimatedTokens,
+						capabilities: resolved.capabilities,
+						tools,
+					},
+					ref: `context.pack:${resolved.pack.id}`,
+					packId: resolved.pack.id,
+					leaseId: issued.lease.id,
+					policy: {
+						task: resolved.pack.task,
+						packStatus: resolved.pack.status,
+					},
+				};
+			}),
+	);
+
+	server.registerTool(
+		"capability.request",
+		{
+			description:
+				"Request temporary authorization for a capability. Creates a pending G2/G3 owner decision; it never grants access by itself.",
+			inputSchema: {
+				capabilityId: z.string().min(1),
+				scopes: z.array(z.string().min(1)).min(1),
+				ttlSeconds: z
+					.number()
+					.int()
+					.min(1)
+					.max(LEASE_MAX_TTL_SECONDS)
+					.optional(),
+				reason: z.string().min(1),
+			},
+		},
+		async ({ capabilityId, scopes, ttlSeconds, reason }) =>
+			runTool(runtime, "call", async () => {
+				const capability = listCapabilities(runtime.db).find(
+					(candidate) => candidate.id === capabilityId,
+				);
+				if (!capability) {
+					throw new ContextError(
+						"NOT_FOUND",
+						`capability not registered: ${capabilityId}`,
+					);
+				}
+				const modes = runtime.db
+					.select()
+					.from(agentGrants)
+					.where(
+						and(
+							eq(agentGrants.agentId, runtime.principal.agentId),
+							eq(agentGrants.capabilityId, capabilityId),
+						),
+					)
+					.all()
+					.map((grant) => grant.mode);
+				if (modes.length > 0 && resolveMode(modes) === "readonly") {
+					throw new ContextError(
+						"GRANT_MODE",
+						"readonly grants cannot request new authorization",
+					);
+				}
+				const request = createActionRequest(
+					runtime.db,
+					{
+						agentId: runtime.principal.agentId,
+						actionType: "capability.request",
+						target: capabilityId,
+						payload: { capabilityId, scopes, ttlSeconds, reason },
+						sensitive: capability.type === "credential",
+						writesSystem: true,
+						approval: "always",
+					},
+					runtime.now,
+				);
+				return {
+					data: {
+						requestId: request.id,
+						capabilityId,
+						requestedScopes: scopes,
+						ttlSeconds: ttlSeconds ?? null,
+						riskLevel: request.riskLevel,
+						status: request.status,
+					},
+					ref: `capability.request:${capabilityId}`,
+					requestId: request.id,
+					policy: { capabilityId, scopes, ttlSeconds: ttlSeconds ?? null },
+				};
+			}),
+	);
+
+	server.registerTool(
+		"action.request",
+		{
+			description:
+				"Ask to perform an action under this lease. G1/G2 are admitted with the trace; G3 stays pending for a human. Risk is computed by policy, never by the caller.",
+			inputSchema: {
+				leaseToken: z.string().min(1),
+				actionType: z.string().min(1),
+				target: z.string().optional(),
+				targetScope: z.enum(["internal", "system", "external"]).optional(),
+				payload: z.record(z.string(), z.unknown()).optional(),
+				writesSystem: z.boolean().optional(),
+				reversible: z.boolean().optional(),
+				externallyVisible: z.boolean().optional(),
+				sensitive: z.boolean().optional(),
+				reason: z.string().optional(),
+			},
+		},
+		async ({
+			leaseToken,
+			actionType,
+			target,
+			targetScope,
+			payload,
+			writesSystem,
+			reversible,
+			externallyVisible,
+			sensitive,
+			reason,
+		}) =>
+			runTool(runtime, "call", async (refs) => {
+				const usable = requireLease(runtime, leaseToken, refs);
+				const mode = resolveMode(
+					usable.summary.capabilities
+						.filter((capability) => capability.allowed)
+						.map((capability) => capability.mode ?? "deny"),
+				);
+				if (mode === "readonly") {
+					throw new ContextError(
+						"GRANT_MODE",
+						"readonly grants cannot request actions",
+					);
+				}
+				const risk = classifyRequest(actionType, target ?? null, {
+					targetScope,
+					writesSystem,
+					reversible,
+					externallyVisible,
+					sensitive,
+				});
+				const approval =
+					mode === "allow" || modeAllowsAction(mode, risk) ? "auto" : "always";
+				const request = createActionRequest(
+					runtime.db,
+					{
+						agentId: runtime.principal.agentId,
+						actionType,
+						target: target ?? null,
+						payload,
+						reason,
+						targetScope,
+						writesSystem,
+						reversible,
+						externallyVisible,
+						sensitive,
+						approval,
+					},
+					runtime.now,
+				);
+				return {
+					data: {
+						requestId: request.id,
+						actionType,
+						target: request.target,
+						riskLevel: request.riskLevel,
+						status: request.status,
+						mode,
+						requiresApproval: request.status === "pending",
+						leaseId: usable.lease.id,
+						packId: usable.pack.id,
+					},
+					ref: `action.request:${request.id}`,
+					packId: usable.pack.id,
+					leaseId: usable.lease.id,
+					requestId: request.id,
+					policy: {
+						actionType,
+						target: target ?? null,
+						targetScope: targetScope ?? null,
+						riskLevel: request.riskLevel,
+						mode,
+					},
+				};
+			}),
+	);
+
+	server.registerTool(
+		"action.status",
+		{
+			description:
+				"Read the status of an action request this agent created. Read-only.",
+			inputSchema: {
+				requestId: z.string().min(1),
+			},
+		},
+		async ({ requestId }) =>
+			runTool(runtime, "cite", async () => {
+				const request = getActionRequest(
+					runtime.db,
+					runtime.principal.agentId,
+					requestId,
+				);
+				return {
+					data: {
+						requestId: request.id,
+						actionType: request.actionType,
+						target: request.target,
+						payload: request.payload,
+						riskLevel: request.riskLevel,
+						status: request.status,
+						decidedBy: request.decidedBy,
+						decidedAt: request.decidedAt,
+						createdAt: request.createdAt,
+					},
+					ref: `action.status:${request.id}`,
+					requestId: request.id,
+				};
+			}),
+	);
+
+	server.registerTool(
+		"ontology.search",
+		{
+			description:
+				"Search ontology entities visible to this lease (row-level scopes apply). Read-only.",
+			inputSchema: {
+				leaseToken: z.string().min(1),
+				query: z.string().optional(),
+				type: z.string().optional(),
+				limit: z.number().int().min(1).max(100).optional(),
+			},
+		},
+		async ({ leaseToken, query, type, limit }) =>
+			runTool(runtime, "cite", async (refs) => {
+				const usable = requireLease(runtime, leaseToken, refs);
+				const entities = new OntologyService({ db: runtime.db }).search(
+					{ query, type, limit },
+					usable.scopes,
+				);
+				return {
+					data: { entities, total: entities.length },
+					ref: `ontology.search:${entities.length}`,
+					leaseId: usable.lease.id,
+					policy: { query: query ?? null, type: type ?? null },
+				};
+			}),
+	);
+
+	server.registerTool(
+		"ontology.get",
+		{
+			description:
+				"Read one ontology entity with its visible incoming/outgoing relations. Read-only.",
+			inputSchema: {
+				leaseToken: z.string().min(1),
+				id: z.string().min(1),
+			},
+		},
+		async ({ leaseToken, id }) =>
+			runTool(runtime, "cite", async (refs) => {
+				const usable = requireLease(runtime, leaseToken, refs);
+				const entity = new OntologyService({ db: runtime.db }).get(
+					id,
+					usable.scopes,
+				);
+				return {
+					data: { entity },
+					ref: `ontology.get:${id}`,
+					leaseId: usable.lease.id,
+				};
+			}),
+	);
+
+	server.registerTool(
+		"ontology.neighbors",
+		{
+			description:
+				"Walk the ontology graph from one entity (depth ≤ 3), filtered by this lease's scopes.",
+			inputSchema: {
+				leaseToken: z.string().min(1),
+				id: z.string().min(1),
+				depth: z.number().int().min(1).max(3).optional(),
+			},
+		},
+		async ({ leaseToken, id, depth }) =>
+			runTool(runtime, "cite", async (refs) => {
+				const usable = requireLease(runtime, leaseToken, refs);
+				const neighbors = new OntologyService({ db: runtime.db }).neighbors(
+					id,
+					usable.scopes,
+					depth,
+				);
+				return {
+					data: { neighbors, total: neighbors.length },
+					ref: `ontology.neighbors:${id}:${neighbors.length}`,
+					leaseId: usable.lease.id,
+				};
+			}),
+	);
+
+	server.registerTool(
+		"ontology.stats",
+		{
+			description:
+				"Counts of entities/relations visible to this lease, grouped by entity type.",
+			inputSchema: {
+				leaseToken: z.string().min(1),
+			},
+		},
+		async ({ leaseToken }) =>
+			runTool(runtime, "cite", async (refs) => {
+				const usable = requireLease(runtime, leaseToken, refs);
+				const stats = new OntologyService({ db: runtime.db }).stats(
+					usable.scopes,
+				);
+				return {
+					data: { stats },
+					ref: "ontology.stats",
+					leaseId: usable.lease.id,
+				};
+			}),
+	);
+}

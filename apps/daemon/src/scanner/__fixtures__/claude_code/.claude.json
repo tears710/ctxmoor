@@ -1,0 +1,21 @@
+{
+	"numStartups": 12,
+	"oauthAccount": {
+		"emailAddress": "owner@example.com"
+	},
+	"mcpServers": {
+		"filesystem": {
+			"command": "npx",
+			"args": [
+				"-y",
+				"@modelcontextprotocol/server-filesystem",
+				"/tmp/workspace"
+			]
+		}
+	},
+	"projects": {
+		"/tmp/demo": {
+			"history": ["ignored by the scanner"]
+		}
+	}
+}

@@ -1,0 +1,18 @@
+{
+	"version": "1.14.2",
+	"theme": "system",
+	"mcpServers": {
+		"github": {
+			"command": "npx",
+			"args": ["-y", "@modelcontextprotocol/server-github"],
+			"env": {
+				"GITHUB_TOKEN": "placeholder-not-a-secret"
+			}
+		},
+		"notes-remote": {
+			"type": "http",
+			"url": "http://127.0.0.1:7331/mcp",
+			"disabled": true
+		}
+	}
+}

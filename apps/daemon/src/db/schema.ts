@@ -1,7 +1,23 @@
-import type { Scope } from "@ctxmoor/core";
-import { sql } from "drizzle-orm";
+import type {
+	ActionStatus,
+	AgentKind,
+	AgentStatus,
+	CapabilityStatus,
+	CredentialHandlePrefix,
+	CredentialStatus,
+	EvalStatus,
+	EvidenceKind,
+	EvidenceResult,
+	GrantMode,
+	GrantStatus,
+	LeaseStatus,
+	McpHealth,
+	McpTransport,
+	PackStatus,
+	RiskLevel,
+	ScanStatus,
+} from "@ctxmoor/core";
 import {
-	check,
 	index,
 	integer,
 	sqliteTable,
@@ -9,156 +25,69 @@ import {
 	uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
-function recordColumns() {
-	return {
-		id: text("id").primaryKey().notNull(),
-		createdAt: integer("created_at")
-			.notNull()
-			.default(sql`(CAST(unixepoch('subsec') * 1000 AS INTEGER))`),
-		updatedAt: integer("updated_at")
-			.notNull()
-			.default(sql`(CAST(unixepoch('subsec') * 1000 AS INTEGER))`)
-			.$onUpdate(Date.now),
-	};
-}
+/**
+ * SQLite schema for the 12 M1 tables (spec §5). State columns are TEXT and are
+ * validated by the zod schemas in @ctxmoor/core. No table has a plaintext
+ * credential column: credential_bindings only stores Keychain locators.
+ */
+
+const timestamps = {
+	createdAt: integer("created_at").notNull(),
+	updatedAt: integer("updated_at").notNull(),
+};
 
 export const scanRuns = sqliteTable(
 	"scan_runs",
 	{
-		...recordColumns(),
+		id: text("id").primaryKey(),
 		startedAt: integer("started_at").notNull(),
 		finishedAt: integer("finished_at"),
 		agentsFound: integer("agents_found").notNull().default(0),
 		skillsFound: integer("skills_found").notNull().default(0),
 		mcpFound: integer("mcp_found").notNull().default(0),
-		status: text("status", {
-			enum: ["running", "completed", "partial", "failed"],
-		})
-			.notNull()
-			.default("running"),
+		status: text("status").$type<ScanStatus>().notNull(),
 		error: text("error"),
-		candidatesJson: text("candidates_json", { mode: "json" }).$type<Record<string, unknown>[]>().notNull().default(sql`'[]'`),
+		...timestamps,
 	},
-	(t) => [
-		check(
-			"scan_runs_status",
-			sql`${t.status} IN ('running', 'completed', 'partial', 'failed')`,
-		),
-		check(
-			"scan_runs_counts",
-			sql`${t.agentsFound} >= 0 AND ${t.skillsFound} >= 0 AND ${t.mcpFound} >= 0`,
-		),
-		check(
-			"scan_runs_time",
-			sql`${t.startedAt} >= 0 AND (${t.finishedAt} IS NULL OR ${t.finishedAt} >= ${t.startedAt})`,
-		),
-	],
+	(table) => [index("scan_runs_started_at_idx").on(table.startedAt)],
 );
 
 export const agentClients = sqliteTable(
 	"agent_clients",
 	{
-		...recordColumns(),
-		kind: text("kind", { enum: ["qoder", "claude_code", "codex"] }).notNull(),
+		id: text("id").primaryKey(),
+		kind: text("kind").$type<AgentKind>().notNull(),
 		name: text("name").notNull(),
 		version: text("version"),
 		configPath: text("config_path"),
 		apiKeyHash: text("api_key_hash"),
-		status: text("status", { enum: ["active", "paused"] })
-			.notNull()
-			.default("active"),
+		status: text("status").$type<AgentStatus>().notNull(),
 		lastSeenAt: integer("last_seen_at"),
+		...timestamps,
 	},
-	(t) => [
-		check(
-			"agent_clients_kind",
-			sql`${t.kind} IN ('qoder', 'claude_code', 'codex')`,
-		),
-		check("agent_clients_status", sql`${t.status} IN ('active', 'paused')`),
-		check(
-			"agent_clients_key_hash",
-			sql`${t.apiKeyHash} IS NULL OR (length(${t.apiKeyHash}) = 64 AND ${t.apiKeyHash} NOT GLOB '*[^0-9a-f]*')`,
-		),
-		uniqueIndex("agent_clients_key_hash_unique").on(t.apiKeyHash),
-	],
-);
-
-export const skillPacks = sqliteTable(
-	"skill_packs",
-	{
-		...recordColumns(),
-		name: text("name").notNull(),
-		version: text("version").notNull(),
-		sourcePath: text("source_path").notNull(),
-		manifestJson: text("manifest_json", { mode: "json" })
-			.$type<Record<string, unknown>>()
-			.notNull()
-			.default(sql`'{}'`),
-		evalReportJson: text("eval_report_json", { mode: "json" }).$type<Record<string, unknown>>(),
-		compatibleAgentsJson: text("compatible_agents_json", { mode: "json" })
-			.$type<string[]>()
-			.notNull()
-			.default(sql`'[]'`),
-		evalStatus: text("eval_status", { enum: ["untested", "passed", "failed"] })
-			.notNull()
-			.default("untested"),
-		status: text("status", { enum: ["registered", "deprecated"] })
-			.notNull()
-			.default("registered"),
-	},
-	(t) => [
-		uniqueIndex("skill_packs_name_version_unique").on(t.name, t.version),
-		check(
-			"skill_packs_eval",
-			sql`${t.evalStatus} IN ('untested', 'passed', 'failed')`,
-		),
-		check(
-			"skill_packs_status",
-			sql`${t.status} IN ('registered', 'deprecated')`,
-		),
-		check(
-			"skill_packs_manifest_json",
-			sql`json_valid(${t.manifestJson}) AND json_type(${t.manifestJson}) = 'object'`,
-		),
-		check(
-			"skill_packs_compatible_json",
-			sql`json_valid(${t.compatibleAgentsJson}) AND json_type(${t.compatibleAgentsJson}) = 'array'`,
-		),
-	],
+	(table) => [index("agent_clients_kind_idx").on(table.kind)],
 );
 
 export const credentialBindings = sqliteTable(
 	"credential_bindings",
 	{
-		...recordColumns(),
+		id: text("id").primaryKey(),
 		provider: text("provider").notNull(),
-		version: integer("version").notNull().default(1),
 		keychainService: text("keychain_service").notNull(),
 		keychainAccount: text("keychain_account").notNull(),
-		handlePrefix: text("handle_prefix").notNull(),
-		scopesJson: text("scopes_json", { mode: "json" })
-			.$type<Scope[]>()
-			.notNull()
-			.default(sql`'[]'`),
-		ttlSeconds: integer("ttl_seconds").notNull().default(1800),
+		handlePrefix: text("handle_prefix")
+			.$type<CredentialHandlePrefix>()
+			.notNull(),
+		scopesJson: text("scopes_json").notNull(),
+		ttlSeconds: integer("ttl_seconds").notNull(),
 		rotationDueAt: integer("rotation_due_at"),
-		status: text("status", { enum: ["active", "expired", "revoked"] })
-			.notNull()
-			.default("active"),
+		status: text("status").$type<CredentialStatus>().notNull(),
+		...timestamps,
 	},
-	(t) => [
-		check("credential_bindings_version", sql`${t.version} > 0`),
-		check(
-			"credential_bindings_ttl",
-			sql`${t.ttlSeconds} > 0 AND ${t.ttlSeconds} <= 86400`,
-		),
-		check(
-			"credential_bindings_status",
-			sql`${t.status} IN ('active', 'expired', 'revoked')`,
-		),
-		check(
-			"credential_bindings_scopes_json",
-			sql`json_valid(${t.scopesJson}) AND json_type(${t.scopesJson}) = 'array'`,
+	(table) => [
+		uniqueIndex("credential_bindings_provider_account_idx").on(
+			table.provider,
+			table.keychainAccount,
 		),
 	],
 );
@@ -166,464 +95,391 @@ export const credentialBindings = sqliteTable(
 export const mcpServers = sqliteTable(
 	"mcp_servers",
 	{
-		...recordColumns(),
+		id: text("id").primaryKey(),
+		name: text("name").notNull(),
+		/** Added beyond the spec key-column list so (name, version) can be unique. */
+		version: text("version").notNull(),
+		transport: text("transport").$type<McpTransport>().notNull(),
+		endpoint: text("endpoint"),
+		commandJson: text("command_json"),
+		toolsJson: text("tools_json").notNull().default("[]"),
+		health: text("health").$type<McpHealth>().notNull(),
+		credentialId: text("credential_id").references(() => credentialBindings.id),
+		ownerAgentId: text("owner_agent_id").references(() => agentClients.id),
+		status: text("status").$type<CapabilityStatus>().notNull(),
+		...timestamps,
+	},
+	(table) => [
+		uniqueIndex("mcp_servers_name_version_idx").on(table.name, table.version),
+	],
+);
+
+export const skillPacks = sqliteTable(
+	"skill_packs",
+	{
+		id: text("id").primaryKey(),
 		name: text("name").notNull(),
 		version: text("version").notNull(),
-		evalStatus: text("eval_status", { enum: ["untested", "passed", "failed"] })
-			.notNull()
-			.default("untested"),
-		transport: text("transport", { enum: ["stdio", "http"] }).notNull(),
-		endpoint: text("endpoint"),
-		commandJson: text("command_json", { mode: "json" }).$type<
-			Record<string, unknown>
-		>(),
-		evalReportJson: text("eval_report_json", { mode: "json" }).$type<Record<string, unknown>>(),
-		toolsJson: text("tools_json", { mode: "json" })
-			.$type<unknown[]>()
-			.notNull()
-			.default(sql`'[]'`),
-		health: text("health", { enum: ["unknown", "healthy", "unavailable"] })
-			.notNull()
-			.default("unknown"),
-		credentialId: text("credential_id").references(
-			() => credentialBindings.id,
-			{ onDelete: "restrict" },
-		),
-		ownerAgentId: text("owner_agent_id").references(() => agentClients.id, {
-			onDelete: "restrict",
-		}),
-		status: text("status", { enum: ["registered", "deprecated"] })
-			.notNull()
-			.default("registered"),
+		sourcePath: text("source_path").notNull(),
+		manifestJson: text("manifest_json").notNull(),
+		compatibleAgentsJson: text("compatible_agents_json").notNull(),
+		evalStatus: text("eval_status").$type<EvalStatus>().notNull(),
+		status: text("status").$type<CapabilityStatus>().notNull(),
+		...timestamps,
 	},
-	(t) => [
-		uniqueIndex("mcp_servers_name_version_unique").on(t.name, t.version),
-		check(
-			"mcp_servers_eval",
-			sql`${t.evalStatus} IN ('untested', 'passed', 'failed')`,
-		),
-		check("mcp_servers_transport", sql`${t.transport} IN ('stdio', 'http')`),
-		check(
-			"mcp_servers_health",
-			sql`${t.health} IN ('unknown', 'healthy', 'unavailable')`,
-		),
-		check(
-			"mcp_servers_status",
-			sql`${t.status} IN ('registered', 'deprecated')`,
-		),
-		check(
-			"mcp_servers_tools_json",
-			sql`json_valid(${t.toolsJson}) AND json_type(${t.toolsJson}) = 'array'`,
-		),
-		check(
-			"mcp_servers_command_json",
-			sql`${t.commandJson} IS NULL OR (json_valid(${t.commandJson}) AND json_type(${t.commandJson}) = 'object')`,
-		),
-		check(
-			"mcp_servers_connection",
-			sql`(${t.transport} = 'stdio' AND ${t.commandJson} IS NOT NULL) OR (${t.transport} = 'http' AND ${t.endpoint} IS NOT NULL)`,
-		),
+	(table) => [
+		uniqueIndex("skill_packs_name_version_idx").on(table.name, table.version),
 	],
 );
 
 export const agentGrants = sqliteTable(
 	"agent_grants",
 	{
-		...recordColumns(),
+		id: text("id").primaryKey(),
 		agentId: text("agent_id")
 			.notNull()
-			.references(() => agentClients.id, { onDelete: "restrict" }),
-		capabilityType: text("capability_type", {
-			enum: ["skill", "mcp", "credential"],
-		}).notNull(),
+			.references(() => agentClients.id),
+		capabilityType: text("capability_type")
+			.$type<"skill" | "mcp" | "credential">()
+			.notNull(),
 		capabilityId: text("capability_id").notNull(),
-		mode: text("mode", { enum: ["allow", "readonly", "draft", "deny"] })
-			.notNull()
-			.default("deny"),
-		scopesJson: text("scopes_json", { mode: "json" })
-			.$type<Scope[]>()
-			.notNull()
-			.default(sql`'[]'`),
-		expiresAt: integer("expires_at").notNull(),
-		status: text("status", { enum: ["active", "revoked"] })
-			.notNull()
-			.default("active"),
+		mode: text("mode").$type<GrantMode>().notNull(),
+		scopesJson: text("scopes_json").notNull(),
+		expiresAt: integer("expires_at"),
+		status: text("status").$type<GrantStatus>().notNull(),
 		version: integer("version").notNull().default(1),
+		...timestamps,
 	},
-	(t) => [
-		index("agent_grants_agent_idx").on(t.agentId),
-		check(
-			"agent_grants_type",
-			sql`${t.capabilityType} IN ('skill', 'mcp', 'credential')`,
-		),
-		check(
-			"agent_grants_mode",
-			sql`${t.mode} IN ('allow', 'readonly', 'draft', 'deny')`,
-		),
-		check("agent_grants_status", sql`${t.status} IN ('active', 'revoked')`),
-		check("agent_grants_version", sql`${t.version} > 0`),
-		check("agent_grants_expires", sql`${t.expiresAt} >= 0`),
-		check(
-			"agent_grants_scopes_json",
-			sql`json_valid(${t.scopesJson}) AND json_type(${t.scopesJson}) = 'array'`,
-		),
-	],
+	(table) => [index("agent_grants_agent_id_idx").on(table.agentId)],
 );
 
 export const toolGrants = sqliteTable(
 	"tool_grants",
 	{
-		...recordColumns(),
+		id: text("id").primaryKey(),
 		grantId: text("grant_id")
 			.notNull()
-			.references(() => agentGrants.id, { onDelete: "restrict" }),
+			.references(() => agentGrants.id),
 		serverId: text("server_id")
 			.notNull()
-			.references(() => mcpServers.id, { onDelete: "restrict" }),
+			.references(() => mcpServers.id),
 		toolName: text("tool_name").notNull(),
-		version: integer("version").notNull().default(1),
-		status: text("status", { enum: ["active", "revoked"] })
-			.notNull()
-			.default("active"),
-		mode: text("mode", { enum: ["allow", "readonly", "draft", "deny"] })
-			.notNull()
-			.default("deny"),
-		scopesJson: text("scopes_json", { mode: "json" })
-			.$type<Scope[]>()
-			.notNull()
-			.default(sql`'[]'`),
-		expiresAt: integer("expires_at").notNull(),
+		mode: text("mode").$type<GrantMode>().notNull(),
+		scopesJson: text("scopes_json").notNull(),
+		expiresAt: integer("expires_at"),
+		...timestamps,
 	},
-	(t) => [
-		uniqueIndex("tool_grants_grant_tool_unique").on(
-			t.grantId,
-			t.serverId,
-			t.toolName,
-		),
-		check("tool_grants_version", sql`${t.version} > 0`),
-		check("tool_grants_status", sql`${t.status} IN ('active', 'revoked')`),
-		check(
-			"tool_grants_mode",
-			sql`${t.mode} IN ('allow', 'readonly', 'draft', 'deny')`,
-		),
-		check("tool_grants_expires", sql`${t.expiresAt} >= 0`),
-		check(
-			"tool_grants_scopes_json",
-			sql`json_valid(${t.scopesJson}) AND json_type(${t.scopesJson}) = 'array'`,
-		),
-	],
+	(table) => [index("tool_grants_grant_id_idx").on(table.grantId)],
 );
 
 export const contextPacks = sqliteTable(
 	"context_packs",
 	{
-		...recordColumns(),
-		taskId: text("task_id").notNull(),
+		id: text("id").primaryKey(),
 		task: text("task").notNull(),
-		revision: integer("revision").notNull().default(1),
-		previewFingerprint: text("preview_fingerprint"),
-		persona: text("persona").notNull(),
+		persona: text("persona"),
 		templateId: text("template_id"),
-		scopesJson: text("scopes_json", { mode: "json" })
-			.$type<Scope[]>()
-			.notNull()
-			.default(sql`'[]'`),
-		capabilityRefsJson: text("capability_refs_json", { mode: "json" })
-			.$type<unknown[]>()
-			.notNull()
-			.default(sql`'[]'`),
-		grantIdsJson: text("grant_ids_json", { mode: "json" })
-			.$type<string[]>()
-			.notNull()
-			.default(sql`'[]'`),
-		policyJson: text("policy_json", { mode: "json" })
-			.$type<Record<string, unknown>>()
-			.notNull()
-			.default(sql`'{}'`),
-		ttlSeconds: integer("ttl_seconds").notNull().default(1800),
-		tokenBudget: integer("token_budget").notNull().default(32000),
-		status: text("status", {
-			enum: ["draft", "preview", "active", "expired", "revoked"],
-		})
-			.notNull()
-			.default("draft"),
+		scopesJson: text("scopes_json").notNull(),
+		capabilityRefsJson: text("capability_refs_json").notNull(),
+		grantIdsJson: text("grant_ids_json").notNull(),
+		policyJson: text("policy_json").notNull(),
+		ttlSeconds: integer("ttl_seconds").notNull(),
+		tokenBudget: integer("token_budget").notNull(),
+		status: text("status").$type<PackStatus>().notNull(),
+		...timestamps,
 	},
-	(t) => [
-		index("context_packs_task_idx").on(t.taskId),
-		check(
-			"context_packs_status",
-			sql`${t.status} IN ('draft', 'preview', 'active', 'expired', 'revoked')`,
-		),
-		check("context_packs_revision", sql`${t.revision} > 0`),
-		check("context_packs_task", sql`length(trim(${t.task})) > 0`),
-		check(
-			"context_packs_ttl",
-			sql`${t.ttlSeconds} > 0 AND ${t.ttlSeconds} <= 86400`,
-		),
-		check("context_packs_budget", sql`${t.tokenBudget} > 0`),
-		check(
-			"context_packs_fingerprint",
-			sql`${t.previewFingerprint} IS NULL OR (length(${t.previewFingerprint}) = 64 AND ${t.previewFingerprint} NOT GLOB '*[^0-9a-f]*')`,
-		),
-		check(
-			"context_packs_scopes_json",
-			sql`json_valid(${t.scopesJson}) AND json_type(${t.scopesJson}) = 'array'`,
-		),
-		check(
-			"context_packs_refs_json",
-			sql`json_valid(${t.capabilityRefsJson}) AND json_type(${t.capabilityRefsJson}) = 'array'`,
-		),
-		check(
-			"context_packs_grants_json",
-			sql`json_valid(${t.grantIdsJson}) AND json_type(${t.grantIdsJson}) = 'array'`,
-		),
-		check(
-			"context_packs_policy_json",
-			sql`json_valid(${t.policyJson}) AND json_type(${t.policyJson}) = 'object'`,
-		),
-		check(
-			"context_packs_active",
-			sql`${t.status} != 'active' OR (${t.previewFingerprint} IS NOT NULL AND json_array_length(${t.scopesJson}) > 0 AND json_array_length(${t.capabilityRefsJson}) > 0 AND json_array_length(${t.grantIdsJson}) > 0)`,
-		),
-	],
+	(table) => [index("context_packs_status_idx").on(table.status)],
 );
 
 export const runtimeLeases = sqliteTable(
 	"runtime_leases",
 	{
-		...recordColumns(),
+		id: text("id").primaryKey(),
 		agentId: text("agent_id")
 			.notNull()
-			.references(() => agentClients.id, { onDelete: "restrict" }),
+			.references(() => agentClients.id),
 		packId: text("pack_id")
 			.notNull()
-			.references(() => contextPacks.id, { onDelete: "restrict" }),
-		packRevision: integer("pack_revision").notNull(),
-		grantIdsJson: text("grant_ids_json", { mode: "json" })
-			.$type<string[]>()
-			.notNull(),
-		toolGrantIdsJson: text("tool_grant_ids_json", { mode: "json" })
-			.$type<string[]>()
-			.notNull()
-			.default(sql`'[]'`),
-		credentialRefsJson: text("credential_refs_json", { mode: "json" })
-			.$type<string[]>()
-			.notNull()
-			.default(sql`'[]'`),
-		dependencyVersionsJson: text("dependency_versions_json", { mode: "json" })
-			.$type<Record<string, number>>()
-			.notNull(),
-		scopesJson: text("scopes_json", { mode: "json" })
-			.$type<Scope[]>()
-			.notNull(),
+			.references(() => contextPacks.id),
+		grantIdsJson: text("grant_ids_json").notNull(),
+		toolGrantIdsJson: text("tool_grant_ids_json").notNull(),
+		credentialRefsJson: text("credential_refs_json").notNull(),
+		scopesJson: text("scopes_json").notNull(),
 		tokenHash: text("token_hash").notNull(),
 		expiresAt: integer("expires_at").notNull(),
-		status: text("status", { enum: ["issued", "active", "expired", "revoked"] })
-			.notNull()
-			.default("issued"),
+		status: text("status").$type<LeaseStatus>().notNull(),
 		usedAt: integer("used_at"),
+		...timestamps,
 	},
-	(t) => [
-		uniqueIndex("runtime_leases_token_hash_unique").on(t.tokenHash),
-		index("runtime_leases_agent_idx").on(t.agentId),
-		check(
-			"runtime_leases_status",
-			sql`${t.status} IN ('issued', 'active', 'expired', 'revoked')`,
-		),
-		check("runtime_leases_revision", sql`${t.packRevision} > 0`),
-		check("runtime_leases_expires", sql`${t.expiresAt} >= 0`),
-		check(
-			"runtime_leases_token_hash",
-			sql`length(${t.tokenHash}) = 64 AND ${t.tokenHash} NOT GLOB '*[^0-9a-f]*'`,
-		),
-		check(
-			"runtime_leases_grants_json",
-			sql`json_valid(${t.grantIdsJson}) AND json_type(${t.grantIdsJson}) = 'array' AND json_array_length(${t.grantIdsJson}) > 0`,
-		),
-		check(
-			"runtime_leases_tools_json",
-			sql`json_valid(${t.toolGrantIdsJson}) AND json_type(${t.toolGrantIdsJson}) = 'array'`,
-		),
-		check(
-			"runtime_leases_credentials_json",
-			sql`json_valid(${t.credentialRefsJson}) AND json_type(${t.credentialRefsJson}) = 'array'`,
-		),
-		check(
-			"runtime_leases_versions_json",
-			sql`json_valid(${t.dependencyVersionsJson}) AND json_type(${t.dependencyVersionsJson}) = 'object'`,
-		),
-		check(
-			"runtime_leases_scopes_json",
-			sql`json_valid(${t.scopesJson}) AND json_type(${t.scopesJson}) = 'array' AND json_array_length(${t.scopesJson}) > 0`,
-		),
+	(table) => [
+		index("runtime_leases_agent_id_idx").on(table.agentId),
+		index("runtime_leases_pack_id_idx").on(table.packId),
 	],
 );
 
+/** Append-only: the service layer must never UPDATE or DELETE rows here. */
 export const activationEvidence = sqliteTable(
 	"activation_evidence",
 	{
-		...recordColumns(),
-		taskId: text("task_id").notNull(),
+		id: text("id").primaryKey(),
 		traceId: text("trace_id").notNull(),
-		packId: text("pack_id").notNull(),
-		leaseId: text("lease_id"),
-		kind: text("kind", {
-			enum: ["load", "cite", "call", "deny", "writeback"],
-		}).notNull(),
+		packId: text("pack_id").references(() => contextPacks.id),
+		leaseId: text("lease_id").references(() => runtimeLeases.id),
+		kind: text("kind").$type<EvidenceKind>().notNull(),
 		ref: text("ref"),
-		result: text("result").notNull(),
+		result: text("result").$type<EvidenceResult>().notNull(),
 		occurredAt: integer("occurred_at").notNull(),
+		...timestamps,
 	},
-	(t) => [
-		index("activation_evidence_task_idx").on(t.taskId),
-		index("activation_evidence_trace_idx").on(t.traceId),
-		check(
-			"activation_evidence_kind",
-			sql`${t.kind} IN ('load', 'cite', 'call', 'deny', 'writeback')`,
-		),
+	(table) => [
+		index("activation_evidence_trace_id_idx").on(table.traceId),
+		index("activation_evidence_kind_idx").on(table.kind),
 	],
 );
 
 export const actionRequests = sqliteTable(
 	"action_requests",
 	{
-		...recordColumns(),
+		id: text("id").primaryKey(),
 		agentId: text("agent_id")
 			.notNull()
-			.references(() => agentClients.id, { onDelete: "restrict" }),
+			.references(() => agentClients.id),
 		actionType: text("action_type").notNull(),
-		target: text("target").notNull(),
-		payloadJson: text("payload_json", { mode: "json" })
-			.$type<Record<string, unknown>>()
-			.notNull(),
-		resultJson: text("result_json", { mode: "json" }).$type<Record<string, unknown>>(),
-		payloadHash: text("payload_hash").notNull(),
-		scopesJson: text("scopes_json", { mode: "json" })
-			.$type<Scope[]>()
-			.notNull(),
-		policyVersion: integer("policy_version").notNull(),
-		riskLevel: text("risk_level", { enum: ["g1", "g2", "g3"] }).notNull(),
-		status: text("status", {
-			enum: [
-				"requested",
-				"awaiting_approval",
-				"editing",
-				"ready",
-				"executing",
-				"succeeded",
-				"failed",
-				"unknown",
-				"rejected",
-				"expired",
-				"revoked",
-			],
-		})
-			.notNull()
-			.default("requested"),
-		expiresAt: integer("expires_at").notNull(),
-		idempotencyKey: text("idempotency_key").notNull(),
+		target: text("target"),
+		payloadJson: text("payload_json").notNull(),
+		riskLevel: text("risk_level").$type<RiskLevel>().notNull(),
+		status: text("status").$type<ActionStatus>().notNull(),
 		decidedBy: text("decided_by"),
 		decidedAt: integer("decided_at"),
+		...timestamps,
 	},
-	(t) => [
-		uniqueIndex("action_requests_idempotency_unique").on(t.idempotencyKey),
-		index("action_requests_agent_idx").on(t.agentId),
-		check("action_requests_risk", sql`${t.riskLevel} IN ('g1', 'g2', 'g3')`),
-		check(
-			"action_requests_status",
-			sql`${t.status} IN ('requested', 'awaiting_approval', 'editing', 'ready', 'executing', 'succeeded', 'failed', 'unknown', 'rejected', 'expired', 'revoked')`,
-		),
-		check("action_requests_policy_version", sql`${t.policyVersion} > 0`),
-		check("action_requests_expires", sql`${t.expiresAt} >= 0`),
-		check(
-			"action_requests_hash",
-			sql`length(${t.payloadHash}) = 64 AND ${t.payloadHash} NOT GLOB '*[^0-9a-f]*'`,
-		),
-		check(
-			"action_requests_payload_json",
-			sql`json_valid(${t.payloadJson}) AND json_type(${t.payloadJson}) = 'object'`,
-		),
-		check(
-			"action_requests_scopes_json",
-			sql`json_valid(${t.scopesJson}) AND json_type(${t.scopesJson}) = 'array'`,
-		),
-	],
+	(table) => [index("action_requests_status_idx").on(table.status)],
 );
 
+/** Append-only: the service layer must never UPDATE or DELETE rows here. */
 export const auditEvents = sqliteTable(
 	"audit_events",
 	{
-		...recordColumns(),
-		requestId: text("request_id"),
+		id: text("id").primaryKey(),
+		requestId: text("request_id").references(() => actionRequests.id),
 		actor: text("actor").notNull(),
-		policyJson: text("policy_json", { mode: "json" })
-			.$type<Record<string, unknown>>()
+		policyJson: text("policy_json").notNull(),
+		authorizationSnapshotJson: text("authorization_snapshot_json")
 			.notNull()
-			.default(sql`'{}'`),
-		authorizationSnapshotJson: text("authorization_snapshot_json", {
-			mode: "json",
-		})
-			.$type<Record<string, unknown>>()
-			.notNull()
-			.default(sql`'{}'`),
+			.default("{}"),
 		evidenceRef: text("evidence_ref"),
 		result: text("result").notNull(),
 		traceId: text("trace_id").notNull(),
 		occurredAt: integer("occurred_at").notNull(),
+		...timestamps,
 	},
-	(t) => [
-		index("audit_events_trace_idx").on(t.traceId),
-		check(
-			"audit_events_policy_json",
-			sql`json_valid(${t.policyJson}) AND json_type(${t.policyJson}) = 'object'`,
-		),
-		check(
-			"audit_events_authorization_json",
-			sql`json_valid(${t.authorizationSnapshotJson}) AND json_type(${t.authorizationSnapshotJson}) = 'object'`,
-		),
+	(table) => [
+		index("audit_events_trace_id_idx").on(table.traceId),
+		index("audit_events_occurred_at_idx").on(table.occurredAt),
 	],
 );
 
-export const ownerBindings = sqliteTable("owner_bindings", {
-	...recordColumns(),
-	userId: text("user_id").notNull(),
-}, (t) => [
-	check("owner_bindings_singleton", sql`${t.id} IS NOT NULL AND ${t.id} = 'owner' AND length(trim(${t.userId})) > 0`),
-]);
+/* ---------------------------------------------------------------------------
+ * v2: source ingestion, ontology and digital twins.
+ *
+ * Documents store extracted text only; cookie values live in the credential
+ * broker (Keychain) and never touch these tables.
+ * ------------------------------------------------------------------------- */
 
-export const personalMcpTokens = sqliteTable("personal_mcp_tokens", {
-	...recordColumns(),
-	userId: text("user_id").notNull(),
-	name: text("name").notNull(),
-	tokenHash: text("token_hash").notNull(),
-	prefix: text("prefix").notNull(),
-	scopesJson: text("scopes_json", { mode: "json" }).$type<Scope[]>().notNull(),
-	expiresAt: integer("expires_at").notNull(),
-	status: text("status", { enum: ["active", "revoked"] }).notNull().default("active"),
-	lastUsedAt: integer("last_used_at"),
-}, (t) => [
-	uniqueIndex("personal_mcp_tokens_hash_unique").on(t.tokenHash),
-	index("personal_mcp_tokens_owner_idx").on(t.userId),
-	check("personal_mcp_tokens_identifier", sql`${t.id} IS NOT NULL AND length(trim(${t.id})) > 0`),
-	check("personal_mcp_tokens_owner", sql`length(trim(${t.userId})) > 0`),
-	check("personal_mcp_tokens_hash", sql`length(${t.tokenHash}) = 64 AND ${t.tokenHash} NOT GLOB '*[^0-9a-f]*'`),
-	check("personal_mcp_tokens_status", sql`${t.status} IN ('active', 'revoked')`),
-	check("personal_mcp_tokens_scopes", sql`json_valid(${t.scopesJson}) AND json_type(${t.scopesJson}) = 'array' AND json_array_length(${t.scopesJson}) > 0`),
-]);
+export type SourceKind = "local_file" | "cookie_http";
+export type SourceStatus = "active" | "paused" | "error";
+export type TwinStatus = "active" | "paused";
+export type OntologyTermKind = "entity" | "relation";
 
-export const schema = {
-	ownerBindings,
-	personalMcpTokens,
-	scanRuns,
-	agentClients,
-	skillPacks,
-	mcpServers,
-	credentialBindings,
-	agentGrants,
-	toolGrants,
-	contextPacks,
-	runtimeLeases,
-	activationEvidence,
-	actionRequests,
-	auditEvents,
-};
+/** Auto rows are rebuilt from capabilities/documents; manual rows survive rebuild. */
+export type OntologyOrigin = "auto" | "manual";
+
+export const sourceConnections = sqliteTable(
+	"source_connections",
+	{
+		id: text("id").primaryKey(),
+		kind: text("kind").$type<SourceKind>().notNull(),
+		name: text("name").notNull(),
+		configJson: text("config_json").notNull(),
+		credentialId: text("credential_id").references(() => credentialBindings.id),
+		scopesJson: text("scopes_json").notNull(),
+		status: text("status").$type<SourceStatus>().notNull(),
+		lastSyncedAt: integer("last_synced_at"),
+		lastError: text("last_error"),
+		...timestamps,
+	},
+	(table) => [
+		uniqueIndex("source_connections_name_idx").on(table.name),
+		index("source_connections_kind_idx").on(table.kind),
+	],
+);
+
+export const sourceDocuments = sqliteTable(
+	"source_documents",
+	{
+		id: text("id").primaryKey(),
+		sourceId: text("source_id")
+			.notNull()
+			.references(() => sourceConnections.id),
+		path: text("path").notNull(),
+		mime: text("mime"),
+		bytes: integer("bytes").notNull(),
+		hash: text("hash").notNull(),
+		content: text("content").notNull(),
+		fetchedAt: integer("fetched_at").notNull(),
+		...timestamps,
+	},
+	(table) => [
+		uniqueIndex("source_documents_source_path_idx").on(
+			table.sourceId,
+			table.path,
+		),
+		index("source_documents_source_id_idx").on(table.sourceId),
+	],
+);
+
+export const ontologyTerms = sqliteTable(
+	"ontology_terms",
+	{
+		id: text("id").primaryKey(),
+		kind: text("kind").$type<OntologyTermKind>().notNull(),
+		name: text("name").notNull(),
+		label: text("label"),
+		description: text("description"),
+		scopesJson: text("scopes_json").notNull(),
+		...timestamps,
+	},
+	(table) => [
+		uniqueIndex("ontology_terms_kind_name_idx").on(table.kind, table.name),
+	],
+);
+
+export const ontologyEntities = sqliteTable(
+	"ontology_entities",
+	{
+		id: text("id").primaryKey(),
+		type: text("type").notNull(),
+		name: text("name").notNull(),
+		aliasesJson: text("aliases_json").notNull(),
+		attributesJson: text("attributes_json").notNull(),
+		scopesJson: text("scopes_json").notNull(),
+		sourceId: text("source_id").references(() => sourceConnections.id),
+		documentId: text("document_id").references(() => sourceDocuments.id),
+		evidenceRef: text("evidence_ref"),
+		origin: text("origin").$type<OntologyOrigin>().notNull().default("auto"),
+		...timestamps,
+	},
+	(table) => [
+		uniqueIndex("ontology_entities_type_name_idx").on(table.type, table.name),
+		index("ontology_entities_type_idx").on(table.type),
+		index("ontology_entities_source_id_idx").on(table.sourceId),
+		index("ontology_entities_origin_idx").on(table.origin),
+	],
+);
+
+export const ontologyRelations = sqliteTable(
+	"ontology_relations",
+	{
+		id: text("id").primaryKey(),
+		type: text("type").notNull(),
+		fromEntityId: text("from_entity_id")
+			.notNull()
+			.references(() => ontologyEntities.id),
+		toEntityId: text("to_entity_id")
+			.notNull()
+			.references(() => ontologyEntities.id),
+		attributesJson: text("attributes_json").notNull(),
+		sourceId: text("source_id").references(() => sourceConnections.id),
+		documentId: text("document_id").references(() => sourceDocuments.id),
+		evidenceRef: text("evidence_ref"),
+		origin: text("origin").$type<OntologyOrigin>().notNull().default("auto"),
+		...timestamps,
+	},
+	(table) => [
+		uniqueIndex("ontology_relations_edge_idx").on(
+			table.type,
+			table.fromEntityId,
+			table.toEntityId,
+		),
+		index("ontology_relations_from_idx").on(table.fromEntityId),
+		index("ontology_relations_to_idx").on(table.toEntityId),
+	],
+);
+
+export const twins = sqliteTable(
+	"twins",
+	{
+		id: text("id").primaryKey(),
+		name: text("name").notNull(),
+		persona: text("persona"),
+		packId: text("pack_id").references(() => contextPacks.id),
+		scopesJson: text("scopes_json").notNull(),
+		grantIdsJson: text("grant_ids_json").notNull(),
+		status: text("status").$type<TwinStatus>().notNull(),
+		...timestamps,
+	},
+	(table) => [uniqueIndex("twins_name_idx").on(table.name)],
+);
+
+/**
+ * Personal MCP tokens represent the local owner on `/mcp`, independent of
+ * Agent Keys. Only the SHA-256 hash and a display prefix are persisted; the
+ * plaintext leaves the daemon exactly once, in the create response.
+ */
+export type PersonalTokenStatus = "active" | "revoked";
+
+/** Single-row binding of the daemon to one Better Auth human account. */
+export const ownerBindings = sqliteTable(
+	"owner_bindings",
+	{
+		id: text("id").primaryKey(),
+		userId: text("user_id").notNull(),
+		...timestamps,
+	},
+);
+
+export const personalMcpTokens = sqliteTable(
+	"personal_mcp_tokens",
+	{
+		id: text("id").primaryKey(),
+		name: text("name").notNull(),
+		prefix: text("prefix").notNull(),
+		tokenHash: text("token_hash").notNull(),
+		scopesJson: text("scopes_json").notNull(),
+		status: text("status").$type<PersonalTokenStatus>().notNull(),
+		expiresAt: integer("expires_at").notNull(),
+		lastUsedAt: integer("last_used_at"),
+		...timestamps,
+	},
+	(table) => [
+		uniqueIndex("personal_mcp_tokens_token_hash_idx").on(table.tokenHash),
+		index("personal_mcp_tokens_status_idx").on(table.status),
+	],
+);
+
+/** IM 渠道：公开配置进 config_json，AppSecret 等只存 Keychain 句柄。 */
+export type ImChannelProvider =
+	| "wechat_official"
+	| "wechat_work"
+	| "dingtalk"
+	| "feishu";
+
+export const imChannels = sqliteTable(
+	"im_channels",
+	{
+		id: text("id").primaryKey(),
+		provider: text("provider").$type<ImChannelProvider>().notNull(),
+		name: text("name").notNull(),
+		configJson: text("config_json").notNull(),
+		credentialId: text("credential_id").references(() => credentialBindings.id),
+		status: text("status").$type<"active" | "paused" | "error">().notNull(),
+		lastTestedAt: integer("last_tested_at"),
+		lastTestOk: integer("last_test_ok", { mode: "boolean" }),
+		lastError: text("last_error"),
+		...timestamps,
+	},
+	(table) => [
+		uniqueIndex("im_channels_name_idx").on(table.name),
+		index("im_channels_provider_idx").on(table.provider),
+	],
+);

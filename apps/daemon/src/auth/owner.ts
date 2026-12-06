@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { eq } from "drizzle-orm";
-import type { DaemonDatabase } from "../db";
+import type { DaemonDatabase } from "../db/client";
 import { auditEvents, ownerBindings } from "../db/schema";
 import { newId } from "../services/ids";
 import { AuthError, type AuthSession, type SessionVerifier } from "./session";
@@ -139,17 +139,17 @@ export class OwnerAuthService {
 							actor: verified.userId,
 							traceId: newId("trace", now),
 							result: result === "denied" ? "denied" : "succeeded",
-							policyJson: {
+							policyJson: JSON.stringify({
 								action: "owner.bind",
 								version: 1,
 								humanSessionRequired: true,
 								localConfirmationRequired: !owner,
 								immutableBinding: true,
-							},
-							authorizationSnapshotJson: {
+							}),
+							authorizationSnapshotJson: JSON.stringify({
 								authenticated: true,
 								isOwner: result !== "denied",
-							},
+							}),
 							occurredAt: now,
 							createdAt: now,
 							updatedAt: now,
