@@ -33,7 +33,6 @@
 		"ai": "catalog:",
 		"better-auth": "catalog:",
 		"lucide-react": "catalog:",
-		"next-themes": "catalog:",
 		"posthog-js": "^1.456.2",
 		"react": "catalog:",
 		"react-dom": "catalog:",

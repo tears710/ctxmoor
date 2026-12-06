@@ -123,7 +123,7 @@ export function createAuth(
 		database: drizzleAdapter(database, {
 			provider: "pg",
 			schema,
-		}),
+		}) as unknown as ReturnType<typeof betterAuth>["options"]["database"],
 		trustedOrigins: [...corsOrigins, ...desktopOrigins, ...extraTrustedOrigins],
 		emailAndPassword: { enabled: true, requireEmailVerification: false },
 		emailVerification: {

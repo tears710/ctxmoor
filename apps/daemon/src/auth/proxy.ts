@@ -1,3 +1,4 @@
+import { DEFAULT_AUTH_TIMEOUT_MS } from "../daemon-env";
 import type { OwnerAuthService } from "./owner";
 
 export type AuthProxy = (request: Request) => Promise<Response>;
@@ -6,6 +7,7 @@ export function createAuthProxy(
 	authURL: string,
 	options: {
 		fetch?: (input: string, init?: RequestInit) => Promise<Response>;
+		timeoutMs?: number;
 		ownerAuth?: OwnerAuthService;
 		onSignOut?: (userId: string) => Promise<void> | void;
 	} = {},
@@ -21,6 +23,7 @@ export function createAuthProxy(
 		throw new Error("Invalid identity service endpoint");
 	}
 	const fetchIdentity = options.fetch ?? globalThis.fetch;
+	const timeoutMs = options.timeoutMs ?? DEFAULT_AUTH_TIMEOUT_MS;
 	return async (request) => {
 		const url = new URL(request.url);
 		if (
@@ -65,7 +68,7 @@ export function createAuthProxy(
 					request.method === "POST" ? await request.arrayBuffer() : undefined,
 				redirect: "manual",
 				cache: "no-store",
-				signal: AbortSignal.timeout(5000),
+				signal: AbortSignal.timeout(timeoutMs),
 			});
 		} catch {
 			return Response.json(

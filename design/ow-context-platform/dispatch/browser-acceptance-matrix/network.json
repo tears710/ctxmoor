@@ -1,0 +1,217 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/auth/get-session",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/providers",
+    "status": 200
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/sign-in/email",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/get-session",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/context-api/trpc/owner.status?input=%7B%7D",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/get-session",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/get-session",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/context-api/trpc/owner.status?input=%7B%7D",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/context-api/trpc/console.snapshot?input=%7B%7D",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/context-api/trpc/console.snapshot?input=%7B%7D",
+    "status": 200
+  },
+  {
+    "method": "POST",
+    "path": "/context-api/trpc/credentials.create",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/context-api/trpc/console.snapshot?input=%7B%7D",
+    "status": 200
+  },
+  {
+    "method": "POST",
+    "path": "/context-api/trpc/credentials.rotate",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/context-api/trpc/console.snapshot?input=%7B%7D",
+    "status": 200
+  },
+  {
+    "method": "POST",
+    "path": "/context-api/trpc/credentials.revoke",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/context-api/trpc/console.snapshot?input=%7B%7D",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/get-session",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/get-session",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/context-api/trpc/owner.status?input=%7B%7D",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/context-api/trpc/console.snapshot?input=%7B%7D",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/context-api/trpc/console.snapshot?input=%7B%7D",
+    "status": 200
+  },
+  {
+    "method": "POST",
+    "path": "/context-api/trpc/grants.upsert",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/context-api/trpc/console.snapshot?input=%7B%7D",
+    "status": 200
+  },
+  {
+    "method": "POST",
+    "path": "/context-api/trpc/grants.upsert",
+    "status": 412
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/get-session",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/get-session",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/context-api/trpc/owner.status?input=%7B%7D",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/context-api/trpc/console.snapshot?input=%7B%7D",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/context-api/trpc/console.snapshot?input=%7B%7D",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/get-session",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/get-session",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/context-api/trpc/owner.status?input=%7B%7D",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/get-session",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/get-session",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/context-api/trpc/owner.status?input=%7B%7D",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/get-session",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/get-session",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/context-api/trpc/owner.status?input=%7B%7D",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/get-session",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/context-api/trpc/owner.status?input=%7B%7D",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/get-session",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/context-api/trpc/console.snapshot?input=%7B%7D",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/context-api/trpc/console.snapshot?input=%7B%7D",
+    "status": 200
+  }
+]

@@ -208,9 +208,13 @@ export function ConsoleUserMenu({
 					</button>
 					<div className="umenu-sub" data-open={themeOpen}>
 						{[
-							{ id: "system", label: "跟随系统", icon: Monitor },
-							{ id: "light", label: "浅色", icon: Sun },
-							{ id: "dark", label: "深色", icon: Moon },
+							{
+								id: "system" as const,
+								label: "跟随系统",
+								icon: Monitor,
+							},
+							{ id: "light" as const, label: "浅色", icon: Sun },
+							{ id: "dark" as const, label: "深色", icon: Moon },
 						].map((option) => {
 							const Icon = option.icon;
 							const active = (theme ?? "system") === option.id;

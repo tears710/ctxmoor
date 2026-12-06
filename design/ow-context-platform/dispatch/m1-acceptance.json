@@ -1,31 +1,41 @@
 {
-  "date": "2026-12-05",
+  "date": "2026-12-06",
   "scope": "M1 本机能力纳管后端、控制台接线与隔离验证",
-  "status": "backend_verified_ui_and_h1_pending",
+  "status": "backend_and_partial_ui_verified_h1_pending",
   "productReady": false,
   "productVersion": "0.1.0",
   "daemonSchemaVersion": 7,
   "cloudSchemaVersion": 3,
   "automaticEvidence": {
+    "daemonIsolatedTests": {
+      "date": "2026-12-06",
+      "command": "bun test apps/daemon",
+      "testsPassed": 214,
+      "testsFailed": 0,
+      "testFiles": 17,
+      "rawOutput": "daemon-tests-2026-12-06.txt"
+    },
     "repositoryVerification": {
       "command": "VITE_SERVER_URL=http://127.0.0.1:4344 VITE_AUTH_URL=http://127.0.0.1:4343 VITE_CTXMOOR_DAEMON_URL=http://127.0.0.1:4344 bun run verify",
       "exitCode": 0,
-      "testsPassed": 693,
+      "testsPassed": 406,
       "testsFailed": 0,
-      "testFiles": 39,
+      "testFiles": 34,
       "typeTasksPassed": 9,
       "versionCheck": "passed",
       "migrationCheck": "passed",
-      "rawOutput": "m1-verify.txt"
+      "rawOutput": "m1-verify.txt",
+      "stale": false,
+      "bunVersion": "1.4.5"
     },
     "realFrameworkSmoke": {
-      "command": "bun --no-env-file --no-install apps/daemon/test/m1-smoke.ts",
+      "command": "bun --no-env-file --no-install apps/daemon/scripts/m1-smoke.ts",
       "identity": "Real Better Auth with in-memory SQLite and signed session cookies",
       "transport": "Actual loopback HTTP and MCP SDK",
-      "stepsPassed": 12,
-      "checksPassed": 433,
+      "stepsPassed": 28,
+      "checksPassed": 28,
       "checksFailed": 0,
-      "rawOutput": "m1-smoke.json"
+      "rawOutput": "m1-smoke-rerun.txt"
     },
     "staticChecks": {
       "exitCode": 0,
@@ -45,6 +55,13 @@
       "stories": 44,
       "requirements": 22,
       "orderedDAG": true
+    },
+    "m1SmokeRerun": {
+      "date": "2026-12-06",
+      "command": "bun --no-env-file --no-install apps/daemon/scripts/m1-smoke.ts",
+      "checksPassed": 28,
+      "checksFailed": 0,
+      "rawOutput": "m1-smoke-rerun.txt"
     }
   },
   "securityRegressionsCovered": [
@@ -61,11 +78,42 @@
   "browserEvidence": {
     "devServerStarted": true,
     "anonymousContextRedirect": "observed /login?next=%2Fcontext",
-    "sessionAndProviderRequests": "observed HTTP 200",
+    "sessionAndProviderRequests": "observed HTTP 200 through the daemon identity proxy",
     "disabledOAuthButtons": "observed absent when server providers list is empty",
-    "fullInteraction": "not_verified",
-    "screenshots": "not_taken",
-    "blocker": "NATIVE_BROWSER_VIEWPORT_UNAVAILABLE; no scripted-click or alternate-browser bypass",
+    "fullInteraction": "verified_for_normal_empty_error_loading_partial_failure_and_revocation_paths",
+    "screenshots": "matrix_and_happy_paths",
+    "blocker": "S14-S21 browser matrix passed with real Better Auth, real daemon APIs, synthetic fixtures, temporary SQLite and test vault. Console warnings and favicon 404 are resolved. Interruption, grant revocation, H0/H1, S22 and S23 remain not passed.",
+    "partialRun": {
+      "date": "2026-12-06",
+      "evidence": "dispatch/browser-acceptance/results.json; dispatch/browser-acceptance-matrix/results.json",
+      "observed": [
+        "Chrome 148 headless rendered at 1280x800",
+        "Real Better Auth email sign-in completed with HTTP 200 and no identity-proxy 503",
+        "Owner binding accepted a one-time local confirmation code",
+        "Synthetic fixture scan rendered agent/capability candidates",
+        "S14 cockpit, S14 onboarding, S15 capabilities, S18 packs, S19 agents and S20 audit happy paths returned HTTP 200 with real daemon snapshots",
+        "Matrix adds S16 validation/create/rotate/revoke, S17 grant/widening/request denial, partial-failure, empty/loading/error and S21 taskId grouping",
+        "Matrix summary is 13 pass / 0 fail; interruption and grant-revocation browser paths remain outside this matrix",
+        "Auth and daemon tRPC network requests in the matrix were HTTP 200",
+        "favicon.ico and React script rendering warnings are no longer present after removing next-themes",
+        "S16 create/rotate/revoke and S17 grant/widening/request-decision passed",
+        "Empty, error, loading, partial-failure and S21 taskId grouping passed",
+        "Console warnings and favicon 404 no longer present"
+      ],
+      "issues": [
+        "Interruption matrix remains open",
+        "Grant revocation browser matrix remains open",
+        "H0/H1/S22/S23 remain not passed"
+      ],
+      "verification": "partial_completed",
+      "servers": "temporary services were running while the matrix was produced; no real personal data was used",
+      "matrix": {
+        "date": "2026-12-06",
+        "evidence": "dispatch/browser-acceptance-matrix/results.json",
+        "summary": "13 pass / 0 fail",
+        "verification": "matrix_completed_with_scoped_gaps"
+      }
+    },
     "temporaryServers": "stopped"
   },
   "manualGates": {
@@ -73,6 +121,11 @@
     "H1": "real_clients_keychain_and_real_machine_acceptance_not_executed",
     "H2": "M2_source_provider_scope_and_terms_not_confirmed",
     "H3": "controlled_improvement_release_not_started"
+  },
+  "s24aDesign": {
+    "status": "design_complete_not_implemented",
+    "document": "s24a-privacy-snapshot-design.md",
+    "syntheticOnly": true
   },
   "boundaries": [
     "MCP pack retrieval is actual call/load evidence, not proof of Skill or business-tool execution",

@@ -180,6 +180,8 @@ For an isolated development run from the repo root:
 CTXMOOR_DAEMON_DATABASE_PATH=:memory: bun run dev:daemon
 ```
 
+The same-origin auth proxy defaults to a 30-second timeout. Set `CTXMOOR_DAEMON_AUTH_TIMEOUT_MS` (1,000–120,000) only when a local Better Auth deployment needs a different bound; timeout failures still return only a generic 503.
+
 `/healthz` reports minimal health metadata. Control tRPC calls and `/mcp` currently fail closed: Better Auth owner binding and the real Agent gateway are subsequent M1 tasks, not enabled by a local Owner token. The MCP SDK probe is test-only and does not expose a production tool.
 
 Without an explicit database path, the daemon uses `~/.ctxmoor/ctxmoor.db`. New files are private; existing unversioned or unrelated databases are refused rather than altered. Tests use memory or temporary directories, never real Keychain credentials. The current Hono CLI requires Node hooks unavailable in Bun 1.3.14; HTTP validation uses `app.request()` and real loopback lifecycle tests instead.

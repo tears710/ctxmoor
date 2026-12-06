@@ -1,0 +1,85 @@
+{
+  "date": "2026-12-06T10:06:13.533Z",
+  "browser": "Chrome via Playwright channel",
+  "viewport": "1280x800",
+  "results": [
+    {
+      "story": "login-owner",
+      "status": "pass",
+      "detail": "real Better Auth sign-in reached owner-bound context console"
+    },
+    {
+      "story": "s16-validation-error",
+      "status": "pass",
+      "detail": "client rejects missing provider before network call"
+    },
+    {
+      "story": "s16-create",
+      "status": "pass",
+      "detail": "credential persisted through file test vault; plaintext not displayed"
+    },
+    {
+      "story": "s16-rotate",
+      "status": "pass",
+      "detail": "credential rotated and old handle invalidated"
+    },
+    {
+      "story": "s16-revoke",
+      "status": "pass",
+      "detail": "credential revoked immediately"
+    },
+    {
+      "story": "s17-grant",
+      "status": "pass",
+      "detail": "allow grant saved with explicit scope"
+    },
+    {
+      "story": "s17-widening-error",
+      "status": "pass",
+      "detail": "server rejects widening beyond existing grant"
+    },
+    {
+      "story": "partial-failure",
+      "status": "pass",
+      "detail": "failed action request visible and isolated in blocked lane"
+    },
+    {
+      "story": "s17-request-decision",
+      "status": "pass",
+      "detail": "pending capability.request displayed in governance queue and denied by owner; action moved to blocked lane"
+    },
+    {
+      "story": "state-empty",
+      "status": "pass",
+      "detail": "review state rendered without server mutation"
+    },
+    {
+      "story": "state-loading",
+      "status": "pass",
+      "detail": "review state rendered without server mutation"
+    },
+    {
+      "story": "state-error",
+      "status": "pass",
+      "detail": "review state rendered without server mutation"
+    },
+    {
+      "story": "s21-task-grouping",
+      "status": "pass",
+      "detail": "cockpit groups recent audit events by policy.taskId, action/tool fallback, and ungrouped"
+    }
+  ],
+  "summary": {
+    "pass": 13,
+    "productGap": 0,
+    "fail": 0,
+    "remaining": [
+      "interruption",
+      "grant-revocation",
+      "H0",
+      "H1",
+      "S22",
+      "S23"
+    ]
+  }
+}

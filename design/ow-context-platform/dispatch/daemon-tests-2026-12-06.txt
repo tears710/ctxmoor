@@ -1,0 +1,256 @@
+bun test v1.4.5 (a7733435c)
+
+apps/daemon/test/v2.test.ts:
+(pass) source ingestion > directory sync skips sensitive and binary files [16.37ms]
+(pass) source ingestion > cookie payload parses JSON, Netscape and header forms [0.16ms]
+(pass) source ingestion > SSRF guard blocks loopback and private targets [0.09ms]
+(pass) source ingestion > cookie source sends the brokered header and stores the body [5.68ms]
+(pass) ontology > indexes documents and enforces row-level scopes [10.51ms]
+(pass) ontology > paused sources drop out of queries and the version fingerprint [9.33ms]
+(pass) ontology > deleted documents invalidate their ontology evidence [8.17ms]
+(pass) ontology > business ontology survives rebuilds and validates relation types [6.56ms]
+(pass) action approvals > lists pending requests and records a single owner decision [6.21ms]
+(pass) audit export > packages audit rows with their evidence and a schema version [5.49ms]
+(pass) digital twins > twin narrows the pack and denies agents without grants [5.92ms]
+(pass) digital twins > lease tokens carry the twin scope ceiling and resolve by token [5.89ms]
+(pass) digital twins > token budget blocks activation when exceeded [5.26ms]
+(pass) scan onboarding > registers agents, skills and enabled MCP servers only [5.89ms]
+(pass) scan onboarding > selective import registers only picked candidates and stays idempotent [4.92ms]
+(pass) scan onboarding > deprecated capabilities can be activated again [5.54ms]
+
+apps/daemon/test/mcp.test.ts:
+(pass) MCP SDK handshake on Bun > initializes over Streamable HTTP and calls a tool [12.35ms]
+
+apps/daemon/test/mcp-gateway.test.ts:
+(pass) MCP gateway tools > exposes the spec tools plus ontology reads [11.71ms]
+(pass) MCP gateway tools > context.pack issues an agent-bound lease and lists authorized capabilities [11.69ms]
+(pass) MCP gateway tools > context.pack resolves an active pack by task [10.18ms]
+(pass) MCP gateway tools > capability.search filters the lease's capabilities [10.40ms]
+(pass) MCP gateway tools > capability.request creates a pending, policy-rated request [9.14ms]
+(pass) MCP gateway tools > action.request classifies G1/G2 as admitted and G3 as pending [11.79ms]
+(pass) MCP gateway tools > a caller cannot downgrade a G3 action by claiming it is reversible [10.80ms]
+(pass) MCP gateway tools > context.pack resolves a twin into a scope-capped lease [9.33ms]
+(pass) MCP gateway tools > ontology tools expose only entities visible to the lease [11.93ms]
+(pass) MCP gateway tools > action.status returns the request with its payload redacted [11.10ms]
+(pass) MCP gateway auth and error codes > missing Authorization is UNAUTHENTICATED with HTTP 401 [6.82ms]
+(pass) MCP gateway auth and error codes > an unknown Agent Key is UNAUTHENTICATED [6.83ms]
+(pass) MCP gateway auth and error codes > a paused agent is DENIED [6.58ms]
+(pass) MCP gateway auth and error codes > DENIED when the agent owns none of the pack's grants, with deny evidence and audit [9.16ms]
+(pass) MCP gateway auth and error codes > NOT_FOUND for an unknown pack [8.81ms]
+(pass) MCP gateway auth and error codes > another agent cannot read or extend this agent's lease [10.66ms]
+(pass) MCP gateway auth and error codes > LEASE_EXPIRED once the lease TTL passes [10.16ms]
+(pass) MCP gateway auth and error codes > PACK_EXPIRED when the pack expires under a still-valid lease [9.94ms]
+(pass) MCP gateway auth and error codes > authorization is re-checked per call: revoking the grant denies a live lease [9.53ms]
+(pass) MCP gateway rate limiting > RATE_LIMITED after the per-agent limit, with deny evidence [8.51ms]
+(pass) AgentRateLimiter > allows the limit, denies the next call, and resets on a new window [0.07ms]
+
+apps/daemon/test/http.test.ts:
+(pass) daemon http surface > binds loopback only [0.01ms]
+(pass) daemon http surface > GET /healthz reports version and db state [0.49ms]
+(pass) daemon http surface > tRPC rejects requests without a session cookie [0.35ms]
+(pass) daemon http surface > tRPC system.ping answers through the Hono transport [1.65ms]
+(pass) daemon http surface > unknown routes return 404 [0.10ms]
+(pass) env loading > defaults to 127.0.0.1:8787 and ~/.ctxmoor [0.32ms]
+(pass) env loading > honours explicit port and db path [0.04ms]
+(pass) env loading > rejects invalid ports and auth timeouts [0.23ms]
+
+apps/daemon/test/db.test.ts:
+(pass) sqlite schema and migration > creates the 12 M1 tables plus the v2 source/ontology/twin/im and personal token tables [0.06ms]
+(pass) sqlite schema and migration > uses WAL and foreign keys [0.02ms]
+(pass) sqlite schema and migration > inserts and reads a scan run [0.11ms]
+(pass) sqlite schema and migration > rejects a tool grant pointing at a missing agent grant [0.08ms]
+
+apps/daemon/test/ctx5-audit.test.ts:
+(pass) audit writer > replay returns every evidence kind in chronological order [5.22ms]
+(pass) audit writer > a failed audit write aborts the call and rolls back evidence [5.22ms]
+(pass) audit writer > denials raised by the lease issuer are queryable [5.03ms]
+(pass) audit router > query filters by trace and replay returns the timeline [5.98ms]
+
+apps/daemon/test/im.test.ts:
+(pass) im channels > tracks test state and rejects duplicate names [4.95ms]
+(pass) im channels > probes each provider on its own endpoint without echoing secrets [0.35ms]
+(pass) im channels > network failures degrade to a provider-specific message [0.04ms]
+
+apps/daemon/test/authorization.test.ts:
+[ctxmoor] USING INSECURE FILE KEYCHAIN BACKEND at /var/folders/p_/cfmfh0pj1wqgjwk4jh1r7c2r0000gp/T/ctxmoor-authz-NU5qxT/test-vault (test only)
+(pass) authorization routers (integration) > unregistered capability cannot be granted [0.64ms]
+(pass) authorization routers (integration) > untested skill cannot be granted until evaluated [0.90ms]
+(pass) authorization routers (integration) > widening an existing grant scope is rejected [0.32ms]
+(pass) authorization routers (integration) > tool grants and initial grants cannot exceed the capability ceiling [0.89ms]
+(pass) authorization routers (integration) > matrix exposes allow / readonly / draft / none [0.54ms]
+(pass) authorization routers (integration) > revocation immediately clears the matrix cell [0.29ms]
+(pass) authorization routers (integration) > credentials create/rotate/revoke never expose plaintext [1.08ms]
+(pass) authorization routers (integration) > diff flags proposed widening and removals [0.35ms]
+
+apps/daemon/test/ctx5-pack.test.ts:
+(pass) pack state machine > draft → preview → active with effective intersection and token estimate [6.07ms]
+(pass) pack state machine > activation before preview is rejected [4.51ms]
+(pass) pack state machine > empty grant intersection cannot be activated [5.01ms]
+(pass) pack state machine > an active pack expires lazily after its TTL [5.82ms]
+(pass) pack state machine > a revoked pack is terminal and cannot issue leases [4.82ms]
+(pass) pack state machine > rejects TTL and token budget outside their bounds [3.88ms]
+(pass) packs router > drives create → preview → activate → get over tRPC [4.91ms]
+(pass) packs router > maps domain errors onto TRPCError codes [5.28ms]
+
+apps/daemon/test/scan-router.test.ts:
+(pass) scan router > start, status and result expose one scan [2.99ms]
+(pass) scan router > result before completion is PRECONDITION_FAILED [2.44ms]
+(pass) scan router > unknown scan ids are NOT_FOUND [0.10ms]
+(pass) scan router > the HTTP transport serves scan.start [2.88ms]
+(pass) scan router > runs are recorded in scan_runs [0.04ms]
+
+apps/daemon/test/ctx5-lease.test.ts:
+(pass) lease issuance > defaults to 30 minutes and returns the token only once [4.93ms]
+(pass) lease issuance > rejects TTL outside [1, 24h] [4.09ms]
+(pass) lease issuance > a lease never outlives its pack [4.84ms]
+(pass) lease issuance > rejects an unknown agent [8.05ms]
+(pass) lease use > expired leases are refused, marked expired, and leave deny evidence [5.52ms]
+(pass) lease use > leases are bound to one agent and cannot be transferred [5.40ms]
+(pass) lease use > revoked leases are refused; revocation is idempotent [5.59ms]
+(pass) lease use > revoking the agent grant makes issued leases unusable [5.08ms]
+(pass) lease use > revoking the pack makes issued leases unusable [5.38ms]
+(pass) leases router > issues, lists and revalidates a lease over tRPC [5.51ms]
+(pass) leases router > maps LEASE_EXPIRED and LEASE_AGENT_MISMATCH errors [5.48ms]
+
+apps/daemon/test/personal-tokens.test.ts:
+(pass) personal token service > issues a one-time secret and stores only the hash and prefix [5.00ms]
+(pass) personal token service > revoke is idempotent in effect and rejects the credential at auth [4.52ms]
+(pass) personal token service > expired tokens are denied after a hash match [4.65ms]
+(pass) personal token MCP access > personal tokens get the read surface and write owner-scoped evidence [10.21ms]
+(pass) personal token MCP access > revoked tokens cannot open an MCP session [7.13ms]
+
+apps/daemon/test/scanner.test.ts:
+(pass) qoder adapter > extracts agents, MCP servers and skills from fixtures [0.36ms]
+(pass) claude code adapter > merges .claude.json and settings.json, ignores unrelated keys [0.48ms]
+(pass) codex adapter > reads mcp_servers tables and hashes AGENTS.md [0.48ms]
+(pass) missing and malformed config > empty home yields missing-config hints without errors [0.18ms]
+(pass) missing and malformed config > bad JSON is reported and does not abort the adapter [0.89ms]
+(pass) read-only guards > refuses auth, token, cookie and credential files [0.05ms]
+(pass) read-only guards > the real reader refuses the credential fixture [0.02ms]
+(pass) read-only guards > toml subset rejects malformed input and front matter is tolerant [0.04ms]
+(pass) scan service > a hanging client times out without blocking the others [31.77ms]
+(pass) scan service > all clients failing marks the run failed [20.46ms]
+(pass) scan service > reports config_hash drift between two scans [6.18ms]
+(pass) scan service > results survive only as a summary once memory is dropped [2.43ms]
+
+apps/daemon/test/broker.test.ts:
+[ctxmoor] USING INSECURE FILE KEYCHAIN BACKEND at /var/folders/p_/cfmfh0pj1wqgjwk4jh1r7c2r0000gp/T/ctxmoor-broker-dVjeJm/test-vault (test only)
+(pass) credential broker (file backend) > create returns a test handle and never exposes plaintext [0.29ms]
+(pass) credential broker (file backend) > rotate invalidates the old handle immediately [0.28ms]
+(pass) credential broker (file backend) > list returns handles without plaintext [0.06ms]
+(pass) credential broker (file backend) > revoke deletes the vault entry and blocks resolution [0.29ms]
+(pass) credential broker (file backend) > rejects empty secrets and invalid providers [0.03ms]
+(pass) credential broker (file backend) > missing credentials report a domain error [0.03ms]
+
+apps/daemon/src/auth/owner.test.ts:
+(pass) OwnerAuthService (in-memory SQLite only) > resolveSession calls the trusted verifier with the original headers and strips extra fields [0.25ms]
+(pass) OwnerAuthService (in-memory SQLite only) > Agent/Owner tokens cannot replace a Better Auth human session, even after binding [0.46ms]
+(pass) OwnerAuthService (in-memory SQLite only) > null or forged sessions cannot access status, ownership, or binding [0.21ms]
+(pass) OwnerAuthService (in-memory SQLite only) > sessions verified by a different service must be resolved again [0.11ms]
+(pass) OwnerAuthService (in-memory SQLite only) > authenticated unbound status is minimal and does not reveal local confirmation [0.18ms]
+(pass) OwnerAuthService (in-memory SQLite only) > production confirmation is random, local-only, and read once [0.12ms]
+(pass) OwnerAuthService (in-memory SQLite only) > wrong confirmation denies and audits without consuming the valid code [0.21ms]
+(pass) OwnerAuthService (in-memory SQLite only) > default confirmation expiry is exactly five minutes: 299999 ms [0.15ms]
+(pass) OwnerAuthService (in-memory SQLite only) > default confirmation expiry is exactly five minutes: 300000 ms [0.12ms]
+(pass) OwnerAuthService (in-memory SQLite only) > default confirmation expiry is exactly five minutes: 300001 ms [0.11ms]
+(pass) OwnerAuthService (in-memory SQLite only) > expired verified human session cannot bind or authorize even with correct confirmation [0.12ms]
+(pass) OwnerAuthService (in-memory SQLite only) > first bind uses verified user, atomically stores singleton and safe append-only audit [0.28ms]
+(pass) OwnerAuthService (in-memory SQLite only) > same verified owner bind is idempotent without confirmation or timestamp updates [0.21ms]
+(pass) OwnerAuthService (in-memory SQLite only) > different human permanently denied, fresh local confirmation never permits rebind [0.27ms]
+(pass) OwnerAuthService (in-memory SQLite only) > audit failure rolls back binding and leaves confirmation available for retry [0.24ms]
+(pass) OwnerAuthService (in-memory SQLite only) > competing first bindings across service instances allow only one user [0.24ms]
+(pass) OwnerAuthService (in-memory SQLite only) > persisted owner authorizes only a newly verified session for that same human [0.15ms]
+(pass) OwnerAuthService (in-memory SQLite only) > malformed verifier result is not trusted: {"userId":"","sessionId":"session","expiresAt":1796126400001} [0.10ms]
+(pass) OwnerAuthService (in-memory SQLite only) > malformed verifier result is not trusted: {"userId":"human","sessionId":"","expiresAt":1796126400001} [0.07ms]
+(pass) OwnerAuthService (in-memory SQLite only) > malformed verifier result is not trusted: {"userId":"human","sessionId":"session","expiresAt":1796126400000} [0.07ms]
+(pass) OwnerAuthService (in-memory SQLite only) > malformed verifier result is not trusted: {"userId":"human","sessionId":"session","expiresAt":null} [0.07ms]
+(pass) OwnerAuthService (in-memory SQLite only) > verifier outages are sanitized and cannot change binding [0.11ms]
+
+apps/daemon/src/auth/proxy.test.ts:
+(pass) createAuthProxy > uses the configured identity request timeout [0.20ms]
+(pass) createAuthProxy > returns a generic 503 when identity requests abort [31.09ms]
+
+apps/daemon/src/auth/session.test.ts:
+(pass) createSessionVerifier (fake fetch only) > non-session headers never fetch or authenticate: {} [0.05ms]
+(pass) createSessionVerifier (fake fetch only) > non-session headers never fetch or authenticate: {"authorization":"Bearer synthetic-agent-token"}
+(pass) createSessionVerifier (fake fetch only) > non-session headers never fetch or authenticate: {"authorization":"Owner synthetic-owner-token","x-owner-token":"synthetic-owner-token"}
+(pass) createSessionVerifier (fake fetch only) > non-session headers never fetch or authenticate: {"x-agent-token":"synthetic-agent-token"}
+(pass) createSessionVerifier (fake fetch only) > non-session headers never fetch or authenticate: {"cookie":""} [0.03ms]
+(pass) createSessionVerifier (fake fetch only) > non-session headers never fetch or authenticate: {"cookie":"business=synthetic-business; better-auth.session_data=synthetic-cache"} [0.03ms]
+(pass) createSessionVerifier (fake fetch only) > non-session headers never fetch or authenticate: {"cookie":"better-auth.session_token= "}
+(pass) createSessionVerifier (fake fetch only) > fixed GET endpoint, no cache or redirects, only session cookies forwarded [0.25ms]
+(pass) createSessionVerifier (fake fetch only) > upstream null and 401 return null without exposing or parsing 401 body [0.06ms]
+(pass) createSessionVerifier (fake fetch only) > upstream 403 is an authentication failure [0.07ms]
+(pass) createSessionVerifier (fake fetch only) > upstream 404 is an authentication failure [0.02ms]
+(pass) createSessionVerifier (fake fetch only) > upstream 429 is an authentication failure
+(pass) createSessionVerifier (fake fetch only) > upstream 204 fails closed [0.04ms]
+(pass) createSessionVerifier (fake fetch only) > upstream 301 fails closed
+(pass) createSessionVerifier (fake fetch only) > upstream 302 fails closed
+(pass) createSessionVerifier (fake fetch only) > upstream 307 fails closed
+(pass) createSessionVerifier (fake fetch only) > upstream 500 fails closed
+(pass) createSessionVerifier (fake fetch only) > upstream 502 fails closed
+(pass) createSessionVerifier (fake fetch only) > upstream 503 fails closed
+(pass) createSessionVerifier (fake fetch only) > even an unexpected followed redirect fails closed [0.04ms]
+(pass) createSessionVerifier (fake fetch only) > invalid JSON is sanitized: synthetic-not-json [0.02ms]
+(pass) createSessionVerifier (fake fetch only) > invalid JSON is sanitized: {"synthetic-secret":
+(pass) createSessionVerifier (fake fetch only) > invalid JSON is sanitized: undefined
+(pass) createSessionVerifier (fake fetch only) > invalid envelope fails closed: {"body":[]} [0.02ms]
+(pass) createSessionVerifier (fake fetch only) > invalid envelope fails closed: {"body":{}}
+(pass) createSessionVerifier (fake fetch only) > invalid envelope fails closed: {"body":"synthetic-json-string"}
+(pass) createSessionVerifier (fake fetch only) > invalid envelope fails closed: {"body":{"user":null,"session":{}}}
+(pass) createSessionVerifier (fake fetch only) > invalid envelope fails closed: {"body":{"user":{},"session":[]}} [0.01ms]
+(pass) createSessionVerifier (fake fetch only) > invalid user ID rejected: "" [0.03ms]
+(pass) createSessionVerifier (fake fetch only) > invalid user ID rejected: " "
+(pass) createSessionVerifier (fake fetch only) > invalid user ID rejected: " human-1"
+(pass) createSessionVerifier (fake fetch only) > invalid user ID rejected: 123
+(pass) createSessionVerifier (fake fetch only) > invalid user ID rejected: null
+(pass) createSessionVerifier (fake fetch only) > invalid session ID rejected: "" [0.03ms]
+(pass) createSessionVerifier (fake fetch only) > invalid session ID rejected: " " [0.01ms]
+(pass) createSessionVerifier (fake fetch only) > invalid session ID rejected: " session-1" [0.01ms]
+(pass) createSessionVerifier (fake fetch only) > invalid session ID rejected: 123 [0.01ms]
+(pass) createSessionVerifier (fake fetch only) > invalid session ID rejected: null [0.01ms]
+(pass) createSessionVerifier (fake fetch only) > session.userId must equal user.id: "other-human" [0.02ms]
+(pass) createSessionVerifier (fake fetch only) > session.userId must equal user.id: ""
+(pass) createSessionVerifier (fake fetch only) > session.userId must equal user.id: 123
+(pass) createSessionVerifier (fake fetch only) > session.userId must equal user.id: null
+(pass) createSessionVerifier (fake fetch only) > banned or malformed ban flag rejected: true [0.02ms]
+(pass) createSessionVerifier (fake fetch only) > banned or malformed ban flag rejected: "false"
+(pass) createSessionVerifier (fake fetch only) > banned or malformed ban flag rejected: "true"
+(pass) createSessionVerifier (fake fetch only) > banned or malformed ban flag rejected: 0
+(pass) createSessionVerifier (fake fetch only) > banned or malformed ban flag rejected: {} [0.01ms]
+(pass) createSessionVerifier (fake fetch only) > unbanned users accepted: false [0.03ms]
+(pass) createSessionVerifier (fake fetch only) > unbanned users accepted: null
+(pass) createSessionVerifier (fake fetch only) > unbanned users accepted:
+(pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: "2026-12-01T12:00:00.000Z" [0.02ms]
+(pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: "2026-12-01T11:59:59.999Z"
+(pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: "2026-02-30T13:00:00.000Z"
+(pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: "2026-12-01T25:00:00.000Z"
+(pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: "2026-12-01T13:00:00+99:00"
+(pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: "2026-12-01"
+(pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: "December 1, 2026 13:00 UTC"
+(pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: "2026-12-01T13:00:00"
+(pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: 1234567890000
+(pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: null
+(pass) createSessionVerifier (fake fetch only) > valid ISO expiration accepted: 2026-12-01T13:00:00Z [0.03ms]
+(pass) createSessionVerifier (fake fetch only) > valid ISO expiration accepted: 2026-12-01T13:00:00.1Z
+(pass) createSessionVerifier (fake fetch only) > valid ISO expiration accepted: 2026-12-01T15:00:00+02:00
+(pass) createSessionVerifier (fake fetch only) > valid ISO expiration accepted: 2026-12-01T08:00:00-05:00
+(pass) createSessionVerifier (fake fetch only) > valid ISO expiration accepted: 2028-02-29T13:00:00.000Z
+(pass) createSessionVerifier (fake fetch only) > checks expiry after the fetch rather than trusting request-start time [0.04ms]
+(pass) createSessionVerifier (fake fetch only) > network failure details never escape [0.03ms]
+(pass) createSessionVerifier (fake fetch only) > bounded timeout covers stalled fetch even if fake ignores abort [10.19ms]
+(pass) createSessionVerifier (fake fetch only) > bounded timeout covers stalled json even if fake ignores abort [11.04ms]
+(pass) createSessionVerifier (fake fetch only) > unsafe configured URL rejected: not-a-url [0.02ms]
+(pass) createSessionVerifier (fake fetch only) > unsafe configured URL rejected: file:///synthetic/path
+(pass) createSessionVerifier (fake fetch only) > unsafe configured URL rejected: https://synthetic-user:synthetic-secret@auth.invalid
+(pass) createSessionVerifier (fake fetch only) > unsafe configured URL rejected: http://auth.invalid
+(pass) createSessionVerifier (fake fetch only) > timeout must be finite and bounded: 0 [0.01ms]
+(pass) createSessionVerifier (fake fetch only) > timeout must be finite and bounded: -1
+(pass) createSessionVerifier (fake fetch only) > timeout must be finite and bounded: null
+(pass) createSessionVerifier (fake fetch only) > timeout must be finite and bounded: null
+(pass) createSessionVerifier (fake fetch only) > timeout must be finite and bounded: 30001
+
+ 214 pass
+ 0 fail
+ 967 expect() calls
+Ran 214 tests across 17 files. [711.00ms]

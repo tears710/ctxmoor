@@ -1,0 +1,75 @@
+{
+	"date": "2026-12-06T09:34:01.766Z",
+	"browser": "Chrome via Playwright channel",
+	"viewport": "1280x800",
+	"login": {
+		"startedAt": 1796549604336,
+		"ok": true,
+		"ms": 3167
+	},
+	"results": [
+		{
+			"story": "auth",
+			"status": "pass",
+			"detail": "real email sign-in completed in ms"
+		},
+		{
+			"story": "owner-bind",
+			"status": "pass",
+			"detail": "owner code accepted"
+		},
+		{
+			"story": "scan",
+			"status": "pass",
+			"detail": "scan and candidates rendered"
+		},
+		{
+			"story": "s14-cockpit",
+			"status": "pass",
+			"route": "/context",
+			"title": "ctxmoor · 可信上下文控制台",
+			"requests": [],
+			"httpStatus": 200
+		},
+		{
+			"story": "s14-onboarding",
+			"status": "pass",
+			"route": "/context/onboarding",
+			"title": "ctxmoor · 可信上下文控制台",
+			"requests": [],
+			"httpStatus": 200
+		},
+		{
+			"story": "s15-capabilities",
+			"status": "pass",
+			"route": "/context/capabilities",
+			"title": "ctxmoor · 可信上下文控制台",
+			"requests": [],
+			"httpStatus": 200
+		},
+		{
+			"story": "s19-agents",
+			"status": "pass",
+			"route": "/context/agents",
+			"title": "ctxmoor · 可信上下文控制台",
+			"requests": [],
+			"httpStatus": 200
+		},
+		{
+			"story": "s18-packs",
+			"status": "pass",
+			"route": "/context/packs",
+			"title": "ctxmoor · 可信上下文控制台",
+			"requests": [],
+			"httpStatus": 200
+		},
+		{
+			"story": "s20-audit",
+			"status": "pass",
+			"route": "/context/audit",
+			"title": "ctxmoor · 可信上下文控制台",
+			"requests": [],
+			"httpStatus": 200
+		}
+	]
+}

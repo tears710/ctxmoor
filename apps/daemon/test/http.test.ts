@@ -6,6 +6,7 @@ import {
 	DAEMON_HOST,
 	DAEMON_VERSION,
 	type DaemonEnv,
+	DEFAULT_AUTH_TIMEOUT_MS,
 	loadEnv,
 } from "../src/daemon-env";
 import { type RunningDaemon, startDaemon } from "../src/index";
@@ -30,6 +31,7 @@ describe("daemon http surface", () => {
 			dataDir: dir,
 			nodeEnv: "test",
 			mcpRateLimitPerMinute: 60,
+			authTimeoutMs: DEFAULT_AUTH_TIMEOUT_MS,
 		};
 		daemon = startDaemon(env, {
 			verifier: async (headers) =>
@@ -105,15 +107,21 @@ describe("env loading", () => {
 		const env = loadEnv({
 			CTXMOOR_DAEMON_PORT: "9001",
 			CTXMOOR_DAEMON_DB_PATH: "/tmp/custom.db",
+			CTXMOOR_DAEMON_AUTH_TIMEOUT_MS: "15000",
 			NODE_ENV: "test",
 		});
 		expect(env.port).toBe(9001);
 		expect(env.dbPath).toBe("/tmp/custom.db");
 		expect(env.nodeEnv).toBe("test");
+		expect(env.authTimeoutMs).toBe(15000);
 	});
 
-	test("rejects invalid ports", () => {
+	test("rejects invalid ports and auth timeouts", () => {
 		expect(() => loadEnv({ CTXMOOR_DAEMON_PORT: "0" })).toThrow();
 		expect(() => loadEnv({ CTXMOOR_DAEMON_PORT: "70000" })).toThrow();
+		expect(() => loadEnv({ CTXMOOR_DAEMON_AUTH_TIMEOUT_MS: "999" })).toThrow();
+		expect(() =>
+			loadEnv({ CTXMOOR_DAEMON_AUTH_TIMEOUT_MS: "121000" }),
+		).toThrow();
 	});
 });

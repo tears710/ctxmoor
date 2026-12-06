@@ -17,7 +17,7 @@ const targets = [
 	},
 	{
 		label: "daemon",
-		path: "apps/daemon/src/db/migrations",
+		path: "apps/daemon/drizzle",
 		expected: DAEMON_SCHEMA_VERSION,
 	},
 ];

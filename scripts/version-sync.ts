@@ -41,7 +41,7 @@ if (!rootPackage.version) {
 	throw new Error("Root package.json must declare version");
 }
 const version = rootPackage.version;
-const daemonSchemaVersion = countMigrations("apps/daemon/src/db/migrations");
+const daemonSchemaVersion = countMigrations("apps/daemon/drizzle");
 const cloudSchemaVersion = countMigrations("packages/db/src/migrations");
 
 const generatedPath = "packages/core/src/version.generated.ts";

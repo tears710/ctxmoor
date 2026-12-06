@@ -1,9 +1,13 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {
+	DAEMON_HOST,
+	DAEMON_VERSION,
+	DEFAULT_AUTH_TIMEOUT_MS,
+} from "../src/daemon-env";
 import { openDatabase } from "../src/db/client";
 import { migrateDatabase } from "../src/db/migrate";
-import { DAEMON_HOST, DAEMON_VERSION } from "../src/daemon-env";
 import { startDaemon } from "../src/index";
 import { runMcpHandshakeProbe } from "../src/mcp/probe";
 
@@ -29,6 +33,7 @@ try {
 		dataDir: dir,
 		nodeEnv: "test",
 		mcpRateLimitPerMinute: 60,
+		authTimeoutMs: DEFAULT_AUTH_TIMEOUT_MS,
 	});
 	const health = await fetch(`${daemon.url}/healthz`).then((response) =>
 		response.json(),

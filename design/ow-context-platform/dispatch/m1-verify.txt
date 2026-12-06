@@ -1,8 +1,8 @@
 $ bun run version:check && bun run db:check && bun run check-types && bun run test
 $ bun run scripts/version-sync.ts --check
-Versions match 0.1.0 (daemon schema 7, cloud schema 3)
+Versions match 0.1.0 (daemon schema 1, cloud schema 3)
 $ bun run scripts/db-check-migrations.ts
-Migrations match generated schema versions (cloud 3, daemon 7)
+Migrations match generated schema versions (cloud 3, daemon 1)
 $ turbo run check-types
 
    • turbo 2.11.13
@@ -10,76 +10,121 @@ $ turbo run check-types
    • Running check-types in 11 packages
    • Remote caching disabled
 
-@ctxmoor/core:check-types: cache hit, replaying logs 692a423959293de8
+@ctxmoor/ui:check-types: cache miss, executing 15715296f840966d
+@ctxmoor/core:check-types: cache hit, replaying logs c8f71a4e46c116bc
+@ctxmoor/db:check-types: cache hit, replaying logs 21b968ace09d2b9d
 @ctxmoor/core:check-types: $ tsc --noEmit
-daemon:check-types: cache miss, executing e01f9517ad0823ff
-@ctxmoor/db:check-types: cache hit, replaying logs df897e2282fd2aa4
 @ctxmoor/db:check-types: $ tsc --noEmit
-@ctxmoor/ui:check-types: cache hit, replaying logs 9d0e569492b09f4b
-@ctxmoor/ui:check-types: $ tsc --noEmit
-@ctxmoor/auth:check-types: cache hit, replaying logs 8cb7c0518f9f164e
+@ctxmoor/auth:check-types: cache hit, replaying logs eec71fe6e6b4f95a
+daemon:check-types: cache hit, replaying logs eea6537713d51159
 @ctxmoor/auth:check-types: $ tsc --noEmit
-@ctxmoor/api:check-types: cache hit, replaying logs 24c1c96e831319cd
-@ctxmoor/api:check-types: $ tsc --noEmit
-web:check-types: cache miss, executing 97ef031407a02596
-auth-server:check-types: cache hit, replaying logs d1350a4391031d95
-auth-server:check-types: $ tsc --noEmit
-server:check-types: cache hit, replaying logs c669978e9afbcc3a
-server:check-types: $ tsc --noEmit
-web:check-types: $ vite build && tsc --noEmit
 daemon:check-types: $ tsc --noEmit
+auth-server:check-types: cache hit, replaying logs 7f13363f1d0e2518
+@ctxmoor/api:check-types: cache hit, replaying logs 218a721204bbf36e
+auth-server:check-types: $ tsc --noEmit
+@ctxmoor/api:check-types: $ tsc --noEmit
+server:check-types: cache hit, replaying logs 688d3cb2f6a41997
+server:check-types: $ tsc --noEmit
+@ctxmoor/ui:check-types: $ tsc --noEmit
+web:check-types: cache miss, executing 11e85682d1fa0020
+web:check-types: $ vite build && tsc --noEmit
 web:check-types: vite v8.4.0 building client environment for production...
 web:check-types: transforming...
-web:check-types: ✓ 3355 modules transformed.
+web:check-types: ✓ 3395 modules transformed.
 web:check-types: rendering chunks...
 web:check-types: computing gzip size...
-web:check-types: dist/index.html                                        0.78 kB │ gzip:   0.42 kB
-web:check-types: dist/assets/index-C32XQXPY.css                       132.54 kB │ gzip:  21.73 kB
-web:check-types: dist/assets/mermaid-2K7CK3J4-DIkpsKlB.js               0.04 kB │ gzip:   0.06 kB
+web:check-types: dist/index.html                                        0.93 kB │ gzip:   0.47 kB
+web:check-types: dist/assets/index-D8sPkSGR.css                       167.54 kB │ gzip:  26.28 kB
+web:check-types: dist/assets/mermaid-2K7CK3J4-BYVqSsgE.js               0.04 kB │ gzip:   0.06 kB
 web:check-types: dist/assets/auth-result-CtKMm4FN.js                    0.07 kB │ gzip:   0.08 kB
 web:check-types: dist/assets/dist-js-Bw82llMd.js                        0.11 kB │ gzip:   0.12 kB
-web:check-types: dist/assets/route-BDbG5TUy.js                          0.11 kB │ gzip:   0.12 kB
-web:check-types: dist/assets/arrow-up-right-D7S1SgId.js                 0.19 kB │ gzip:   0.17 kB
-web:check-types: dist/assets/search-DoqnA34j.js                         0.20 kB │ gzip:   0.18 kB
-web:check-types: dist/assets/users-DOdfM_14.js                          0.33 kB │ gzip:   0.24 kB
-web:check-types: dist/assets/user-round-B2Q8vNwi.js                     0.52 kB │ gzip:   0.33 kB
-web:check-types: dist/assets/highlighted-body-6RAV4W6J-BT4hg7l3.js      0.60 kB │ gzip:   0.38 kB
-web:check-types: dist/assets/account-BqYe_PXr.js                        0.65 kB │ gzip:   0.39 kB
-web:check-types: dist/assets/_future-Wydfn-AV.js                        0.69 kB │ gzip:   0.56 kB
-web:check-types: dist/assets/sparkles-B1c7vxdg.js                       0.75 kB │ gzip:   0.41 kB
-web:check-types: dist/assets/appearance-DPo8N5s3.js                     0.98 kB │ gzip:   0.63 kB
+web:check-types: dist/assets/route-BxmVTtzM.js                          0.11 kB │ gzip:   0.12 kB
+web:check-types: dist/assets/chevron-right-CQM0PIhN.js                  0.16 kB │ gzip:   0.15 kB
+web:check-types: dist/assets/plus-DuW7engS.js                           0.18 kB │ gzip:   0.16 kB
+web:check-types: dist/assets/terminal-DHjc1ylA.js                       0.19 kB │ gzip:   0.17 kB
+web:check-types: dist/assets/arrow-right-BbaO299h.js                    0.19 kB │ gzip:   0.17 kB
+web:check-types: dist/assets/arrow-up-right-Dr5O8fwg.js                 0.19 kB │ gzip:   0.17 kB
+web:check-types: dist/assets/search-Bo18VQYc.js                         0.20 kB │ gzip:   0.18 kB
+web:check-types: dist/assets/play-CkMYS-pH.js                           0.22 kB │ gzip:   0.19 kB
+web:check-types: dist/assets/user-round-C7zjEfGn.js                     0.23 kB │ gzip:   0.20 kB
+web:check-types: dist/assets/lock-DQXqCf4h.js                           0.23 kB │ gzip:   0.21 kB
+web:check-types: dist/assets/pause-BmFWSQif.js                          0.24 kB │ gzip:   0.18 kB
+web:check-types: dist/assets/mail-Iee8J_FS.js                           0.24 kB │ gzip:   0.21 kB
+web:check-types: dist/assets/download-xNEr6x17.js                       0.26 kB │ gzip:   0.21 kB
+web:check-types: dist/assets/globe-kM5_9dZT.js                          0.27 kB │ gzip:   0.21 kB
+web:check-types: dist/assets/credit-card-K5q8Uqe2.js                    0.27 kB │ gzip:   0.22 kB
+web:check-types: dist/assets/database-Rnkwojju.js                       0.27 kB │ gzip:   0.21 kB
+web:check-types: dist/assets/monitor-DOnuAusa.js                        0.28 kB │ gzip:   0.22 kB
+web:check-types: dist/assets/blocks-BSfz8D7U.js                         0.29 kB │ gzip:   0.23 kB
+web:check-types: dist/assets/rotate-ccw-clock-DMt5R_w7.js               0.29 kB │ gzip:   0.23 kB
+web:check-types: dist/assets/folder-open-5DjNUoPV.js                    0.32 kB │ gzip:   0.24 kB
+web:check-types: dist/assets/users-CT5SwLjq.js                          0.33 kB │ gzip:   0.24 kB
+web:check-types: dist/assets/gavel-Bs6fBep7.js                          0.34 kB │ gzip:   0.24 kB
+web:check-types: dist/assets/refresh-cw-DtVAdQs1.js                     0.35 kB │ gzip:   0.24 kB
+web:check-types: dist/assets/bot-xzSYMaQM.js                            0.35 kB │ gzip:   0.24 kB
+web:check-types: dist/assets/server-BKjyb7hg.js                         0.36 kB │ gzip:   0.23 kB
+web:check-types: dist/assets/trash-FSU0ztlD.js                          0.37 kB │ gzip:   0.24 kB
+web:check-types: dist/assets/key-round-BwA9J5jt.js                      0.38 kB │ gzip:   0.27 kB
+web:check-types: dist/assets/package-AodXHki9.js                        0.40 kB │ gzip:   0.27 kB
+web:check-types: dist/assets/preferences-CjjSNaWI.js                    0.40 kB │ gzip:   0.23 kB
+web:check-types: dist/assets/file-text-DATNcBBd.js                      0.41 kB │ gzip:   0.27 kB
+web:check-types: dist/assets/scan-search-DEDxCf1z.js                    0.41 kB │ gzip:   0.27 kB
+web:check-types: dist/assets/keyboard-CEapn3b6.js                       0.48 kB │ gzip:   0.27 kB
+web:check-types: dist/assets/palette-BNnryvz-.js                        0.54 kB │ gzip:   0.29 kB
+web:check-types: dist/assets/sparkles-D9RMzuJI.js                       0.54 kB │ gzip:   0.31 kB
+web:check-types: dist/assets/highlighted-body-6RAV4W6J-CZwHib0C.js      0.60 kB │ gzip:   0.38 kB
+web:check-types: dist/assets/fingerprint-pattern-ChkEbgNE.js            0.66 kB │ gzip:   0.38 kB
 web:check-types: dist/assets/dist-js-CTixtyN5.js                        1.11 kB │ gzip:   0.52 kB
-web:check-types: dist/assets/brand-icons-DYtxY5g1.js                    1.55 kB │ gzip:   0.73 kB
-web:check-types: dist/assets/api-BzniUCak.js                            1.95 kB │ gzip:   1.12 kB
+web:check-types: dist/assets/account-ui-BhCzQGYR.js                     1.41 kB │ gzip:   0.63 kB
+web:check-types: dist/assets/brand-icons-C8u4IXb7.js                    1.55 kB │ gzip:   0.73 kB
+web:check-types: dist/assets/dialog-CqxEqMbQ.js                         1.86 kB │ gzip:   0.85 kB
 web:check-types: dist/assets/core-CDqm-P-H.js                           2.03 kB │ gzip:   0.87 kB
-web:check-types: dist/assets/agents-t66SNXyS.js                         2.69 kB │ gzip:   1.21 kB
-web:check-types: dist/assets/trash-CwkLgeEW.js                          2.76 kB │ gzip:   1.18 kB
-web:check-types: dist/assets/tokens-Dw23S_d1.js                         3.31 kB │ gzip:   1.48 kB
-web:check-types: dist/assets/grant-editor-CRKiC3Hk.js                   3.67 kB │ gzip:   1.73 kB
-web:check-types: dist/assets/security-Cv6dFZ8u.js                       4.24 kB │ gzip:   1.80 kB
-web:check-types: dist/assets/context-DxL-yMzH.js                        4.31 kB │ gzip:   1.73 kB
-web:check-types: dist/assets/profile-CH-Jopl_.js                        4.51 kB │ gzip:   2.11 kB
-web:check-types: dist/assets/audit-BP7Y5mm9.js                          4.72 kB │ gzip:   1.76 kB
-web:check-types: dist/assets/pack-composer-Kas_2lIx.js                  4.88 kB │ gzip:   2.01 kB
-web:check-types: dist/assets/packs-sL5Kb4Ao.js                          5.12 kB │ gzip:   1.91 kB
-web:check-types: dist/assets/registration-BmcTDV2s.js                   5.51 kB │ gzip:   2.19 kB
-web:check-types: dist/assets/dashboard-ZOqxf62M.js                      5.60 kB │ gzip:   1.95 kB
-web:check-types: dist/assets/billing-DgDFXvqT.js                        6.50 kB │ gzip:   2.16 kB
-web:check-types: dist/assets/routes-BqAkS2iY.js                         6.84 kB │ gzip:   2.30 kB
-web:check-types: dist/assets/route-CTiwGOyi.js                          7.12 kB │ gzip:   2.99 kB
-web:check-types: dist/assets/onboarding-ChOPEOk_.js                     7.31 kB │ gzip:   3.22 kB
-web:check-types: dist/assets/useQuery-DW1twYnR.js                       7.94 kB │ gzip:   2.93 kB
-web:check-types: dist/assets/todos-By5wx6dk.js                          9.86 kB │ gzip:   4.28 kB
-web:check-types: dist/assets/ui-cvYXaTiN.js                            12.78 kB │ gzip:   5.11 kB
-web:check-types: dist/assets/capabilities-CAK19cu2.js                  13.92 kB │ gzip:   4.16 kB
-web:check-types: dist/assets/settings-FK8WY_HS.js                      14.52 kB │ gzip:   5.18 kB
-web:check-types: dist/assets/admin-GpJ1TP63.js                         17.31 kB │ gzip:   5.29 kB
-web:check-types: dist/assets/login-BxNYA2kv.js                         64.38 kB │ gzip:  15.44 kB
-web:check-types: dist/assets/schemas-BM-4rKT3.js                       97.88 kB │ gzip:  27.59 kB
-web:check-types: dist/assets/ai-Dx4kj6dY.js                           684.72 kB │ gzip: 202.14 kB
-web:check-types: dist/assets/index-YAZzi5bF.js                      1,013.11 kB │ gzip: 337.91 kB
-web:check-types: 
-web:check-types: [plugin builtin:vite-reporter] 
+web:check-types: dist/assets/useMutation-4GzHFFI0.js                    2.29 kB │ gzip:   0.94 kB
+web:check-types: dist/assets/view-models-BK1e3jer.js                    3.78 kB │ gzip:   1.64 kB
+web:check-types: dist/assets/todos-BRaR70Fg.js                          4.01 kB │ gzip:   1.67 kB
+web:check-types: dist/assets/appearance-BFyv0EPY.js                     4.70 kB │ gzip:   2.10 kB
+web:check-types: dist/assets/cookie-bridge-CcNL9pCO.js                  5.36 kB │ gzip:   2.32 kB
+web:check-types: dist/assets/source-browser-DIbTBslG.js                 5.58 kB │ gzip:   2.17 kB
+web:check-types: dist/assets/dashboard-DDfwngg_.js                      5.64 kB │ gzip:   1.97 kB
+web:check-types: dist/assets/daemon-client-BXlwz3pW.js                  5.87 kB │ gzip:   1.89 kB
+web:check-types: dist/assets/checkbox-CvzBcUHR.js                       6.03 kB │ gzip:   2.88 kB
+web:check-types: dist/assets/routes-DfzpEyBg.js                         6.52 kB │ gzip:   2.13 kB
+web:check-types: dist/assets/billing-C0j3lmpM.js                        6.54 kB │ gzip:   2.17 kB
+web:check-types: dist/assets/twins-BfHsgpJV.js                          6.66 kB │ gzip:   2.82 kB
+web:check-types: dist/assets/local-files-OsZFaymR.js                    7.07 kB │ gzip:   3.45 kB
+web:check-types: dist/assets/ui-_xzJIZl7.js                             7.47 kB │ gzip:   2.37 kB
+web:check-types: dist/assets/memory-B2Erb_p_.js                         7.72 kB │ gzip:   2.85 kB
+web:check-types: dist/assets/raw-data-BXMbHcGJ.js                       7.87 kB │ gzip:   2.96 kB
+web:check-types: dist/assets/user-menu-DXaEE1mK.js                      7.91 kB │ gzip:   2.76 kB
+web:check-types: dist/assets/useQuery-CbiFAAE4.js                       7.94 kB │ gzip:   2.93 kB
+web:check-types: dist/assets/identity-D4kxm_VV.js                       8.67 kB │ gzip:   3.27 kB
+web:check-types: dist/assets/profile-DdxiVhG4.js                        8.97 kB │ gzip:   3.49 kB
+web:check-types: dist/assets/persona-5KOfpOj5.js                        9.39 kB │ gzip:   3.33 kB
+web:check-types: dist/assets/audit-Bx_UYYE1.js                          9.48 kB │ gzip:   3.26 kB
+web:check-types: dist/assets/context-C2Jk6Q83.js                        9.73 kB │ gzip:   3.43 kB
+web:check-types: dist/assets/security-LC7D1nKW.js                       9.77 kB │ gzip:   3.70 kB
+web:check-types: dist/assets/governance-B5fMDrA3.js                     9.92 kB │ gzip:   3.74 kB
+web:check-types: dist/assets/grants-BTPtvfad.js                        10.16 kB │ gzip:   3.87 kB
+web:check-types: dist/assets/route-BNmFgj3O.js                         11.05 kB │ gzip:   4.33 kB
+web:check-types: dist/assets/connect-hrrragap.js                       11.07 kB │ gzip:   4.17 kB
+web:check-types: dist/assets/sources-k_3xprJE.js                       12.58 kB │ gzip:   4.90 kB
+web:check-types: dist/assets/onboarding-bKCujyfx.js                    12.85 kB │ gzip:   4.41 kB
+web:check-types: dist/assets/settings-D-cwGcMf.js                      13.97 kB │ gzip:   4.93 kB
+web:check-types: dist/assets/tokens-C3EVPYkx.js                        14.47 kB │ gzip:   4.83 kB
+web:check-types: dist/assets/im-aQlaPU9M.js                            14.98 kB │ gzip:   5.37 kB
+web:check-types: dist/assets/skills-mcp-Do3cHqIN.js                    15.80 kB │ gzip:   5.14 kB
+web:check-types: dist/assets/mock-state-BHWISFNs.js                    16.42 kB │ gzip:   5.19 kB
+web:check-types: dist/assets/ontology-90MZQqci.js                      16.49 kB │ gzip:   5.24 kB
+web:check-types: dist/assets/admin-CJSUEd_2.js                         17.08 kB │ gzip:   5.20 kB
+web:check-types: dist/assets/packs-C0wyruAV.js                         17.27 kB │ gzip:   5.72 kB
+web:check-types: dist/assets/agents-ClHGJKgr.js                        17.78 kB │ gzip:   5.84 kB
+web:check-types: dist/assets/capabilities-BzP4JWdm.js                  26.97 kB │ gzip:   8.60 kB
+web:check-types: dist/assets/login-CK-Eg6aQ.js                         65.09 kB │ gzip:  15.97 kB
+web:check-types: dist/assets/schemas-Dka7spqM.js                       97.83 kB │ gzip:  27.57 kB
+web:check-types: dist/assets/ai-C8erHXGc.js                           684.72 kB │ gzip: 202.14 kB
+web:check-types: dist/assets/index-BrLALmyU.js                      1,015.86 kB │ gzip: 339.07 kB
+web:check-types:
+web:check-types: [plugin builtin:vite-reporter]
 web:check-types: (!) Some chunks are larger than 500 kB after minification. Consider:
 web:check-types: - Using dynamic import() to code-split the application
 web:check-types: - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
@@ -88,792 +133,494 @@ web:check-types: ✓ built in 1.26s
 
  Tasks:    9 successful, 9 total
 Cached:    7 cached, 9 total
-  Time:    7.675s 
+  Time:    6.993s
 
 $ bun test apps packages
-bun test v1.3.14 (0d9b296a)
-
-packages/core/test/protocol.test.ts:
-(pass) checkCompat > accepts peers with the same protocol and non-ahead schema [0.24ms]
-(pass) checkCompat > rejects protocol versions outside the supported window [0.15ms]
-(pass) checkCompat > rejects a remote schema that is ahead of the local schema [0.05ms]
-(pass) checkCompat > accepts a local schema that is ahead of the remote schema [0.02ms]
-(pass) checkCompat > reports capabilities required by the local peer but missing remotely [0.10ms]
-(pass) checkCompat > only grants capabilities supported by both peers [0.02ms]
-
-packages/core/test/schema.test.ts:
-(pass) external schemas > validates fixed scope, grant and independent tool constraints [2.17ms]
-(pass) external schemas > rejects invalid scope: {"resourceType":""} [0.16ms]
-(pass) external schemas > rejects invalid scope: {"resourceType":"  "} [0.03ms]
-(pass) external schemas > rejects invalid scope: {"resourceIds":[]} [0.04ms]
-(pass) external schemas > rejects invalid scope: {"resourceIds":[""]} [0.05ms]
-(pass) external schemas > rejects invalid scope: {"resourceIds":["\t"]} [0.01ms]
-(pass) external schemas > rejects invalid scope: {"actions":[]} [0.01ms]
-(pass) external schemas > rejects invalid scope: {"actions":["execute"]} [0.02ms]
-(pass) external schemas > rejects invalid scope: {"from":10,"to":10} [0.02ms]
-(pass) external schemas > rejects invalid scope: {"from":11,"to":10} [0.01ms]
-(pass) external schemas > rejects invalid scope: {"from":0.5} [0.01ms]
-(pass) external schemas > rejects invalid scope: {"to":null} [0.03ms]
-(pass) external schemas > rejects invalid scope: {"from":null} [0.01ms]
-(pass) external schemas > rejects invalid scope: {"from":9007199254740992} [0.01ms]
-(pass) external schemas > rejects invalid scope: {"unexpected":"ignored"} [0.02ms]
-(pass) external schemas > accepts unbounded, one-sided and pre-epoch intervals without transforming literals [0.10ms]
-(pass) external schemas > rejects invalid grant: {"id":""} [0.04ms]
-(pass) external schemas > rejects invalid grant: {"agentId":" "} [0.02ms]
-(pass) external schemas > rejects invalid grant: {"capabilityId":""} [0.01ms]
-(pass) external schemas > rejects invalid grant: {"capabilityType":"tool"} [0.01ms]
-(pass) external schemas > rejects invalid grant: {"mode":"write"} [0.02ms]
-(pass) external schemas > rejects invalid grant: {"status":"expired"} [0.04ms]
-(pass) external schemas > rejects invalid grant: {"version":0} [0.02ms]
-(pass) external schemas > rejects invalid grant: {"version":-1} [0.02ms]
-(pass) external schemas > rejects invalid grant: {"version":1.5} [0.02ms]
-(pass) external schemas > rejects invalid grant: {"expiresAt":null} [0.02ms]
-(pass) external schemas > rejects invalid grant: {"expiresAt":"2000"} [0.01ms]
-(pass) external schemas > rejects invalid grant: {"version":9007199254740992} [0.01ms]
-(pass) external schemas > rejects invalid grant: {"token":"synthetic-only"} [0.01ms]
-(pass) external schemas > requires explicit grant, dependency and action fields; rejects unknown policy fields [0.44ms]
-(pass) exports M1 lifecycle enums without invented states [0.03ms]
-
-packages/core/test/policy.test.ts:
-(pass) effectiveGrant > intersects resource type, IDs, actions, time and applicable dependencies [0.80ms]
-(pass) effectiveGrant > allows literal wildcard type/IDs and preserves missing interval bounds [0.12ms]
-(pass) effectiveGrant > denies disjoint scopes, including non-wildcard glob-like literals: {"resourceType":"message","resourceIds":["doc_1"],"actions":["read"]} [0.04ms]
-(pass) effectiveGrant > denies disjoint scopes, including non-wildcard glob-like literals: {"resourceType":"document","resourceIds":["doc_2"],"actions":["read"]} [0.02ms]
-(pass) effectiveGrant > denies disjoint scopes, including non-wildcard glob-like literals: {"resourceType":"document*","resourceIds":["doc_1"],"actions":["read"]} [0.02ms]
-(pass) effectiveGrant > denies disjoint scopes, including non-wildcard glob-like literals: {"resourceType":"document","resourceIds":["doc_*"],"actions":["read"]} [0.02ms]
-(pass) effectiveGrant > denies disjoint scopes, including non-wildcard glob-like literals: {"resourceType":"document","resourceIds":["doc_?"],"actions":["read"]} [0.02ms]
-(pass) effectiveGrant > denies disjoint scopes, including non-wildcard glob-like literals: {"resourceType":"document","resourceIds":["doc_1"],"actions":["draft"]} [0.02ms]
-(pass) effectiveGrant > denies disjoint scopes, including non-wildcard glob-like literals: {"resourceType":"document","resourceIds":["doc_1"],"actions":["read"],"from":10,"to":20} [0.02ms]
-(pass) effectiveGrant > does not merge independent scope axes into Cartesian permissions [0.09ms]
-(pass) effectiveGrant > enforces readonly for both capability and tool modes [0.08ms]
-(pass) effectiveGrant > enforces draft for both capability and tool modes [0.06ms]
-(pass) effectiveGrant > enforces allow for both capability and tool modes [0.05ms]
-(pass) effectiveGrant > draft never directly permits write [0.03ms]
-(pass) effectiveGrant > draft never directly permits delete [0.02ms]
-(pass) effectiveGrant > draft never directly permits send [0.02ms]
-(pass) effectiveGrant > allow is still constrained by scope and action policy, not ID intersection [0.08ms]
-(pass) effectiveGrant > rejects invalid capability state: {"status":"revoked"} [0.02ms]
-(pass) effectiveGrant > rejects invalid capability state: {"expiresAt":1000} [0.02ms]
-(pass) effectiveGrant > rejects invalid capability state: {"expiresAt":999} [0.01ms]
-(pass) effectiveGrant > rejects invalid capability state: {"mode":"deny"} [0.01ms]
-(pass) effectiveGrant > rejects invalid capability state: {"scopes":[]}
-(pass) effectiveGrant > rejects required tool state: {"status":"revoked"} [0.03ms]
-(pass) effectiveGrant > rejects required tool state: {"expiresAt":1000} [0.04ms]
-(pass) effectiveGrant > rejects required tool state: {"mode":"deny"} [0.05ms]
-(pass) effectiveGrant > rejects required tool state: {"scopes":[]} [0.02ms]
-(pass) effectiveGrant > denies missing required dependencies, empty ranges and collects reasons [0.08ms]
-(pass) effectiveGrant > ignores dependencies not applicable, even revoked, empty or malformed ones [0.10ms]
-(pass) effectiveGrant > rejects disjoint required tool and credential scopes [0.07ms]
-(pass) effectiveGrant > fails closed on malformed applicable inputs instead of returning scopes [0.23ms]
-(pass) effectiveGrant > uses only explicit now, keeps scope time separate from expiry, and does not mutate [0.18ms]
-(pass) effectiveGrant > pairwise scope unions equal permission conjunction over a synthetic grid [3.59ms]
-(pass) narrowScopes > allows exact scopes, proper subsets, empty children and unbounded parents [0.30ms]
-(pass) narrowScopes > uses union coverage across independent IDs and actions without multiplying permissions [0.17ms]
-(pass) narrowScopes > accepts adjacent/overlapping half-open time union in any parent order [0.09ms]
-(pass) narrowScopes > rejects resource, ID, action or interval expansion: {"resourceType":"message","resourceIds":["doc_1"],"actions":["read"]} [0.03ms]
-(pass) narrowScopes > rejects resource, ID, action or interval expansion: {"resourceType":"*","resourceIds":["doc_1"],"actions":["read"]} [0.01ms]
-(pass) narrowScopes > rejects resource, ID, action or interval expansion: {"resourceType":"document","resourceIds":["doc_2"],"actions":["read"]}
-(pass) narrowScopes > rejects resource, ID, action or interval expansion: {"resourceType":"document","resourceIds":["*"],"actions":["read"]} [0.01ms]
-(pass) narrowScopes > rejects resource, ID, action or interval expansion: {"resourceType":"document","resourceIds":["doc_1"],"actions":["write"]}
-(pass) narrowScopes > rejects resource, ID, action or interval expansion: {"resourceType":"document","resourceIds":["doc_1"],"actions":["read"],"from":-1,"to":10}
-(pass) narrowScopes > rejects resource, ID, action or interval expansion: {"resourceType":"document","resourceIds":["doc_1"],"actions":["read"],"from":0,"to":21}
-(pass) narrowScopes > rejects resource, ID, action or interval expansion: {"resourceType":"document","resourceIds":["doc_1"],"actions":["read"],"from":0}
-(pass) narrowScopes > rejects resource, ID, action or interval expansion: {"resourceType":"document","resourceIds":["doc_1"],"actions":["read"],"to":20}
-(pass) narrowScopes > rejects uncovered time gaps and does not borrow another resource/action interval [0.10ms]
-(pass) narrowScopes > only literal star grants all; finite parent types and IDs cannot cover wildcard children [0.07ms]
-(pass) narrowScopes > validates external scopes before narrowing [0.73ms]
-(pass) classifyAction > checks all flag combinations with G3 taking precedence [0.13ms]
-(pass) classifyAction > rejects malformed flags instead of misclassifying truthy strings [0.08ms]
-
-packages/core/test/redact.test.ts:
-(pass) redact synthetic logs > masks standalone sensitive value synthetic.person+demo@example.invalid [0.29ms]
-(pass) redact synthetic logs > masks standalone sensitive value 13900000000
-(pass) redact synthetic logs > masks standalone sensitive value +86 139 0000 0000
-(pass) redact synthetic logs > masks standalone sensitive value +1 (202) 555-0101
-(pass) redact synthetic logs > masks standalone sensitive value 202-555-0101
-(pass) redact synthetic logs > masks standalone sensitive value +44 20 7946 0958
-(pass) redact synthetic logs > masks standalone sensitive value ctx_agent_synthetic-only-token
-(pass) redact synthetic logs > masks standalone sensitive value ctx_lease_synthetic-only-token
-(pass) redact synthetic logs > masks standalone sensitive value ctx_owner_synthetic-only-token
-(pass) redact synthetic logs > masks standalone sensitive value ctxmcp_live_synthetic-only-token
-(pass) redact synthetic logs > masks standalone sensitive value sk-proj-synthetic-only-key
-(pass) redact synthetic logs > masks standalone sensitive value ghp_synthetic_only_token
-(pass) redact synthetic logs > masks standalone sensitive value github_pat_synthetic_only_token
-(pass) redact synthetic logs > masks standalone sensitive value xoxb-synthetic-only-token
-(pass) redact synthetic logs > masks standalone sensitive value AKIA0000000000000000
-(pass) redact synthetic logs > masks standalone sensitive value eyJzeW50aGV0aWM.eyJ0ZXN0.signature
-(pass) redact synthetic logs > masks sensitive headers and assignments: Authorization: Bearer synthetic-only-token [0.06ms]
-(pass) redact synthetic logs > masks sensitive headers and assignments: authorization: bearer synthetic.token+/=
-(pass) redact synthetic logs > masks sensitive headers and assignments: {"Authorization":"Bearer synthetic-only-token"} [0.01ms]
-(pass) redact synthetic logs > masks sensitive headers and assignments: Cookie: session=synthetic-only; preference=synthetic [0.02ms]
-(pass) redact synthetic logs > masks sensitive headers and assignments: Set-Cookie: session=synthetic-only; HttpOnly; Secure
-(pass) redact synthetic logs > masks sensitive headers and assignments: {"cookie":"sid=synthetic-only; a=b","traceId":"trace_1"}
-(pass) redact synthetic logs > masks sensitive headers and assignments: token=synthetic-only
-(pass) redact synthetic logs > masks sensitive headers and assignments: secret: synthetic-only
-(pass) redact synthetic logs > masks sensitive headers and assignments: API-key=synthetic-only&traceId=trace_1 [1.04ms]
-(pass) redact synthetic logs > masks sensitive headers and assignments: OPENAI_API_KEY=synthetic-only [0.01ms]
-(pass) redact synthetic logs > masks sensitive headers and assignments: AWS_SECRET_ACCESS_KEY=synthetic-only
-(pass) redact synthetic logs > masks sensitive headers and assignments: accessToken=synthetic-only [0.02ms]
-(pass) redact synthetic logs > masks sensitive headers and assignments: refresh_token='synthetic only' [0.11ms]
-(pass) redact synthetic logs > masks sensitive headers and assignments: clientSecret: "synthetic only"
-(pass) redact synthetic logs > masks sensitive headers and assignments: {"apiKey":"synthetic\"only","grantId":"grant_1"} [0.01ms]
-(pass) redact synthetic logs > masks sensitive headers and assignments: leaseToken=synthetic-only, grantId=grant_1
-(pass) redact synthetic logs > masks sensitive headers and assignments: agentKey: synthetic-only
-(pass) redact synthetic logs > masks sensitive headers and assignments: ownerToken=synthetic-only
-(pass) redact synthetic logs > masks sensitive headers and assignments: consoleToken=synthetic-only
-(pass) redact synthetic logs > masks sensitive headers and assignments: Authorization: Basic c3ludGhldGljOm9ubHk=
-(pass) redact synthetic logs > masks sensitive headers and assignments: Proxy-Authorization: Basic synthetic-only
-(pass) redact synthetic logs > masks sensitive headers and assignments: {"Authorization":"Basic synthetic-only","traceId":"trace_1"} [0.01ms]
-(pass) redact synthetic logs > masks sensitive headers and assignments: Authorization: synthetic-only
-(pass) redact synthetic logs > keeps non-secret identifiers, time, budgets and normal prose [0.12ms]
-(pass) redact synthetic logs > masks mixed logs without losing grant/trace IDs and is idempotent [0.06ms]
-
-packages/core/test/records.test.ts:
-(pass) Agent metadata > accepts synthetic metadata without transforming it [0.45ms]
-(pass) Agent metadata > rejects unknown fields including secrets, tokens and raw configuration [0.09ms]
-(pass) Agent metadata > requires every non-optional field [0.06ms]
-(pass) Agent metadata > rejects empty or whitespace-only strings [0.09ms]
-(pass) Agent metadata > accepts omitted, undefined and null metadata [0.06ms]
-(pass) Agent metadata > rejects invalid lifecycle states [0.03ms]
-(pass) Agent metadata > reuses integer epoch semantics [0.07ms]
-(pass) SkillPack metadata > accepts synthetic metadata without transforming it [0.25ms]
-(pass) SkillPack metadata > rejects unknown fields including secrets, tokens and raw configuration [0.06ms]
-(pass) SkillPack metadata > requires every non-optional field [0.04ms]
-(pass) SkillPack metadata > rejects empty or whitespace-only strings [0.04ms]
-(pass) SkillPack metadata > rejects invalid lifecycle states [0.01ms]
-(pass) McpServer metadata > accepts synthetic metadata without transforming it [1.13ms]
-(pass) McpServer metadata > rejects unknown fields including secrets, tokens and raw configuration [0.32ms]
-(pass) McpServer metadata > requires every non-optional field [0.10ms]
-(pass) McpServer metadata > rejects empty or whitespace-only strings [0.71ms]
-(pass) McpServer metadata > accepts omitted, undefined and null metadata [0.05ms]
-(pass) McpServer metadata > rejects invalid lifecycle states [0.07ms]
-(pass) CredentialBinding metadata > accepts synthetic metadata without transforming it [0.35ms]
-(pass) CredentialBinding metadata > rejects unknown fields including secrets, tokens and raw configuration [0.16ms]
-(pass) CredentialBinding metadata > requires every non-optional field [0.07ms]
-(pass) CredentialBinding metadata > rejects empty or whitespace-only strings [0.10ms]
-(pass) CredentialBinding metadata > accepts omitted, undefined and null metadata [0.03ms]
-(pass) CredentialBinding metadata > rejects invalid lifecycle states [0.03ms]
-(pass) CredentialBinding metadata > reuses integer epoch semantics [0.08ms]
-(pass) CredentialBinding metadata > retains strict nested scope validation [0.07ms]
-(pass) ContextPack metadata > accepts synthetic metadata without transforming it [0.76ms]
-(pass) ContextPack metadata > rejects unknown fields including secrets, tokens and raw configuration [0.32ms]
-(pass) ContextPack metadata > requires every non-optional field [0.18ms]
-(pass) ContextPack metadata > rejects empty or whitespace-only strings [0.21ms]
-(pass) ContextPack metadata > accepts omitted, undefined and null metadata [0.08ms]
-(pass) ContextPack metadata > rejects invalid lifecycle states [0.05ms]
-(pass) ContextPack metadata > retains strict nested scope validation [0.03ms]
-(pass) RuntimeLease metadata > accepts synthetic metadata without transforming it [0.56ms]
-(pass) RuntimeLease metadata > rejects unknown fields including secrets, tokens and raw configuration [0.21ms]
-(pass) RuntimeLease metadata > requires every non-optional field [0.17ms]
-(pass) RuntimeLease metadata > rejects empty or whitespace-only strings [0.12ms]
-(pass) RuntimeLease metadata > accepts omitted, undefined and null metadata [0.04ms]
-(pass) RuntimeLease metadata > rejects invalid lifecycle states [0.05ms]
-(pass) RuntimeLease metadata > reuses integer epoch semantics [0.19ms]
-(pass) RuntimeLease metadata > retains strict nested scope validation [0.03ms]
-(pass) ActionRequest metadata > accepts synthetic metadata without transforming it [0.37ms]
-(pass) ActionRequest metadata > rejects unknown fields including secrets, tokens and raw configuration [0.15ms]
-(pass) ActionRequest metadata > requires every non-optional field [0.09ms]
-(pass) ActionRequest metadata > rejects empty or whitespace-only strings [0.15ms]
-(pass) ActionRequest metadata > accepts omitted, undefined and null metadata [0.04ms]
-(pass) ActionRequest metadata > rejects invalid lifecycle states [0.03ms]
-(pass) ActionRequest metadata > reuses integer epoch semantics [0.11ms]
-(pass) ActionRequest metadata > retains strict nested scope validation [0.02ms]
-(pass) AuditEvent metadata > accepts synthetic metadata without transforming it [0.21ms]
-(pass) AuditEvent metadata > rejects unknown fields including secrets, tokens and raw configuration [0.06ms]
-(pass) AuditEvent metadata > requires every non-optional field [0.02ms]
-(pass) AuditEvent metadata > rejects empty or whitespace-only strings [0.04ms]
-(pass) AuditEvent metadata > accepts omitted, undefined and null metadata [0.03ms]
-(pass) AuditEvent metadata > reuses integer epoch semantics [0.04ms]
-(pass) ActivationEvidence metadata > accepts synthetic metadata without transforming it [0.26ms]
-(pass) ActivationEvidence metadata > rejects unknown fields including secrets, tokens and raw configuration [0.17ms]
-(pass) ActivationEvidence metadata > requires every non-optional field [0.05ms]
-(pass) ActivationEvidence metadata > rejects empty or whitespace-only strings [0.09ms]
-(pass) ActivationEvidence metadata > accepts omitted, undefined and null metadata [0.03ms]
-(pass) ActivationEvidence metadata > reuses integer epoch semantics [0.04ms]
-(pass) metadata versions and bounds > uses nonempty string versions for agents, skills and MCP servers [0.35ms]
-(pass) metadata versions and bounds > requires positive integer numeric versions, revisions and budgets [0.63ms]
-(pass) metadata versions and bounds > bounds TTL to integer seconds from 1 through 86400 [0.31ms]
-(pass) metadata versions and bounds > requires exactly 64 lowercase hexadecimal characters for hashes [0.26ms]
-(pass) capability metadata > rejects unknown agent kinds, evaluation states, transports and health states [0.15ms]
-(pass) capability metadata > requires an HTTP(S) endpoint for HTTP transport but not stdio [0.21ms]
-(pass) capability metadata > rejects credentials embedded in MCP endpoint URLs [0.09ms]
-(pass) capability metadata > requires strict MCP tool definitions and dependency flags [0.20ms]
-(pass) pack activation metadata > accepts an empty draft but still requires a nonempty task [0.05ms]
-(pass) pack activation metadata > requires a preview fingerprint and all activation collections [0.13ms]
-(pass) pack activation metadata > strictly validates capability references, grant IDs and policy [0.41ms]
-(pass) lease and audit metadata > requires nonempty dependencies, grants and scopes [0.12ms]
-(pass) lease and audit metadata > validates dependency identifiers, versions and all authorization reference strings [0.24ms]
-(pass) lease and audit metadata > validates action risk and activation kind without inventing audit payloads [0.06ms]
-
-packages/auth/src/security.test.ts:
-(pass) verified Polar customer ownership > unverified and anonymous users never query or bind Polar [0.33ms]
-(pass) verified Polar customer ownership > creates a verified individual with the current user external ID, idempotently [0.76ms]
-(pass) verified Polar customer ownership > only a verified owner may claim a legacy empty external ID [0.17ms]
-(pass) verified Polar customer ownership > refuses a customer linked to another user without any write [0.28ms]
-(pass) verified Polar customer ownership > checks all pages and refuses ambiguous matches [0.10ms]
-(pass) verified Polar customer ownership > refuses team-only matches [0.06ms]
-(pass) verified Polar customer ownership > rechecks ownership before a legacy claim [0.14ms]
-(pass) verified Polar customer ownership > canonical external ID is authoritative even after email changes [0.04ms]
-(pass) verified Polar customer ownership > recovers an already-successful create after a lost response [0.10ms]
-(pass) Better Auth registration, verification hooks and billing guard > password sign-up and sign-in remain available without verification or SMTP [86.20ms]
-(pass) Better Auth registration, verification hooks and billing guard > unverified sessions receive 403 on every installed billing API before Polar [47.16ms]
-(pass) Better Auth registration, verification hooks and billing guard > missing and expired sessions cannot access billing [37.93ms]
-(pass) Better Auth registration, verification hooks and billing guard > verified legacy sessions ensure a customer before billing [37.95ms]
-(pass) Better Auth registration, verification hooks and billing guard > registration hook only provisions verified OAuth users; verification hook also provisions [0.76ms]
-(pass) Better Auth registration, verification hooks and billing guard > verification endpoint awaits real sender callback and verified-email success provisions Polar [41.22ms]
-(pass) Better Auth registration, verification hooks and billing guard > verification endpoint returns a visible failure if SMTP is absent [35.97ms]
-(pass) SMTP verification sender > missing or invalid SMTP fails at send time, not construction [0.22ms]
-(pass) SMTP verification sender > awaits SMTP acceptance and sends only a plain-text verification link with mandatory TLS [0.18ms]
-(pass) SMTP verification sender > port 465 uses implicit TLS and transport failures expose no credentials or token [0.12ms]
-(pass) SMTP verification sender > SMTP recipient rejection is not reported as success [0.09ms]
-
-packages/auth/src/webhook-delivery.test.ts:
-(pass) auth server awaited analytics delivery > order_paid awaits SDK HTTP send and preserves event fields [4.22ms]
-(pass) auth server awaited analytics delivery > subscription_active awaits SDK HTTP send and preserves event fields [1.70ms]
-(pass) auth server awaited analytics delivery > subscription_canceled awaits SDK HTTP send and preserves event fields [0.48ms]
-(pass) auth server awaited analytics delivery > subscription_revoked awaits SDK HTTP send and preserves event fields [0.37ms]
-(pass) auth server awaited analytics delivery > SDK-reported HTTP delivery failure rejects rather than falsely succeeding [0.69ms]
-(pass) auth server awaited analytics delivery > a 2xx per-event drop is also a delivery failure [0.41ms]
-polar webhook received: order.paid
-(pass) auth server awaited analytics delivery > signed webhook cannot return 200 until analytics sending completes [3.15ms]
-polar webhook received: order.paid
-[2m2026-12-05T12:01:56.213Z[0m [31mERROR[0m [1m[Better Auth]:[0m Polar webhook failed. Error: Analytics event delivery failed
-(pass) auth server awaited analytics delivery > signed webhook returns 500 when SDK reports delivery failure, allowing retries [1.59ms]
-(pass) auth server awaited analytics delivery > concurrent capture errors are correlated to their own event UUID [0.58ms]
-(pass) main server awaited analytics delivery > order_paid awaits SDK HTTP send and preserves event fields [0.43ms]
-(pass) main server awaited analytics delivery > subscription_active awaits SDK HTTP send and preserves event fields [0.37ms]
-(pass) main server awaited analytics delivery > subscription_canceled awaits SDK HTTP send and preserves event fields [0.24ms]
-(pass) main server awaited analytics delivery > subscription_revoked awaits SDK HTTP send and preserves event fields [0.21ms]
-(pass) main server awaited analytics delivery > SDK-reported HTTP delivery failure rejects rather than falsely succeeding [0.21ms]
-(pass) main server awaited analytics delivery > a 2xx per-event drop is also a delivery failure [0.16ms]
-[2m12:01:56.217[0m [36m[log][0m polar webhook received: order.paid
-(pass) main server awaited analytics delivery > signed webhook cannot return 200 until analytics sending completes [1.63ms]
-[2m12:01:56.219[0m [36m[log][0m polar webhook received: order.paid
-[2m2026-12-05T12:01:56.219Z[0m [31mERROR[0m [1m[Better Auth]:[0m Polar webhook failed. Error: Analytics event delivery failed
-(pass) main server awaited analytics delivery > signed webhook returns 500 when SDK reports delivery failure, allowing retries [2.04ms]
-(pass) main server awaited analytics delivery > concurrent capture errors are correlated to their own event UUID [0.50ms]
-
-packages/db/src/db.test.ts:
-(pass) incremental migration and ownership schema > keeps the applied initial SQL and snapshot byte-for-byte [0.25ms]
-(pass) incremental migration and ownership schema > contains all five admin columns with their existing contracts [0.07ms]
-(pass) incremental migration and ownership schema > adds a nullable Todo owner without assigning or deleting old rows [1.73ms]
-(pass) incremental migration and ownership schema > has AI timestamps, ownership cascade and the three required indexes [0.34ms]
-(pass) local pg resolver > imports do not replace global DNS or change result order
-(pass) local pg resolver > preserves numeric family 6 and options for ordinary hostnames [0.11ms]
-(pass) local pg resolver > pg invokes a fresh stream factory whose connect receives the local lookup [1.37ms]
-(pass) local pg resolver > the explicit opt-out uses pg's native stream [0.07ms]
-(pass) local pg resolver > node-postgres migration errors still close the locally configured pool [1.47ms]
-(pass) database URL validation > accepts either URL and chooses pooled for runtime, unpooled for migrations [0.06ms]
-(pass) database URL validation > rejects absent or invalid URLs before constructing a pool [0.09ms]
-(pass) database URL validation > Drizzle config entry validates postgresql://test:test@localhost:5432/ctxmoor_offline /  [143.73ms]
-(pass) database URL validation > Drizzle config entry validates  / postgres://test:test@localhost:5433/ctxmoor_offline [142.50ms]
-(pass) database URL validation > Drizzle config entry validates  /  [130.47ms]
-(pass) database URL validation > Drizzle config entry validates file:/data/local.db /  [120.91ms]
-(pass) database URL validation > Varlock allows either URL alone without weakening the server schema [239.27ms]
+bun test v1.4.5 (a7733435c)
 
 apps/server/src/ai-quota.test.ts:
-(pass) persistent AI quota > locks the authenticated user before checking and reserving quota [0.76ms]
-(pass) persistent AI quota > rejects the daily limit without writing and retries at UTC midnight [0.07ms]
-(pass) persistent AI quota > rejects two live requests without writing [0.05ms]
-(pass) persistent AI quota > completed and expired leases do not block a new reservation [0.04ms]
-(pass) persistent AI quota > release updates only the reserved request [0.09ms]
+(pass) persistent AI quota > locks the authenticated user before checking and reserving quota [1.57ms]
+(pass) persistent AI quota > rejects the daily limit without writing and retries at UTC midnight [0.08ms]
+(pass) persistent AI quota > rejects two live requests without writing [0.04ms]
+(pass) persistent AI quota > completed and expired leases do not block a new reservation [0.03ms]
+(pass) persistent AI quota > release updates only the reserved request [0.12ms]
 
 apps/server/src/ai.test.ts:
 [evlog] silent mode is enabled but no drain is configured. Events will be built and sampled but not output anywhere. Set a drain via initLogger({ drain }) or a framework hook (evlog:drain).
-(pass) AI request boundaries > anonymous calls never reserve quota or invoke the model [3.55ms]
-(pass) AI request boundaries > rejects untrusted origins and non-JSON requests [0.41ms]
-(pass) AI request boundaries > rejects malformed JSON and oversized requests [2.24ms]
-(pass) AI request boundaries > rejects remote attachments without calling a model [1.58ms]
+(pass) AI request boundaries > anonymous calls never reserve quota or invoke the model [4.02ms]
+(pass) AI request boundaries > rejects untrusted origins and non-JSON requests [0.29ms]
+(pass) AI request boundaries > rejects malformed JSON and oversized requests [1.55ms]
+(pass) AI request boundaries > rejects remote attachments without calling a model [1.72ms]
 (pass) AI request boundaries > accepts inline files and bounds total conversation text [0.07ms]
-(pass) AI request boundaries > quota rejection returns retry information and does not invoke the model [3.12ms]
-(pass) AI request boundaries > streams successfully with bounded output and releases once [13.90ms]
-(pass) AI request boundaries > provider errors release the lease and redact backend error details [1.81ms]
-(pass) AI request boundaries > non-terminal provider errors abort before releasing concurrency [2.36ms]
+(pass) AI request boundaries > quota rejection returns retry information and does not invoke the model [2.53ms]
+(pass) AI request boundaries > streams successfully with bounded output and releases once [11.05ms]
+(pass) AI request boundaries > provider errors release the lease and redact backend error details [1.03ms]
+(pass) AI request boundaries > non-terminal provider errors abort before releasing concurrency [0.86ms]
 [evlog] log.set() called after the wide event was emitted — Keys dropped: ai. This data will not appear in observability. For intentional background work tied to this request, use log.fork('label', fn) when your integration supports it (see https://evlog.dev).
-(pass) AI request boundaries > client cancellation aborts generation and releases the lease once [1.40ms]
-(pass) AI request boundaries > production entry initializes without devtools and rejects anonymous AI [334.54ms]
+(pass) AI request boundaries > client cancellation aborts generation and releases the lease once [0.91ms]
+(pass) AI request boundaries > production entry initializes without devtools and rejects anonymous AI [176.67ms]
 
-apps/daemon/test/m1-smoke.test.ts:
-{"steps":[{"name":"01_anonymous_and_origin","passed":true},{"name":"02_real_auth_signup_login","passed":true},{"name":"03_confirm_owner_singleton","passed":true},{"name":"04_real_scanner_and_two_agents","passed":true},{"name":"05_register_and_deterministically_evaluate_skills","passed":true},{"name":"06_owner_target_and_explicit_platform_grants","passed":true},{"name":"07_selected_pack_preview_hash_activation","passed":true},{"name":"08_once_only_keys_real_sdk_pack_and_b_denials","passed":true},{"name":"09_request_owner_decision_repack_idempotency_reject_expire","passed":true},{"name":"10_revoke_pause_rotate_old_credentials_and_isolation","passed":true},{"name":"11_real_trace_query_replay_without_execution_or_double_count","passed":true},{"name":"12_personal_read_user_binding_revoke_all_and_real_logout","passed":true}],"passed":433,"failed":0,"checks":[{"name":"real_fixture_fixed_local_ports","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_owner.status_denied_401","passed":true},{"name":"http_owner.status_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_agents.register_denied_401","passed":true},{"name":"http_agents.register_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_owner.bind_denied_401","passed":true},{"name":"http_owner.bind_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_owner.bind_denied_401","passed":true},{"name":"http_owner.bind_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_owner.bind_denied_403","passed":true},{"name":"http_owner.bind_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"real_auth_signup","passed":true},{"name":"auth_signed_http_only_cookie","passed":true},{"name":"auth_cookie_signature_present","passed":true},{"name":"http_loopback_only","passed":true},{"name":"real_auth_signup_session_signout","passed":true},{"name":"http_loopback_only","passed":true},{"name":"real_auth_password_login","passed":true},{"name":"auth_signed_http_only_cookie","passed":true},{"name":"auth_cookie_signature_present","passed":true},{"name":"http_loopback_only","passed":true},{"name":"real_auth_user_session_binding","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_owner.status_denied_401","passed":true},{"name":"http_owner.status_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_scan.start_denied_403","passed":true},{"name":"http_scan.start_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_owner.status_succeeded","passed":true},{"name":"fresh_owner_unbound","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_owner.bind_denied_403","passed":true},{"name":"http_owner.bind_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_owner.bind_succeeded","passed":true},{"name":"owner_bound_by_real_session_confirmation","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_owner.status_succeeded","passed":true},{"name":"owner_binding_persisted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_grants.list_succeeded","passed":true},{"name":"fresh_no_seed_grants.list","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_packs.list_succeeded","passed":true},{"name":"fresh_no_seed_packs.list","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_agents.list_succeeded","passed":true},{"name":"fresh_no_seed_agents.list","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_credentials.list_succeeded","passed":true},{"name":"fresh_no_seed_credentials.list","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_leases.list_succeeded","passed":true},{"name":"fresh_no_seed_leases.list","passed":true},{"name":"http_loopback_only","passed":true},{"name":"real_second_user_signup","passed":true},{"name":"auth_signed_http_only_cookie","passed":true},{"name":"auth_cookie_signature_present","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_owner.bind_denied_403","passed":true},{"name":"http_owner.bind_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_grants.list_denied_403","passed":true},{"name":"http_grants.list_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_scan.start_denied_403","passed":true},{"name":"http_scan.start_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_scan.start_succeeded","passed":true},{"name":"scanner_three_synthetic_clients","passed":true},{"name":"scanner_secret_not_retained","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_scan.latest_succeeded","passed":true},{"name":"scan_record_persisted","passed":true},{"name":"scanner_metadata_only","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_agents.register_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_agents.register_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_agents.list_succeeded","passed":true},{"name":"two_agents_no_keys_or_permissions_seeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_capabilities.registerSkill_succeeded","passed":true},{"name":"registered_skill_not_prepassed","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_grants.upsert_denied_400","passed":true},{"name":"http_grants.upsert_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_capabilities.evaluate_denied_400","passed":true},{"name":"http_capabilities.evaluate_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_capabilities.evaluate_succeeded","passed":true},{"name":"real_deterministic_permission_report","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_capabilities.evaluate_succeeded","passed":true},{"name":"evaluation_repeat_deterministic_content","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_capabilities.registerSkill_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_capabilities.evaluate_succeeded","passed":true},{"name":"second_skill_registered_evaluated_before_request","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_grants.upsert_succeeded","passed":true},{"name":"target_doc_a_future_expiry_structured_scope","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_capabilities.list_succeeded","passed":true},{"name":"bind_registered_single_evaluated_platform","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_grants.upsert_succeeded","passed":true},{"name":"owner_explicit_five_root_tool_grants","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_grants.list_succeeded","passed":true},{"name":"agent_b_no_platform_or_target_grant","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_packs.create_succeeded","passed":true},{"name":"pack_explicit_selected_ref_and_target_grants","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_packs.preview_succeeded","passed":true},{"name":"preview_historical_data_window_authorized","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_packs.preview_succeeded","passed":true},{"name":"preview_hash_stable","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_packs.activate_denied_400","passed":true},{"name":"http_packs.activate_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_packs.activate_succeeded","passed":true},{"name":"activate_exact_preview_hash_pack_dto","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_audit.stats_succeeded","passed":true},{"name":"creation_preview_activation_not_copy_or_runtime_load","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_agents.issueKey_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_agents.issueKey_succeeded","passed":true},{"name":"distinct_once_returned_agent_keys","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_agents.list_succeeded","passed":true},{"name":"agent_list_never_returns_raw_keys","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_grants.upsert_denied_401","passed":true},{"name":"http_grants.upsert_error_redacted","passed":true},{"name":"real_sdk_five_gateway_tools","passed":true},{"name":"sdk_capability.search_json_result","passed":true},{"name":"sdk_capability.search_no_input_secrets","passed":true},{"name":"sdk_capability.search_succeeded","passed":true},{"name":"sdk_search_only_effectively_granted_targets","passed":true},{"name":"sdk_context.pack_json_result","passed":true},{"name":"sdk_context.pack_no_input_secrets","passed":true},{"name":"sdk_context.pack_succeeded","passed":true},{"name":"sdk_own_effective_pack_scope_and_real_lease","passed":true},{"name":"sdk_once_only_lease_credential","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_leases.list_succeeded","passed":true},{"name":"http_lease_issuance_persisted_not_consumption","passed":true},{"name":"sdk_capability.search_json_result","passed":true},{"name":"sdk_capability.search_no_input_secrets","passed":true},{"name":"sdk_capability.search_forbidden","passed":true},{"name":"sdk_context.pack_json_result","passed":true},{"name":"sdk_context.pack_no_input_secrets","passed":true},{"name":"sdk_context.pack_forbidden","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_leases.issue_denied_400","passed":true},{"name":"http_leases.issue_error_redacted","passed":true},{"name":"sdk_capability.request_json_result","passed":true},{"name":"sdk_capability.request_no_input_secrets","passed":true},{"name":"sdk_capability.request_succeeded","passed":true},{"name":"capability_request_requires_owner_decision","passed":true},{"name":"sdk_context.pack_json_result","passed":true},{"name":"sdk_context.pack_no_input_secrets","passed":true},{"name":"sdk_context.pack_forbidden","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_actions.get_succeeded","passed":true},{"name":"owner_http_canonical_action_hash","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_actions.decide_denied_400","passed":true},{"name":"http_actions.decide_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_actions.decide_succeeded","passed":true},{"name":"owner_decision_returns_new_grant_id_version","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_grants.list_succeeded","passed":true},{"name":"approved_grant_exact_read_boundary","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_actions.decide_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_grants.list_succeeded","passed":true},{"name":"duplicate_decision_idempotent_no_extra_grant_or_version","passed":true},{"name":"sdk_action.status_json_result","passed":true},{"name":"sdk_action.status_no_input_secrets","passed":true},{"name":"sdk_action.status_succeeded","passed":true},{"name":"sdk_action_status_uses_request_id","passed":true},{"name":"sdk_context.pack_json_result","passed":true},{"name":"sdk_context.pack_no_input_secrets","passed":true},{"name":"sdk_context.pack_succeeded","passed":true},{"name":"old_pack_never_gains_new_grant_scope","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_leases.list_succeeded","passed":true},{"name":"old_lease_never_widens_after_approval","passed":true},{"name":"sdk_context.pack_json_result","passed":true},{"name":"sdk_context.pack_no_input_secrets","passed":true},{"name":"sdk_context.pack_succeeded","passed":true},{"name":"fresh_pack_lease_required_for_new_scope","passed":true},{"name":"sdk_capability.request_json_result","passed":true},{"name":"sdk_capability.request_no_input_secrets","passed":true},{"name":"sdk_capability.request_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_actions.get_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_actions.decide_succeeded","passed":true},{"name":"rejection_creates_no_grant","passed":true},{"name":"sdk_context.pack_json_result","passed":true},{"name":"sdk_context.pack_no_input_secrets","passed":true},{"name":"sdk_context.pack_forbidden","passed":true},{"name":"sdk_capability.request_json_result","passed":true},{"name":"sdk_capability.request_no_input_secrets","passed":true},{"name":"sdk_capability.request_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_actions.get_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_actions.get_succeeded","passed":true},{"name":"request_real_clock_expiry","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_actions.decide_denied_400","passed":true},{"name":"http_actions.decide_error_redacted","passed":true},{"name":"sdk_context.pack_json_result","passed":true},{"name":"sdk_context.pack_no_input_secrets","passed":true},{"name":"sdk_context.pack_forbidden","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_grants.list_succeeded","passed":true},{"name":"rejected_expired_requests_never_expand_grant","passed":true},{"name":"sdk_action.request_json_result","passed":true},{"name":"sdk_action.request_no_input_secrets","passed":true},{"name":"sdk_action.request_not_available_in_phase","passed":true},{"name":"sdk_capability.request_json_result","passed":true},{"name":"sdk_capability.request_no_input_secrets","passed":true},{"name":"sdk_capability.request_invalid_arguments","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_grants.revoke_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_leases.list_succeeded","passed":true},{"name":"http_old_lease_revoked_state","passed":true},{"name":"sdk_context.pack_json_result","passed":true},{"name":"sdk_context.pack_no_input_secrets","passed":true},{"name":"sdk_context.pack_forbidden","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_leases.list_succeeded","passed":true},{"name":"unrelated_doc_b_lease_not_revoked_with_doc_a","passed":true},{"name":"sdk_context.pack_json_result","passed":true},{"name":"sdk_context.pack_no_input_secrets","passed":true},{"name":"sdk_context.pack_succeeded","passed":true},{"name":"unrelated_doc_b_authority_still_works","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_packs.revoke_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_leases.list_succeeded","passed":true},{"name":"http_old_lease_revoked_state","passed":true},{"name":"sdk_context.pack_json_result","passed":true},{"name":"sdk_context.pack_no_input_secrets","passed":true},{"name":"sdk_context.pack_forbidden","passed":true},{"name":"sdk_context.pack_json_result","passed":true},{"name":"sdk_context.pack_no_input_secrets","passed":true},{"name":"sdk_context.pack_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_agents.pause_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_leases.list_succeeded","passed":true},{"name":"http_old_lease_revoked_state","passed":true},{"name":"sdk_transport_error_no_original_credentials","passed":true},{"name":"sdk_old_credential_http_401","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_agents.resume_succeeded","passed":true},{"name":"sdk_context.pack_json_result","passed":true},{"name":"sdk_context.pack_no_input_secrets","passed":true},{"name":"sdk_context.pack_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_agents.issueKey_succeeded","passed":true},{"name":"rotation_new_one_time_key","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_leases.list_succeeded","passed":true},{"name":"http_old_lease_revoked_state","passed":true},{"name":"sdk_transport_error_no_original_credentials","passed":true},{"name":"sdk_old_credential_http_401","passed":true},{"name":"sdk_context.pack_json_result","passed":true},{"name":"sdk_context.pack_no_input_secrets","passed":true},{"name":"sdk_context.pack_succeeded","passed":true},{"name":"new_key_retains_unrelated_approved_grant","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_agents.revokeKey_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_leases.list_succeeded","passed":true},{"name":"http_old_lease_revoked_state","passed":true},{"name":"sdk_transport_error_no_original_credentials","passed":true},{"name":"sdk_old_credential_http_401","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_grants.list_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_agents.list_succeeded","passed":true},{"name":"key_lifecycle_does_not_revoke_other_grants_or_agents","passed":true},{"name":"sdk_capability.search_json_result","passed":true},{"name":"sdk_capability.search_no_input_secrets","passed":true},{"name":"sdk_capability.search_forbidden","passed":true},{"name":"sdk_old_lease_transport_error_redacted","passed":true},{"name":"revoked_lease_cannot_substitute_for_agent_identity","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_audit.stats_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_packs.list_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_grants.list_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_leases.list_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_actions.list_succeeded","passed":true},{"name":"native_trace_id_available","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_audit.query_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_audit.replay_succeeded","passed":true},{"name":"native_trace_succeeded_query","passed":true},{"name":"replay_same_trace_audit_ids","passed":true},{"name":"replay_no_credentials","passed":true},{"name":"native_trace_id_available","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_audit.query_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_audit.replay_succeeded","passed":true},{"name":"native_trace_denied_query","passed":true},{"name":"replay_same_trace_audit_ids","passed":true},{"name":"replay_no_credentials","passed":true},{"name":"native_trace_id_available","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_audit.query_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_audit.replay_succeeded","passed":true},{"name":"native_trace_succeeded_query","passed":true},{"name":"replay_same_trace_audit_ids","passed":true},{"name":"replay_no_credentials","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_audit.query_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_audit.query_succeeded","passed":true},{"name":"request_decision_linked_by_request_id_native_distinct_traces","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_audit.stats_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_packs.list_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_grants.list_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_leases.list_succeeded","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_actions.list_succeeded","passed":true},{"name":"replay_read_only_no_activation_or_grant_or_lease_side_effects","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_audit.query_succeeded","passed":true},{"name":"audit_count_not_truncated","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_audit.stats_succeeded","passed":true},{"name":"audit_load_linked_evidence_not_double_counted","passed":true},{"name":"audit_cite_linked_evidence_not_double_counted","passed":true},{"name":"audit_call_linked_evidence_not_double_counted","passed":true},{"name":"audit_deny_linked_evidence_not_double_counted","passed":true},{"name":"audit_writeback_linked_evidence_not_double_counted","passed":true},{"name":"audit_no_credentials_or_passwords","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_personalTokens.create_denied_400","passed":true},{"name":"http_personalTokens.create_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_personalTokens.create_denied_403","passed":true},{"name":"http_personalTokens.create_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_personalTokens.create_succeeded","passed":true},{"name":"personal_token_read_only","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_personalTokens.create_succeeded","passed":true},{"name":"personal_token_read_only","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_personalTokens.revoke_denied_403","passed":true},{"name":"http_personalTokens.revoke_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_personalTokens.list_denied_401","passed":true},{"name":"http_personalTokens.list_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_grants.upsert_denied_401","passed":true},{"name":"http_grants.upsert_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_personalTokens.list_succeeded","passed":true},{"name":"personal_token_list_no_raw_secrets","passed":true},{"name":"personal_only_three_read_tools","passed":true},{"name":"sdk_context.pack_json_result","passed":true},{"name":"sdk_context.pack_no_input_secrets","passed":true},{"name":"sdk_context.pack_succeeded","passed":true},{"name":"personal_read_pack_no_agent_lease_or_grant_inheritance","passed":true},{"name":"sdk_capability.request_json_result","passed":true},{"name":"sdk_capability.request_no_input_secrets","passed":true},{"name":"sdk_capability.request_forbidden","passed":true},{"name":"sdk_action.status_json_result","passed":true},{"name":"sdk_action.status_no_input_secrets","passed":true},{"name":"sdk_action.status_succeeded","passed":true},{"name":"personal_reads_only_bound_users_agent_action","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_audit.query_succeeded","passed":true},{"name":"personal_identity_real_owner_user_binding_evidence","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_personalTokens.revokeAll_succeeded","passed":true},{"name":"owner_revoke_all_personal_tokens","passed":true},{"name":"sdk_transport_error_no_original_credentials","passed":true},{"name":"sdk_old_credential_http_401","passed":true},{"name":"sdk_transport_error_no_original_credentials","passed":true},{"name":"sdk_old_credential_http_401","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_personalTokens.create_succeeded","passed":true},{"name":"personal_token_read_only","passed":true},{"name":"http_loopback_only","passed":true},{"name":"daemon_proxy_real_better_auth_signout","passed":true},{"name":"http_loopback_only","passed":true},{"name":"http_owner.status_denied_401","passed":true},{"name":"http_owner.status_error_redacted","passed":true},{"name":"http_loopback_only","passed":true},{"name":"auth_4343_old_signed_session_really_invalidated","passed":true},{"name":"sdk_transport_error_no_original_credentials","passed":true},{"name":"sdk_old_credential_http_401","passed":true},{"name":"fixture_owned_resources_stopped","passed":true},{"name":"all_sdk_resources_closed","passed":true}]}
-(pass) isolated M1 real Better Auth + daemon HTTP + MCP SDK smoke [1759.61ms]
+apps/daemon/test/v2.test.ts:
+(pass) source ingestion > directory sync skips sensitive and binary files [12.93ms]
+(pass) source ingestion > cookie payload parses JSON, Netscape and header forms [0.25ms]
+(pass) source ingestion > SSRF guard blocks loopback and private targets [0.11ms]
+(pass) source ingestion > cookie source sends the brokered header and stores the body [8.75ms]
+(pass) ontology > indexes documents and enforces row-level scopes [13.86ms]
+(pass) ontology > paused sources drop out of queries and the version fingerprint [12.80ms]
+(pass) ontology > deleted documents invalidate their ontology evidence [10.25ms]
+(pass) ontology > business ontology survives rebuilds and validates relation types [8.85ms]
+(pass) action approvals > lists pending requests and records a single owner decision [7.25ms]
+(pass) audit export > packages audit rows with their evidence and a schema version [6.31ms]
+(pass) digital twins > twin narrows the pack and denies agents without grants [6.13ms]
+(pass) digital twins > lease tokens carry the twin scope ceiling and resolve by token [5.81ms]
+(pass) digital twins > token budget blocks activation when exceeded [4.86ms]
+(pass) scan onboarding > registers agents, skills and enabled MCP servers only [4.97ms]
+(pass) scan onboarding > selective import registers only picked candidates and stays idempotent [4.81ms]
+(pass) scan onboarding > deprecated capabilities can be activated again [5.21ms]
 
-apps/daemon/test/mcp-probe.test.ts:
-(pass) Bun MCP SDK compatibility > initializes and calls a test-only tool with an isolated fake file vault [4.63ms]
+apps/daemon/test/mcp.test.ts:
+(pass) MCP SDK handshake on Bun > initializes over Streamable HTTP and calls a tool [11.32ms]
 
-apps/daemon/src/app.test.ts:
-(pass) daemon HTTP boundary > exposes only minimal health metadata without paths or credentials [5.50ms]
-(pass) daemon HTTP boundary > reports version, protocol and schema for the local database [5.78ms]
-(pass) daemon HTTP boundary > control calls reject missing identity, Agent keys and Owner tokens [5.10ms]
-(pass) daemon HTTP boundary > the tRPC caller also fails closed [5.03ms]
-(pass) daemon HTTP boundary > does not enable Agent MCP or an identity proxy before their contracts are implemented [4.81ms]
-(pass) daemon HTTP boundary > rejects DNS-rebinding hosts [4.67ms]
-(pass) daemon HTTP boundary > limits request bodies before processing [5.05ms]
-(pass) daemon HTTP boundary > does not expose internal errors when the database is unavailable [4.62ms]
-(pass) daemon HTTP boundary > unknown paths do not reveal stored assets [4.73ms]
+apps/daemon/test/mcp-gateway.test.ts:
+(pass) MCP gateway tools > exposes the spec tools plus ontology reads [12.28ms]
+(pass) MCP gateway tools > context.pack issues an agent-bound lease and lists authorized capabilities [11.03ms]
+(pass) MCP gateway tools > context.pack resolves an active pack by task [9.21ms]
+(pass) MCP gateway tools > capability.search filters the lease's capabilities [12.34ms]
+(pass) MCP gateway tools > capability.request creates a pending, policy-rated request [8.81ms]
+(pass) MCP gateway tools > action.request classifies G1/G2 as admitted and G3 as pending [12.25ms]
+(pass) MCP gateway tools > a caller cannot downgrade a G3 action by claiming it is reversible [10.08ms]
+(pass) MCP gateway tools > context.pack resolves a twin into a scope-capped lease [10.01ms]
+(pass) MCP gateway tools > ontology tools expose only entities visible to the lease [11.77ms]
+(pass) MCP gateway tools > action.status returns the request with its payload redacted [12.17ms]
+(pass) MCP gateway auth and error codes > missing Authorization is UNAUTHENTICATED with HTTP 401 [6.90ms]
+(pass) MCP gateway auth and error codes > an unknown Agent Key is UNAUTHENTICATED [6.58ms]
+(pass) MCP gateway auth and error codes > a paused agent is DENIED [6.63ms]
+(pass) MCP gateway auth and error codes > DENIED when the agent owns none of the pack's grants, with deny evidence and audit [8.92ms]
+(pass) MCP gateway auth and error codes > NOT_FOUND for an unknown pack [8.90ms]
+(pass) MCP gateway auth and error codes > another agent cannot read or extend this agent's lease [9.99ms]
+(pass) MCP gateway auth and error codes > LEASE_EXPIRED once the lease TTL passes [10.01ms]
+(pass) MCP gateway auth and error codes > PACK_EXPIRED when the pack expires under a still-valid lease [9.62ms]
+(pass) MCP gateway auth and error codes > authorization is re-checked per call: revoking the grant denies a live lease [9.74ms]
+(pass) MCP gateway rate limiting > RATE_LIMITED after the per-agent limit, with deny evidence [8.20ms]
+(pass) AgentRateLimiter > allows the limit, denies the next call, and resets on a new window [0.06ms]
 
-apps/daemon/src/index.test.ts:
-(pass) daemon lifecycle > starts on loopback with an ephemeral port and stops cleanly [8.04ms]
-(pass) daemon lifecycle > rejects public binding before creating a database or server [0.13ms]
+apps/daemon/test/http.test.ts:
+(pass) daemon http surface > binds loopback only [0.33ms]
+(pass) daemon http surface > GET /healthz reports version and db state [0.50ms]
+(pass) daemon http surface > tRPC rejects requests without a session cookie [0.36ms]
+(pass) daemon http surface > tRPC system.ping answers through the Hono transport [1.66ms]
+(pass) daemon http surface > unknown routes return 404 [0.23ms]
+(pass) env loading > defaults to 127.0.0.1:8787 and ~/.ctxmoor [0.39ms]
+(pass) env loading > honours explicit port and db path [0.04ms]
+(pass) env loading > rejects invalid ports and auth timeouts [0.28ms]
 
-apps/daemon/src/config.test.ts:
-(pass) daemon configuration > defaults to loopback without requiring cloud or credential configuration [0.04ms]
-(pass) daemon configuration > accepts an explicit test database and ephemeral port [0.03ms]
-(pass) daemon configuration > rejects non-loopback hosts [0.10ms]
-(pass) daemon configuration > rejects invalid ports and empty database paths [0.30ms]
+apps/daemon/test/db.test.ts:
+(pass) sqlite schema and migration > creates the 12 M1 tables plus the v2 source/ontology/twin/im and personal token tables [0.08ms]
+(pass) sqlite schema and migration > uses WAL and foreign keys [0.02ms]
+(pass) sqlite schema and migration > inserts and reads a scan run [0.14ms]
+(pass) sqlite schema and migration > rejects a tool grant pointing at a missing agent grant [0.12ms]
 
-packages/api/src/routers/todo.test.ts:
-(pass) Todo authorization > all operations reject anonymous callers before accessing the database [0.26ms]
-(pass) Todo authorization > queries require the authenticated owner, hiding unassigned legacy rows [0.18ms]
-(pass) Todo authorization > new rows use the session owner and ignore an injected owner [0.25ms]
-(pass) Todo authorization > updates and deletes require both record ID and authenticated owner [0.36ms]
-(pass) Todo authorization > rejects empty text and invalid record IDs [0.20ms]
+apps/daemon/test/ctx5-audit.test.ts:
+(pass) audit writer > replay returns every evidence kind in chronological order [5.92ms]
+(pass) audit writer > a failed audit write aborts the call and rolls back evidence [4.78ms]
+(pass) audit writer > denials raised by the lease issuer are queryable [4.41ms]
+(pass) audit router > query filters by trace and replay returns the timeline [5.36ms]
 
-packages/api/src/routers/feedback.test.ts:
-(pass) Feedback submission > rejects anonymous callers before accessing the database [0.10ms]
-(pass) Feedback submission > stores the session owner with trimmed content and returns an issue ID [0.95ms]
-(pass) Feedback submission > returns the existing issue for a repeated request ID [0.08ms]
-(pass) Feedback submission > resolves a concurrent duplicate after the unique index rejects the insert [0.07ms]
-(pass) Feedback submission > fails loudly when the race winner cannot be read back [0.08ms]
-(pass) Feedback submission > rate limits after ten submissions in an hour [0.13ms]
-(pass) Feedback submission > rejects short messages, invalid request IDs and unknown categories [0.20ms]
-(pass) Feedback submission > drops a blank contact instead of storing an empty string [0.06ms]
+apps/daemon/test/im.test.ts:
+(pass) im channels > tracks test state and rejects duplicate names [4.85ms]
+(pass) im channels > probes each provider on its own endpoint without echoing secrets [0.35ms]
+(pass) im channels > network failures degrade to a provider-specific message [0.04ms]
+
+apps/daemon/test/authorization.test.ts:
+[ctxmoor] USING INSECURE FILE KEYCHAIN BACKEND at /var/folders/p_/cfmfh0pj1wqgjwk4jh1r7c2r0000gp/T/ctxmoor-authz-rtQMGR/test-vault (test only)
+(pass) authorization routers (integration) > unregistered capability cannot be granted [0.67ms]
+(pass) authorization routers (integration) > untested skill cannot be granted until evaluated [0.84ms]
+(pass) authorization routers (integration) > widening an existing grant scope is rejected [0.27ms]
+(pass) authorization routers (integration) > tool grants and initial grants cannot exceed the capability ceiling [1.12ms]
+(pass) authorization routers (integration) > matrix exposes allow / readonly / draft / none [0.69ms]
+(pass) authorization routers (integration) > revocation immediately clears the matrix cell [0.39ms]
+(pass) authorization routers (integration) > credentials create/rotate/revoke never expose plaintext [1.24ms]
+(pass) authorization routers (integration) > diff flags proposed widening and removals [0.40ms]
+
+apps/daemon/test/ctx5-pack.test.ts:
+(pass) pack state machine > draft → preview → active with effective intersection and token estimate [5.30ms]
+(pass) pack state machine > activation before preview is rejected [4.47ms]
+(pass) pack state machine > empty grant intersection cannot be activated [4.40ms]
+(pass) pack state machine > an active pack expires lazily after its TTL [5.84ms]
+(pass) pack state machine > a revoked pack is terminal and cannot issue leases [4.52ms]
+(pass) pack state machine > rejects TTL and token budget outside their bounds [4.69ms]
+(pass) packs router > drives create → preview → activate → get over tRPC [5.85ms]
+(pass) packs router > maps domain errors onto TRPCError codes [5.05ms]
+
+apps/daemon/test/scan-router.test.ts:
+(pass) scan router > start, status and result expose one scan [3.36ms]
+(pass) scan router > result before completion is PRECONDITION_FAILED [2.89ms]
+(pass) scan router > unknown scan ids are NOT_FOUND [0.12ms]
+(pass) scan router > the HTTP transport serves scan.start [3.10ms]
+(pass) scan router > runs are recorded in scan_runs [0.04ms]
+
+apps/daemon/test/ctx5-lease.test.ts:
+(pass) lease issuance > defaults to 30 minutes and returns the token only once [4.74ms]
+(pass) lease issuance > rejects TTL outside [1, 24h] [5.20ms]
+(pass) lease issuance > a lease never outlives its pack [5.44ms]
+(pass) lease issuance > rejects an unknown agent [5.16ms]
+(pass) lease use > expired leases are refused, marked expired, and leave deny evidence [5.33ms]
+(pass) lease use > leases are bound to one agent and cannot be transferred [4.82ms]
+(pass) lease use > revoked leases are refused; revocation is idempotent [5.07ms]
+(pass) lease use > revoking the agent grant makes issued leases unusable [4.50ms]
+(pass) lease use > revoking the pack makes issued leases unusable [6.63ms]
+(pass) leases router > issues, lists and revalidates a lease over tRPC [5.61ms]
+(pass) leases router > maps LEASE_EXPIRED and LEASE_AGENT_MISMATCH errors [5.66ms]
+
+apps/daemon/test/personal-tokens.test.ts:
+(pass) personal token service > issues a one-time secret and stores only the hash and prefix [4.91ms]
+(pass) personal token service > revoke is idempotent in effect and rejects the credential at auth [4.96ms]
+(pass) personal token service > expired tokens are denied after a hash match [4.72ms]
+(pass) personal token MCP access > personal tokens get the read surface and write owner-scoped evidence [9.59ms]
+(pass) personal token MCP access > revoked tokens cannot open an MCP session [7.03ms]
+
+apps/daemon/test/scanner.test.ts:
+(pass) qoder adapter > extracts agents, MCP servers and skills from fixtures [0.38ms]
+(pass) claude code adapter > merges .claude.json and settings.json, ignores unrelated keys [0.87ms]
+(pass) codex adapter > reads mcp_servers tables and hashes AGENTS.md [0.79ms]
+(pass) missing and malformed config > empty home yields missing-config hints without errors [0.22ms]
+(pass) missing and malformed config > bad JSON is reported and does not abort the adapter [0.81ms]
+(pass) read-only guards > refuses auth, token, cookie and credential files [0.33ms]
+(pass) read-only guards > the real reader refuses the credential fixture [0.03ms]
+(pass) read-only guards > toml subset rejects malformed input and front matter is tolerant [0.04ms]
+(pass) scan service > a hanging client times out without blocking the others [32.19ms]
+(pass) scan service > all clients failing marks the run failed [20.41ms]
+(pass) scan service > reports config_hash drift between two scans [6.52ms]
+(pass) scan service > results survive only as a summary once memory is dropped [2.64ms]
+
+apps/daemon/test/broker.test.ts:
+[ctxmoor] USING INSECURE FILE KEYCHAIN BACKEND at /var/folders/p_/cfmfh0pj1wqgjwk4jh1r7c2r0000gp/T/ctxmoor-broker-yJJZnM/test-vault (test only)
+(pass) credential broker (file backend) > create returns a test handle and never exposes plaintext [0.29ms]
+(pass) credential broker (file backend) > rotate invalidates the old handle immediately [0.30ms]
+(pass) credential broker (file backend) > list returns handles without plaintext [0.07ms]
+(pass) credential broker (file backend) > revoke deletes the vault entry and blocks resolution [0.25ms]
+(pass) credential broker (file backend) > rejects empty secrets and invalid providers [0.03ms]
+(pass) credential broker (file backend) > missing credentials report a domain error [0.03ms]
+
+packages/core/test/protocol.test.ts:
+(pass) checkCompat > accepts peers with the same protocol and non-ahead schema [0.07ms]
+(pass) checkCompat > rejects protocol versions outside the supported window [0.07ms]
+(pass) checkCompat > rejects a remote schema that is ahead of the local schema [0.03ms]
+(pass) checkCompat > accepts a local schema that is ahead of the remote schema [0.01ms]
+(pass) checkCompat > reports capabilities required by the local peer but missing remotely [0.03ms]
+(pass) checkCompat > only grants capabilities supported by both peers
+
+packages/core/test/schema.test.ts:
+(pass) schema > accepts a valid scanRun row [0.32ms]
+(pass) schema > accepts a valid agentClient row [0.18ms]
+(pass) schema > accepts a valid skillPack row [0.18ms]
+(pass) schema > accepts a valid mcpServer row [0.24ms]
+(pass) schema > accepts a valid credentialBinding row [0.18ms]
+(pass) schema > accepts a valid agentGrant row [0.18ms]
+(pass) schema > accepts a valid toolGrant row [0.13ms]
+(pass) schema > accepts a valid contextPack row [0.24ms]
+(pass) schema > accepts a valid runtimeLease row [0.20ms]
+(pass) schema > accepts a valid activationEvidence row [0.14ms]
+(pass) schema > accepts a valid actionRequest row [0.17ms]
+(pass) schema > accepts a valid auditEvent row [0.15ms]
+(pass) schema > rejects active packs without scopes [0.03ms]
+(pass) schema > rejects uppercase scopes [0.02ms]
+(pass) schema > rejects unknown credential handle prefixes [0.01ms]
+(pass) schema > rejects unknown grant modes [0.01ms]
+
+packages/core/test/policy.test.ts:
+(pass) narrowScopes > accepts equal and child scopes
+(pass) narrowScopes > deduplicates the result
+(pass) narrowScopes > throws when the child widens the parent [0.03ms]
+(pass) narrowScopes > treats prefixes as segment boundaries, not string prefixes
+(pass) narrowScopes > empty child is always allowed [0.03ms]
+(pass) intersectScopes > keeps the narrowest scope of each pair
+(pass) intersectScopes > drops unrelated scopes
+(pass) intersectScopes > returns empty when any set is empty
+(pass) effectiveGrant > allows and returns the five-way intersection [0.03ms]
+(pass) effectiveGrant > denies grant mode deny [0.06ms]
+(pass) effectiveGrant > denies pending or revoked grants [0.01ms]
+(pass) effectiveGrant > denies expired grants using the injected clock
+(pass) effectiveGrant > denies tool grants that widen the parent grant [0.01ms]
+(pass) effectiveGrant > denies an empty credential scope
+(pass) effectiveGrant > denies when policy denies [0.03ms]
+(pass) effectiveGrant > denies when no scope overlaps [0.08ms]
+(pass) effectiveGrant > works without tool or credential steps [0.02ms]
+(pass) grant modes > resolveMode picks the most permissive mode [0.01ms]
+(pass) grant modes > readonly never allows actions, draft allows only G1 [0.02ms]
+(pass) scope visibility for row-level ACL > untagged objects are visible to everyone
+(pass) scope visibility for row-level ACL > tagged objects need a covering grant
+(pass) scope visibility for row-level ACL > coverScope respects segment boundaries
+(pass) classifyAction > G1 for internal reversible actions
+(pass) classifyAction > G2 for rollbackable system writes
+(pass) classifyAction > G3 for external, irreversible or sensitive actions
+
+packages/core/test/authorization.test.ts:
+(pass) toMatrixState > keeps the three grantable modes
+(pass) toMatrixState > collapses deny, missing and expired grants to none [0.01ms]
+(pass) diffScopes > reports equal sets as unchanged [0.01ms]
+(pass) diffScopes > treats narrower scopes as additions, not widening [0.01ms]
+(pass) diffScopes > flags a broader scope as widening
+(pass) diffScopes > reports removed scopes
+(pass) credentialHandleSchema > accepts live and test handles
+(pass) credentialHandleSchema > rejects wrong prefix, length or charset [0.02ms]
+
+packages/core/test/redact.test.ts:
+(pass) redact > masks mainland mobile numbers [0.01ms]
+(pass) redact > masks emails
+(pass) redact > masks bearer tokens
+(pass) redact > masks provider and agent keys
+(pass) redact > masks JWTs
+(pass) redact > masks key=value secrets
+(pass) redact > masks multiple secrets in one string
+(pass) redact > leaves clean text untouched
+(pass) redact > does not mask credential handles (they are not secrets)
+
+packages/auth/src/security.test.ts:
+(pass) verified Polar customer ownership > unverified and anonymous users never query or bind Polar [0.25ms]
+(pass) verified Polar customer ownership > creates a verified individual with the current user external ID, idempotently [0.54ms]
+(pass) verified Polar customer ownership > only a verified owner may claim a legacy empty external ID [0.14ms]
+(pass) verified Polar customer ownership > refuses a customer linked to another user without any write [0.16ms]
+(pass) verified Polar customer ownership > checks all pages and refuses ambiguous matches [0.07ms]
+(pass) verified Polar customer ownership > refuses team-only matches [0.04ms]
+(pass) verified Polar customer ownership > rechecks ownership before a legacy claim [0.13ms]
+(pass) verified Polar customer ownership > canonical external ID is authoritative even after email changes [0.03ms]
+(pass) verified Polar customer ownership > recovers an already-successful create after a lost response [0.08ms]
+(pass) Better Auth registration, verification hooks and billing guard > password sign-up and sign-in remain available without verification or SMTP [76.29ms]
+(pass) Better Auth registration, verification hooks and billing guard > unverified sessions receive 403 on every installed billing API before Polar [38.26ms]
+(pass) Better Auth registration, verification hooks and billing guard > missing and expired sessions cannot access billing [36.48ms]
+(pass) Better Auth registration, verification hooks and billing guard > verified legacy sessions ensure a customer before billing [35.60ms]
+(pass) Better Auth registration, verification hooks and billing guard > registration hook only provisions verified OAuth users; verification hook also provisions [0.61ms]
+(pass) Better Auth registration, verification hooks and billing guard > verification endpoint awaits real sender callback and verified-email success provisions Polar [37.60ms]
+(pass) Better Auth registration, verification hooks and billing guard > verification endpoint returns a visible failure if SMTP is absent [33.14ms]
+(pass) SMTP verification sender > missing or invalid SMTP fails at send time, not construction [0.14ms]
+(pass) SMTP verification sender > awaits SMTP acceptance and sends only a plain-text verification link with mandatory TLS [0.12ms]
+(pass) SMTP verification sender > port 465 uses implicit TLS and transport failures expose no credentials or token [0.05ms]
+(pass) SMTP verification sender > SMTP recipient rejection is not reported as success [0.04ms]
+
+packages/auth/src/webhook-delivery.test.ts:
+(pass) auth server awaited analytics delivery > order_paid awaits SDK HTTP send and preserves event fields [4.11ms]
+(pass) auth server awaited analytics delivery > subscription_active awaits SDK HTTP send and preserves event fields [0.28ms]
+(pass) auth server awaited analytics delivery > subscription_canceled awaits SDK HTTP send and preserves event fields [0.20ms]
+(pass) auth server awaited analytics delivery > subscription_revoked awaits SDK HTTP send and preserves event fields [0.21ms]
+(pass) auth server awaited analytics delivery > SDK-reported HTTP delivery failure rejects rather than falsely succeeding [0.37ms]
+(pass) auth server awaited analytics delivery > a 2xx per-event drop is also a delivery failure [0.20ms]
+polar webhook received: order.paid
+(pass) auth server awaited analytics delivery > signed webhook cannot return 200 until analytics sending completes [2.16ms]
+polar webhook received: order.paid
+2026-12-06T10:08:40.479Z ERROR [Better Auth]: Polar webhook failed. Error: Analytics event delivery failed
+(pass) auth server awaited analytics delivery > signed webhook returns 500 when SDK reports delivery failure, allowing retries [0.82ms]
+(pass) auth server awaited analytics delivery > concurrent capture errors are correlated to their own event UUID [0.41ms]
+(pass) main server awaited analytics delivery > order_paid awaits SDK HTTP send and preserves event fields [0.21ms]
+(pass) main server awaited analytics delivery > subscription_active awaits SDK HTTP send and preserves event fields [0.22ms]
+(pass) main server awaited analytics delivery > subscription_canceled awaits SDK HTTP send and preserves event fields [0.25ms]
+(pass) main server awaited analytics delivery > subscription_revoked awaits SDK HTTP send and preserves event fields [0.17ms]
+(pass) main server awaited analytics delivery > SDK-reported HTTP delivery failure rejects rather than falsely succeeding [0.16ms]
+(pass) main server awaited analytics delivery > a 2xx per-event drop is also a delivery failure [0.11ms]
+(pass) main server awaited analytics delivery > signed webhook cannot return 200 until analytics sending completes [0.92ms]
+2026-12-06T10:08:40.482Z ERROR [Better Auth]: Polar webhook failed. Error: Analytics event delivery failed
+(pass) main server awaited analytics delivery > signed webhook returns 500 when SDK reports delivery failure, allowing retries [0.75ms]
+(pass) main server awaited analytics delivery > concurrent capture errors are correlated to their own event UUID [0.29ms]
+
+packages/db/src/db.test.ts:
+(pass) incremental migration and ownership schema > keeps the applied initial SQL and snapshot byte-for-byte [0.07ms]
+(pass) incremental migration and ownership schema > contains all five admin columns with their existing contracts [0.04ms]
+(pass) incremental migration and ownership schema > adds a nullable Todo owner without assigning or deleting old rows [0.28ms]
+(pass) incremental migration and ownership schema > has AI timestamps, ownership cascade and the three required indexes [0.23ms]
+(pass) local pg resolver > imports do not replace global DNS or change result order
+(pass) local pg resolver > preserves numeric family 6 and options for ordinary hostnames [0.26ms]
+(pass) local pg resolver > pg invokes a fresh stream factory whose connect receives the local lookup [0.95ms]
+(pass) local pg resolver > the explicit opt-out uses pg's native stream [0.04ms]
+(pass) local pg resolver > node-postgres migration errors still close the locally configured pool [0.54ms]
+(pass) database URL validation > accepts either URL and chooses pooled for runtime, unpooled for migrations [0.05ms]
+(pass) database URL validation > rejects absent or invalid URLs before constructing a pool [0.25ms]
+(pass) database URL validation > Drizzle config entry validates postgresql://test:test@localhost:5432/ctxmoor_offline /  [76.48ms]
+(pass) database URL validation > Drizzle config entry validates  / postgres://test:test@localhost:5433/ctxmoor_offline [71.19ms]
+(pass) database URL validation > Drizzle config entry validates  /  [71.12ms]
+(pass) database URL validation > Drizzle config entry validates file:/data/local.db /  [70.54ms]
+(pass) database URL validation > Varlock allows either URL alone without weakening the server schema [139.21ms]
 
 apps/web/src/utils/review-regressions.test.ts:
-(pass) safeNext > preserves next and normalizes same-origin paths, queries and fragments [0.16ms]
-(pass) safeNext > rejects external, backslash, control and normalized protocol-relative targets [0.06ms]
-(pass) private query cache > isolates billing, users and stats by identity [0.78ms]
-(pass) private query cache > production admin queries and invalidations include the current identity [13.29ms]
-(pass) private query cache > cancels before clearing queries and mutations; late requests cannot refill [0.97ms]
-(pass) private query cache > cleanup waits for cancellation before dropping the cache [0.07ms]
-(pass) private query cache > successful sign-out waits for cleanup before navigating [15.93ms]
-(pass) admin pagination and menu > does not reset a newly requested page while loading, refetching or using placeholders [0.04ms]
-(pass) admin pagination and menu > corrects only from a successful real result for the current page [0.02ms]
-(pass) admin pagination and menu > production GroupLabels and menu items have a Base UI Group ancestor [4.73ms]
-(pass) billing and email verification results > handleCheckout: success [5.75ms]
-(pass) billing and email verification results > handleCheckout: returned-error [2.71ms]
-(pass) billing and email verification results > handleCheckout: thrown-error [2.37ms]
-(pass) billing and email verification results > handleCheckout: unverified [2.51ms]
-(pass) billing and email verification results > handlePortal: success [2.25ms]
-(pass) billing and email verification results > handlePortal: returned-error [2.25ms]
-(pass) billing and email verification results > handlePortal: thrown-error [1.85ms]
-(pass) billing and email verification results > handlePortal: unverified [1.85ms]
-(pass) billing and email verification results > returned errors without messages use the action fallback [0.06ms]
-(pass) billing and email verification results > resend uses the account email and same-origin settings callback and reports SMTP errors [13.72ms]
-(pass) billing and email verification results > billing production query and buttons are verification-gated and identity-keyed [0.78ms]
-(pass) AI input and installed SDK contract > Enter submits, Shift+Enter and IME composition do not [1.97ms]
-(pass) AI input and installed SDK contract > actual transport includes credentials; SDK exposes error, retry and clearError offline [3.15ms]
+(pass) safeNext > preserves next and normalizes same-origin paths, queries and fragments [0.36ms]
+(pass) safeNext > rejects external, backslash, control and normalized protocol-relative targets [0.04ms]
+(pass) private query cache > isolates billing, users and stats by identity [0.66ms]
+(pass) private query cache > production admin queries and invalidations include the current identity [11.39ms]
+(pass) private query cache > cancels before clearing queries and mutations; late requests cannot refill [0.81ms]
+(pass) private query cache > cleanup waits for cancellation before dropping the cache [0.06ms]
+(pass) private query cache > successful sign-out waits for cleanup before navigating [11.77ms]
+(pass) admin pagination and menu > does not reset a newly requested page while loading, refetching or using placeholders [0.05ms]
+(pass) admin pagination and menu > corrects only from a successful real result for the current page [0.01ms]
+(pass) admin pagination and menu > production GroupLabels and menu items have a Base UI Group ancestor [3.45ms]
+(pass) billing and email verification results > handleCheckout: success [5.63ms]
+(pass) billing and email verification results > handleCheckout: returned-error [2.18ms]
+(pass) billing and email verification results > handleCheckout: thrown-error [1.72ms]
+(pass) billing and email verification results > handleCheckout: unverified [1.78ms]
+(pass) billing and email verification results > handlePortal: success [1.85ms]
+(pass) billing and email verification results > handlePortal: returned-error [1.29ms]
+(pass) billing and email verification results > handlePortal: thrown-error [1.16ms]
+(pass) billing and email verification results > handlePortal: unverified [1.05ms]
+(pass) billing and email verification results > returned errors without messages use the action fallback [0.03ms]
+(pass) billing and email verification results > resend uses the account email and same-origin settings callback and reports SMTP errors [10.45ms]
+(pass) billing and email verification results > billing production query and buttons are verification-gated and identity-keyed [1.23ms]
+(pass) AI input and installed SDK contract > Enter submits, Shift+Enter and IME composition do not [2.92ms]
+(pass) AI input and installed SDK contract > actual transport includes credentials; SDK exposes error, retry and clearError offline [2.58ms]
 
 apps/web/src/lib/settings-sections.test.ts:
-(pass) settings section search > returns every section for an empty query [0.05ms]
-(pass) settings section search > matches English keywords and titles [0.13ms]
+(pass) settings section search > returns every section for an empty query [0.03ms]
+(pass) settings section search > matches English keywords and titles [0.05ms]
 (pass) settings section search > matches Chinese keywords [0.03ms]
-(pass) settings section search > is case-insensitive and searches descriptions [0.01ms]
-(pass) settings section search > returns an empty list when nothing matches
+(pass) settings section search > is case-insensitive and searches descriptions
+(pass) settings section search > returns an empty list when nothing matches [0.01ms]
 
 apps/daemon/src/auth/owner.test.ts:
-(pass) OwnerAuthService (in-memory SQLite only) > resolveSession calls the trusted verifier with the original headers and strips extra fields [0.52ms]
-(pass) OwnerAuthService (in-memory SQLite only) > Agent/Owner tokens cannot replace a Better Auth human session, even after binding [0.66ms]
-(pass) OwnerAuthService (in-memory SQLite only) > null or forged sessions cannot access status, ownership, or binding [0.32ms]
-(pass) OwnerAuthService (in-memory SQLite only) > sessions verified by a different service must be resolved again [0.16ms]
-(pass) OwnerAuthService (in-memory SQLite only) > authenticated unbound status is minimal and does not reveal local confirmation [0.30ms]
-(pass) OwnerAuthService (in-memory SQLite only) > production confirmation is random, local-only, and read once [0.16ms]
-(pass) OwnerAuthService (in-memory SQLite only) > wrong confirmation denies and audits without consuming the valid code [0.28ms]
-(pass) OwnerAuthService (in-memory SQLite only) > default confirmation expiry is exactly five minutes: 299999 ms [0.22ms]
-(pass) OwnerAuthService (in-memory SQLite only) > default confirmation expiry is exactly five minutes: 300000 ms [0.17ms]
-(pass) OwnerAuthService (in-memory SQLite only) > default confirmation expiry is exactly five minutes: 300001 ms [0.16ms]
-(pass) OwnerAuthService (in-memory SQLite only) > expired verified human session cannot bind or authorize even with correct confirmation [0.20ms]
-(pass) OwnerAuthService (in-memory SQLite only) > first bind uses verified user, atomically stores singleton and safe append-only audit [0.38ms]
-(pass) OwnerAuthService (in-memory SQLite only) > same verified owner bind is idempotent without confirmation or timestamp updates [0.27ms]
-(pass) OwnerAuthService (in-memory SQLite only) > different human permanently denied, fresh local confirmation never permits rebind [0.35ms]
-(pass) OwnerAuthService (in-memory SQLite only) > audit failure rolls back binding and leaves confirmation available for retry [0.33ms]
-(pass) OwnerAuthService (in-memory SQLite only) > competing first bindings across service instances allow only one user [0.32ms]
-(pass) OwnerAuthService (in-memory SQLite only) > persisted owner authorizes only a newly verified session for that same human [0.20ms]
-(pass) OwnerAuthService (in-memory SQLite only) > malformed verifier result is not trusted: {"userId":"","sessionId":"session","expiresAt":1796126400001} [0.13ms]
-(pass) OwnerAuthService (in-memory SQLite only) > malformed verifier result is not trusted: {"userId":"human","sessionId":"","expiresAt":1796126400001} [0.09ms]
-(pass) OwnerAuthService (in-memory SQLite only) > malformed verifier result is not trusted: {"userId":"human","sessionId":"session","expiresAt":1796126400000} [0.09ms]
-(pass) OwnerAuthService (in-memory SQLite only) > malformed verifier result is not trusted: {"userId":"human","sessionId":"session","expiresAt":null} [0.09ms]
-(pass) OwnerAuthService (in-memory SQLite only) > verifier outages are sanitized and cannot change binding [0.16ms]
+(pass) OwnerAuthService (in-memory SQLite only) > resolveSession calls the trusted verifier with the original headers and strips extra fields [0.41ms]
+(pass) OwnerAuthService (in-memory SQLite only) > Agent/Owner tokens cannot replace a Better Auth human session, even after binding [0.59ms]
+(pass) OwnerAuthService (in-memory SQLite only) > null or forged sessions cannot access status, ownership, or binding [0.25ms]
+(pass) OwnerAuthService (in-memory SQLite only) > sessions verified by a different service must be resolved again [0.12ms]
+(pass) OwnerAuthService (in-memory SQLite only) > authenticated unbound status is minimal and does not reveal local confirmation [0.27ms]
+(pass) OwnerAuthService (in-memory SQLite only) > production confirmation is random, local-only, and read once [0.12ms]
+(pass) OwnerAuthService (in-memory SQLite only) > wrong confirmation denies and audits without consuming the valid code [0.22ms]
+(pass) OwnerAuthService (in-memory SQLite only) > default confirmation expiry is exactly five minutes: 299999 ms [0.25ms]
+(pass) OwnerAuthService (in-memory SQLite only) > default confirmation expiry is exactly five minutes: 300000 ms [0.22ms]
+(pass) OwnerAuthService (in-memory SQLite only) > default confirmation expiry is exactly five minutes: 300001 ms [0.17ms]
+(pass) OwnerAuthService (in-memory SQLite only) > expired verified human session cannot bind or authorize even with correct confirmation [0.18ms]
+(pass) OwnerAuthService (in-memory SQLite only) > first bind uses verified user, atomically stores singleton and safe append-only audit [0.34ms]
+(pass) OwnerAuthService (in-memory SQLite only) > same verified owner bind is idempotent without confirmation or timestamp updates [0.25ms]
+(pass) OwnerAuthService (in-memory SQLite only) > different human permanently denied, fresh local confirmation never permits rebind [0.34ms]
+(pass) OwnerAuthService (in-memory SQLite only) > audit failure rolls back binding and leaves confirmation available for retry [0.28ms]
+(pass) OwnerAuthService (in-memory SQLite only) > competing first bindings across service instances allow only one user [0.25ms]
+(pass) OwnerAuthService (in-memory SQLite only) > persisted owner authorizes only a newly verified session for that same human [0.17ms]
+(pass) OwnerAuthService (in-memory SQLite only) > malformed verifier result is not trusted: {"userId":"","sessionId":"session","expiresAt":1796126400001} [0.11ms]
+(pass) OwnerAuthService (in-memory SQLite only) > malformed verifier result is not trusted: {"userId":"human","sessionId":"","expiresAt":1796126400001} [0.08ms]
+(pass) OwnerAuthService (in-memory SQLite only) > malformed verifier result is not trusted: {"userId":"human","sessionId":"session","expiresAt":1796126400000} [0.07ms]
+(pass) OwnerAuthService (in-memory SQLite only) > malformed verifier result is not trusted: {"userId":"human","sessionId":"session","expiresAt":null} [0.07ms]
+(pass) OwnerAuthService (in-memory SQLite only) > verifier outages are sanitized and cannot change binding [0.12ms]
+
+apps/daemon/src/auth/proxy.test.ts:
+(pass) createAuthProxy > uses the configured identity request timeout [0.20ms]
+(pass) createAuthProxy > returns a generic 503 when identity requests abort [30.98ms]
 
 apps/daemon/src/auth/session.test.ts:
-(pass) createSessionVerifier (fake fetch only) > non-session headers never fetch or authenticate: {} [0.08ms]
-(pass) createSessionVerifier (fake fetch only) > non-session headers never fetch or authenticate: {"authorization":"Bearer synthetic-agent-token"} [0.01ms]
+(pass) createSessionVerifier (fake fetch only) > non-session headers never fetch or authenticate: {} [0.05ms]
+(pass) createSessionVerifier (fake fetch only) > non-session headers never fetch or authenticate: {"authorization":"Bearer synthetic-agent-token"}
 (pass) createSessionVerifier (fake fetch only) > non-session headers never fetch or authenticate: {"authorization":"Owner synthetic-owner-token","x-owner-token":"synthetic-owner-token"}
 (pass) createSessionVerifier (fake fetch only) > non-session headers never fetch or authenticate: {"x-agent-token":"synthetic-agent-token"}
-(pass) createSessionVerifier (fake fetch only) > non-session headers never fetch or authenticate: {"cookie":""}
-(pass) createSessionVerifier (fake fetch only) > non-session headers never fetch or authenticate: {"cookie":"business=synthetic-business; better-auth.session_data=synthetic-cache"} [0.02ms]
+(pass) createSessionVerifier (fake fetch only) > non-session headers never fetch or authenticate: {"cookie":""} [0.03ms]
+(pass) createSessionVerifier (fake fetch only) > non-session headers never fetch or authenticate: {"cookie":"business=synthetic-business; better-auth.session_data=synthetic-cache"} [0.03ms]
 (pass) createSessionVerifier (fake fetch only) > non-session headers never fetch or authenticate: {"cookie":"better-auth.session_token= "}
-(pass) createSessionVerifier (fake fetch only) > fixed GET endpoint, no cache or redirects, only session cookies forwarded [0.21ms]
-(pass) createSessionVerifier (fake fetch only) > upstream null and 401 return null without exposing or parsing 401 body [0.09ms]
-(pass) createSessionVerifier (fake fetch only) > upstream 403 is an authentication failure [0.14ms]
+(pass) createSessionVerifier (fake fetch only) > fixed GET endpoint, no cache or redirects, only session cookies forwarded [0.30ms]
+(pass) createSessionVerifier (fake fetch only) > upstream null and 401 return null without exposing or parsing 401 body [0.07ms]
+(pass) createSessionVerifier (fake fetch only) > upstream 403 is an authentication failure [0.12ms]
 (pass) createSessionVerifier (fake fetch only) > upstream 404 is an authentication failure [0.02ms]
-(pass) createSessionVerifier (fake fetch only) > upstream 429 is an authentication failure [0.02ms]
-(pass) createSessionVerifier (fake fetch only) > upstream 204 fails closed [0.05ms]
-(pass) createSessionVerifier (fake fetch only) > upstream 301 fails closed [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > upstream 302 fails closed [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > upstream 307 fails closed [0.01ms]
+(pass) createSessionVerifier (fake fetch only) > upstream 429 is an authentication failure [0.01ms]
+(pass) createSessionVerifier (fake fetch only) > upstream 204 fails closed [0.07ms]
+(pass) createSessionVerifier (fake fetch only) > upstream 301 fails closed
+(pass) createSessionVerifier (fake fetch only) > upstream 302 fails closed
+(pass) createSessionVerifier (fake fetch only) > upstream 307 fails closed
 (pass) createSessionVerifier (fake fetch only) > upstream 500 fails closed
-(pass) createSessionVerifier (fake fetch only) > upstream 502 fails closed [0.01ms]
+(pass) createSessionVerifier (fake fetch only) > upstream 502 fails closed
 (pass) createSessionVerifier (fake fetch only) > upstream 503 fails closed
-(pass) createSessionVerifier (fake fetch only) > even an unexpected followed redirect fails closed [0.06ms]
-(pass) createSessionVerifier (fake fetch only) > invalid JSON is sanitized: synthetic-not-json [0.04ms]
-(pass) createSessionVerifier (fake fetch only) > invalid JSON is sanitized: {"synthetic-secret": [0.01ms]
+(pass) createSessionVerifier (fake fetch only) > even an unexpected followed redirect fails closed [0.07ms]
+(pass) createSessionVerifier (fake fetch only) > invalid JSON is sanitized: synthetic-not-json [0.10ms]
+(pass) createSessionVerifier (fake fetch only) > invalid JSON is sanitized: {"synthetic-secret": [0.03ms]
 (pass) createSessionVerifier (fake fetch only) > invalid JSON is sanitized: undefined
 (pass) createSessionVerifier (fake fetch only) > invalid envelope fails closed: {"body":[]} [0.03ms]
-(pass) createSessionVerifier (fake fetch only) > invalid envelope fails closed: {"body":{}} [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > invalid envelope fails closed: {"body":"synthetic-json-string"} [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > invalid envelope fails closed: {"body":{"user":null,"session":{}}} [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > invalid envelope fails closed: {"body":{"user":{},"session":[]}} [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > invalid user ID rejected: "" [0.04ms]
-(pass) createSessionVerifier (fake fetch only) > invalid user ID rejected: " " [0.02ms]
-(pass) createSessionVerifier (fake fetch only) > invalid user ID rejected: " human-1" [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > invalid user ID rejected: 123 [0.02ms]
-(pass) createSessionVerifier (fake fetch only) > invalid user ID rejected: null [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > invalid session ID rejected: "" [0.03ms]
-(pass) createSessionVerifier (fake fetch only) > invalid session ID rejected: " " [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > invalid session ID rejected: " session-1" [0.01ms]
+(pass) createSessionVerifier (fake fetch only) > invalid envelope fails closed: {"body":{}}
+(pass) createSessionVerifier (fake fetch only) > invalid envelope fails closed: {"body":"synthetic-json-string"}
+(pass) createSessionVerifier (fake fetch only) > invalid envelope fails closed: {"body":{"user":null,"session":{}}}
+(pass) createSessionVerifier (fake fetch only) > invalid envelope fails closed: {"body":{"user":{},"session":[]}}
+(pass) createSessionVerifier (fake fetch only) > invalid user ID rejected: "" [0.03ms]
+(pass) createSessionVerifier (fake fetch only) > invalid user ID rejected: " " [0.01ms]
+(pass) createSessionVerifier (fake fetch only) > invalid user ID rejected: " human-1"
+(pass) createSessionVerifier (fake fetch only) > invalid user ID rejected: 123 [0.10ms]
+(pass) createSessionVerifier (fake fetch only) > invalid user ID rejected: null [0.05ms]
+(pass) createSessionVerifier (fake fetch only) > invalid session ID rejected: "" [0.05ms]
+(pass) createSessionVerifier (fake fetch only) > invalid session ID rejected: " " [0.02ms]
+(pass) createSessionVerifier (fake fetch only) > invalid session ID rejected: " session-1" [0.02ms]
 (pass) createSessionVerifier (fake fetch only) > invalid session ID rejected: 123 [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > invalid session ID rejected: null [0.02ms]
+(pass) createSessionVerifier (fake fetch only) > invalid session ID rejected: null
 (pass) createSessionVerifier (fake fetch only) > session.userId must equal user.id: "other-human" [0.03ms]
 (pass) createSessionVerifier (fake fetch only) > session.userId must equal user.id: "" [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > session.userId must equal user.id: 123 [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > session.userId must equal user.id: null [0.02ms]
+(pass) createSessionVerifier (fake fetch only) > session.userId must equal user.id: 123
+(pass) createSessionVerifier (fake fetch only) > session.userId must equal user.id: null
 (pass) createSessionVerifier (fake fetch only) > banned or malformed ban flag rejected: true [0.03ms]
 (pass) createSessionVerifier (fake fetch only) > banned or malformed ban flag rejected: "false" [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > banned or malformed ban flag rejected: "true" [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > banned or malformed ban flag rejected: 0
-(pass) createSessionVerifier (fake fetch only) > banned or malformed ban flag rejected: {} [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > unbanned users accepted: false [0.05ms]
+(pass) createSessionVerifier (fake fetch only) > banned or malformed ban flag rejected: "true" [0.06ms]
+(pass) createSessionVerifier (fake fetch only) > banned or malformed ban flag rejected: 0 [0.06ms]
+(pass) createSessionVerifier (fake fetch only) > banned or malformed ban flag rejected: {} [0.03ms]
+(pass) createSessionVerifier (fake fetch only) > unbanned users accepted: false [0.14ms]
 (pass) createSessionVerifier (fake fetch only) > unbanned users accepted: null [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > unbanned users accepted:  [0.01ms]
+(pass) createSessionVerifier (fake fetch only) > unbanned users accepted:
 (pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: "2026-12-01T12:00:00.000Z" [0.03ms]
-(pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: "2026-12-01T11:59:59.999Z" [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: "2026-02-30T13:00:00.000Z" [0.01ms]
+(pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: "2026-12-01T11:59:59.999Z"
+(pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: "2026-02-30T13:00:00.000Z"
 (pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: "2026-12-01T25:00:00.000Z" [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: "2026-12-01T13:00:00+99:00" [0.03ms]
-(pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: "2026-12-01" [0.01ms]
+(pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: "2026-12-01T13:00:00+99:00" [0.04ms]
+(pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: "2026-12-01" [0.02ms]
 (pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: "December 1, 2026 13:00 UTC" [0.01ms]
 (pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: "2026-12-01T13:00:00"
 (pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: 1234567890000 [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: null [0.02ms]
-(pass) createSessionVerifier (fake fetch only) > valid ISO expiration accepted: 2026-12-01T13:00:00Z [0.04ms]
+(pass) createSessionVerifier (fake fetch only) > invalid or expired ISO expiration rejected: null
+(pass) createSessionVerifier (fake fetch only) > valid ISO expiration accepted: 2026-12-01T13:00:00Z [0.03ms]
 (pass) createSessionVerifier (fake fetch only) > valid ISO expiration accepted: 2026-12-01T13:00:00.1Z
-(pass) createSessionVerifier (fake fetch only) > valid ISO expiration accepted: 2026-12-01T15:00:00+02:00 [0.01ms]
+(pass) createSessionVerifier (fake fetch only) > valid ISO expiration accepted: 2026-12-01T15:00:00+02:00
 (pass) createSessionVerifier (fake fetch only) > valid ISO expiration accepted: 2026-12-01T08:00:00-05:00
 (pass) createSessionVerifier (fake fetch only) > valid ISO expiration accepted: 2028-02-29T13:00:00.000Z
-(pass) createSessionVerifier (fake fetch only) > checks expiry after the fetch rather than trusting request-start time [0.05ms]
-(pass) createSessionVerifier (fake fetch only) > network failure details never escape [0.04ms]
-(pass) createSessionVerifier (fake fetch only) > bounded timeout covers stalled fetch even if fake ignores abort [11.97ms]
-(pass) createSessionVerifier (fake fetch only) > bounded timeout covers stalled json even if fake ignores abort [10.37ms]
-(pass) createSessionVerifier (fake fetch only) > unsafe configured URL rejected: not-a-url [0.17ms]
-(pass) createSessionVerifier (fake fetch only) > unsafe configured URL rejected: file:///synthetic/path [0.02ms]
-(pass) createSessionVerifier (fake fetch only) > unsafe configured URL rejected: https://synthetic-user:synthetic-secret@auth.invalid [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > unsafe configured URL rejected: http://auth.invalid [0.01ms]
-(pass) createSessionVerifier (fake fetch only) > timeout must be finite and bounded: 0 [0.05ms]
+(pass) createSessionVerifier (fake fetch only) > checks expiry after the fetch rather than trusting request-start time [0.04ms]
+(pass) createSessionVerifier (fake fetch only) > network failure details never escape [0.03ms]
+(pass) createSessionVerifier (fake fetch only) > bounded timeout covers stalled fetch even if fake ignores abort [12.07ms]
+(pass) createSessionVerifier (fake fetch only) > bounded timeout covers stalled json even if fake ignores abort [12.03ms]
+(pass) createSessionVerifier (fake fetch only) > unsafe configured URL rejected: not-a-url [0.02ms]
+(pass) createSessionVerifier (fake fetch only) > unsafe configured URL rejected: file:///synthetic/path
+(pass) createSessionVerifier (fake fetch only) > unsafe configured URL rejected: https://synthetic-user:synthetic-secret@auth.invalid
+(pass) createSessionVerifier (fake fetch only) > unsafe configured URL rejected: http://auth.invalid
+(pass) createSessionVerifier (fake fetch only) > timeout must be finite and bounded: 0 [0.01ms]
 (pass) createSessionVerifier (fake fetch only) > timeout must be finite and bounded: -1
 (pass) createSessionVerifier (fake fetch only) > timeout must be finite and bounded: null
 (pass) createSessionVerifier (fake fetch only) > timeout must be finite and bounded: null
 (pass) createSessionVerifier (fake fetch only) > timeout must be finite and bounded: 30001
 
-apps/daemon/src/mcp/gateway.test.ts:
-(pass) M1 real SDK stateless gateway > Owner-only platform registration is evaluated, idempotent, immutable and does not grant Agents [14.74ms]
-(pass) M1 real SDK stateless gateway > five tools close the real Registry/Eval/OwnerGrant/activePack/key workflow [29.97ms]
-(pass) M1 real SDK stateless gateway > initialization and repeated/concurrent requests use distinct transports [26.41ms]
-(pass) M1 real SDK stateless gateway > key alone, absent platform, missing ToolGrant and expired platform all deny [37.73ms]
-(pass) M1 real SDK stateless gateway > new Agents default to no tool authority and ungranted credential metadata remains hidden [20.57ms]
-(pass) M1 real SDK stateless gateway > platform tool scopes filter search targets and gate Pack/Capability/Action IDs [20.45ms]
-(pass) M1 real SDK stateless gateway > target consumption requires a current evaluated Grant and matching ToolGrant [26.34ms]
-(pass) M1 real SDK stateless gateway > expired target, revoked Pack, changed preview and paused Agent reject [20.39ms]
-(pass) M1 real SDK stateless gateway > shared Packs and Action status never expose another Agent's authorization [20.90ms]
-(pass) M1 real SDK stateless gateway > Lease issuance needs no prior Lease and only returns its token to the bound Agent [19.58ms]
-(pass) M1 real SDK stateless gateway > explicit task scopes/refs create only authorized capability Packs; incomplete/widened input rejects [22.44ms]
-(pass) M1 real SDK stateless gateway > M1 management requests need no target consumption Grant; external/business writes never dispatch [17.75ms]
-(pass) M1 real SDK stateless gateway > ID/Scope/budget boundaries reject and never accept caller agentId [19.62ms]
-(pass) M1 real SDK stateless gateway > authentication rejects cookies, Owner tokens, partial Bearer prefixes and absent binding without echo [15.06ms]
-(pass) M1 real SDK stateless gateway > identity revocation/rekey during body consumption also blocks initialization and dispatch [13.40ms]
-(pass) M1 real SDK stateless gateway > only loopback Host and matching origin are accepted; errors do not echo header tokens [11.00ms]
-(pass) M1 real SDK stateless gateway > body bound, batch refusal and unsafe protocol/request identifiers are generic [11.87ms]
-(pass) M1 real SDK stateless gateway > 60 requests per principal per minute and a lower injectable limit; token rotation cannot reset personal rate [61.35ms]
-(pass) M1 real SDK stateless gateway > personal principals list only read tools and intersect Pack/resource scopes without Lease or grant disclosure [20.08ms]
-(pass) M1 real SDK stateless gateway > personal wrong resource/user binding, stale Pack and unrelated Action scopes deny [19.67ms]
-(pass) M1 real SDK stateless gateway > personal action status is Scope-filtered and never exposes another Agent's grants or hashes [16.29ms]
-(pass) M1 real SDK stateless gateway > pre-dispatch Audit/Evidence failure refuses without creating Actions/Packs/Leases [17.56ms]
-(pass) M1 real SDK stateless gateway > terminal audit failure rolls back dispatched writes; denial evidence has no raw token [16.62ms]
-(pass) M1 real SDK stateless gateway > activation evidence write failure also blocks dispatch [13.69ms]
+packages/api/src/routers/todo.test.ts:
+(pass) Todo authorization > all operations reject anonymous callers before accessing the database [0.19ms]
+(pass) Todo authorization > queries require the authenticated owner, hiding unassigned legacy rows [0.17ms]
+(pass) Todo authorization > new rows use the session owner and ignore an injected owner [0.23ms]
+(pass) Todo authorization > updates and deletes require both record ID and authenticated owner [0.42ms]
+(pass) Todo authorization > rejects empty text and invalid record IDs [0.24ms]
 
-apps/daemon/src/db/history.test.ts:
-(pass) migration history verification > rejects wrong hashes without repairing or changing the database [11.16ms]
-(pass) migration history verification > rejects unknown or reordered migration names [5.70ms]
-(pass) migration history verification > rejects future history [4.83ms]
-(pass) migration history verification > rejects untracked schema changes and missing guards [6.42ms]
-(pass) migration history verification > rejects missing business tables [5.38ms]
-(pass) migration history verification > rejects missing audit protection [6.09ms]
-(pass) migration history verification > upgrades a valid migration prefix and keeps existing data [15.30ms]
-(pass) migration history verification > opening future data does not write headers or change its bytes [20.85ms]
-
-apps/daemon/src/db/db.test.ts:
-(pass) M1 SQLite schema > migrates twelve foundation tables plus owner identity and personal tokens [5.89ms]
-(pass) M1 SQLite schema > repeated migration preserves rows and migration history [7.59ms]
-(pass) M1 SQLite schema > rejects plaintext Agent keys and stores only hashes [4.46ms]
-(pass) M1 SQLite schema > credential records contain metadata, not credential value columns [3.97ms]
-(pass) M1 SQLite schema > grants default to deny and require an existing Agent [4.32ms]
-(pass) M1 SQLite schema > validates enum, JSON and positive version constraints [6.87ms]
-(pass) M1 SQLite schema > rejects duplicate capability versions and changes to versioned content [4.13ms]
-(pass) M1 SQLite schema > rejects an empty task and active packs without a preview and authority [4.11ms]
-(pass) M1 SQLite schema > enforces action request idempotency [4.83ms]
-(pass) M1 SQLite schema > audit and activation evidence cannot be updated, deleted or replaced [4.66ms]
-(pass) local database file safety > creates private database files and uses WAL [23.72ms]
-(pass) local database file safety > does not alter an existing unrelated database [7.89ms]
-(pass) local database file safety > rejects a symbolic link to another database [6.02ms]
-
-apps/daemon/src/db/invariants.test.ts:
-(pass) history cannot be rewritten through replacement > enables recursive guards for implicit replacement deletes [6.08ms]
-(pass) history cannot be rewritten through replacement > audit and activation rowid replacement cannot erase another ID [4.54ms]
-(pass) history cannot be rewritten through replacement > text primary keys require identifiers for inserts and updates [3.89ms]
-(pass) history cannot be rewritten through replacement > capability versions cannot be deleted or replaced [4.32ms]
-
-apps/daemon/src/services/agents.test.ts:
-(pass) Agent key lifecycle > registers Core Agent fields and only metadata, never accesses configPath [7.34ms]
-(pass) Agent key lifecycle > one-time key response stores bare SHA-256 and never returns it from DTOs or audits [5.71ms]
-(pass) Agent key lifecycle > pause invalidates only own leases, preserves key and resume does not revive old leases [8.30ms]
-(pass) Agent key lifecycle > key revoke cannot be undone by resume and affects no other Agent [6.82ms]
-(pass) Agent key lifecycle > rotation rejects the old key and only invalidates the rotating Agent's leases [7.50ms]
-(pass) Agent key lifecycle > failed resume remains paused and cannot revive a revoked key or lease [7.39ms]
-(pass) Agent key lifecycle > audit failure rolls back registration, key rotation, status, revoke and related leases [8.37ms]
-
-apps/daemon/src/services/audit.test.ts:
-(pass) append-only privacy-safe audit > bare result and actual kind; activation evidence requires both taskId and packId [6.04ms]
-(pass) append-only privacy-safe audit > drops secret keys and free bodies recursively, including personal and agent tokens [4.54ms]
-(pass) append-only privacy-safe audit > query/replay/stats are strictly read-only and chronological, with no duplicated kind counts [6.20ms]
-(pass) append-only privacy-safe audit > per-kind task metrics deduplicate repeated events for the same task [5.65ms]
-(pass) append-only privacy-safe audit > unlinked historical evidence counts actual kind, not storage sizes or result prefixes [4.89ms]
-(pass) append-only privacy-safe audit > audit failure rolls back the already inserted evidence and throws without sensitive error content [4.64ms]
-
-apps/daemon/src/services/leases.test.ts:
-(pass) live nontransferable leases > real Registry evaluation and Owner Grant services close the synthetic runtime workflow [8.58ms]
-(pass) live nontransferable leases > only active matching previews and active Agents can issue, without a prior lease [7.35ms]
-(pass) live nontransferable leases > hash-only storage, safe DTOs and cross-Agent rejection do not revoke the victim [6.21ms]
-(pass) live nontransferable leases > TTL clamps to activation deadline and grant expiry; boundaries deny with evidence [7.09ms]
-(pass) live nontransferable leases > default TTL is thirty minutes and max is twenty-four hours [7.57ms]
-(pass) live nontransferable leases > grant version changes reject only the affected Agent and prevent stale-preview issue [7.93ms]
-(pass) live nontransferable leases > current scopes, revocation and Pack revision are checked on every use [7.19ms]
-(pass) live nontransferable leases > MCP tool and credential versions are bound; TTL observes both expiries [7.60ms]
-(pass) live nontransferable leases > tampering with active preview confirmation or widening stored scopes denies with evidence [8.18ms]
-(pass) live nontransferable leases > Pack revoke atomically revokes its leases; unrelated Packs remain usable [6.96ms]
-(pass) live nontransferable leases > audit failure rolls back issue, revoke, use and denial invalidation [7.76ms]
-
-apps/daemon/src/services/actions.test.ts:
-(pass) ActionService create contract and per-Agent idempotency > persists a canonical SHA-256 without idempotencyKey and waits for approval [7.13ms]
-(pass) ActionService create contract and per-Agent idempotency > requires agentId [5.66ms]
-(pass) ActionService create contract and per-Agent idempotency > requires capabilityType [5.06ms]
-(pass) ActionService create contract and per-Agent idempotency > requires capabilityId [5.04ms]
-(pass) ActionService create contract and per-Agent idempotency > requires mode [5.30ms]
-(pass) ActionService create contract and per-Agent idempotency > requires scopes [5.04ms]
-(pass) ActionService create contract and per-Agent idempotency > requires expiresAt [4.67ms]
-(pass) ActionService create contract and per-Agent idempotency > rejects unknown fields, invalid identifiers/enums, legacy scopes, reason and key [8.26ms]
-(pass) ActionService create contract and per-Agent idempotency > requires future expiry within 24 hours, independently of Scope.to [6.87ms]
-(pass) ActionService create contract and per-Agent idempotency > rejects inactive/missing Agents, missing capabilities and Scope widening [6.97ms]
-(pass) ActionService create contract and per-Agent idempotency > same key is isolated across Agents; changed content on one Agent is refused [7.07ms]
-(pass) ActionService create contract and per-Agent idempotency > omitting the key creates independent requests with the same payload hash [11.67ms]
-(pass) ActionService create contract and per-Agent idempotency > create audit failure rolls back the action and permits retry with the key [7.86ms]
-(pass) Owner decisions, integrity and approval-time validation > approval returns the persisted Grant result and linked decision trace [7.03ms]
-(pass) Owner decisions, integrity and approval-time validation > MCP ToolGrants intersect resources, actions and data windows without widening [7.72ms]
-(pass) Owner decisions, integrity and approval-time validation > repeating approved is idempotent and its opposite is refused [7.16ms]
-(pass) Owner decisions, integrity and approval-time validation > repeating rejected is idempotent and its opposite is refused [6.38ms]
-(pass) Owner decisions, integrity and approval-time validation > unbound/non-Owner decisions and revocation do not mutate state [6.26ms]
-(pass) Owner decisions, integrity and approval-time validation > wrong expectedHash refuses approved even on an idempotent retry [7.26ms]
-(pass) Owner decisions, integrity and approval-time validation > wrong expectedHash refuses rejected even on an idempotent retry [5.94ms]
-(pass) Owner decisions, integrity and approval-time validation > recomputes the hash after stored mode tampering [6.26ms]
-(pass) Owner decisions, integrity and approval-time validation > recomputes the hash after stored reason tampering [6.34ms]
-(pass) Owner decisions, integrity and approval-time validation > recomputes the hash after stored capabilityType tampering [7.96ms]
-(pass) Owner decisions, integrity and approval-time validation > recomputes the hash after stored target tampering [7.41ms]
-(pass) Owner decisions, integrity and approval-time validation > recomputes the hash after stored agentId tampering [5.88ms]
-(pass) Owner decisions, integrity and approval-time validation > recomputes the hash after stored expiry tampering [5.95ms]
-(pass) Owner decisions, integrity and approval-time validation > recomputes the hash after stored scope resources tampering [6.05ms]
-(pass) Owner decisions, integrity and approval-time validation > recomputes the hash after stored scope actions tampering [5.76ms]
-(pass) Owner decisions, integrity and approval-time validation > recomputes the hash after stored scope from tampering [6.00ms]
-(pass) Owner decisions, integrity and approval-time validation > recomputes the hash after stored scope to tampering [5.51ms]
-(pass) Owner decisions, integrity and approval-time validation > changing both the stored and supplied hash still requires the actual canonical payload [5.39ms]
-(pass) Owner decisions, integrity and approval-time validation > the same decision cannot bypass integrity checks after success [7.02ms]
-(pass) Owner decisions, integrity and approval-time validation > an Agent paused after create cannot receive approval [6.26ms]
-(pass) Owner decisions, integrity and approval-time validation > approval refuses capability state deprecated [6.62ms]
-(pass) Owner decisions, integrity and approval-time validation > approval refuses capability state untested [6.21ms]
-(pass) Owner decisions, integrity and approval-time validation > approval refuses capability state failed [6.04ms]
-(pass) Owner decisions, integrity and approval-time validation > approval refuses capability state reportless [9.87ms]
-(pass) Owner decisions, integrity and approval-time validation > approval refuses capability state report-failed [5.57ms]
-(pass) Owner decisions, integrity and approval-time validation > approval refuses capability state wrong-version [6.22ms]
-(pass) Owner decisions, integrity and approval-time validation > approval refuses capability state wrong-capability [5.91ms]
-(pass) Owner decisions, integrity and approval-time validation > approval refuses capability state wrong-type [5.79ms]
-(pass) Owner decisions, integrity and approval-time validation > status requested cannot be decided [6.19ms]
-(pass) Owner decisions, integrity and approval-time validation > status editing cannot be decided [6.39ms]
-(pass) Owner decisions, integrity and approval-time validation > status ready cannot be decided [5.48ms]
-(pass) Owner decisions, integrity and approval-time validation > status executing cannot be decided [6.74ms]
-(pass) Owner decisions, integrity and approval-time validation > status failed cannot be decided [6.82ms]
-(pass) Owner decisions, integrity and approval-time validation > status unknown cannot be decided [8.42ms]
-(pass) Owner decisions, integrity and approval-time validation > status expired cannot be decided [5.92ms]
-(pass) Owner decisions, integrity and approval-time validation > status revoked cannot be decided [5.03ms]
-(pass) Owner decisions, integrity and approval-time validation > expiry at/past its exact boundary refuses decisions (%s ms past) [8.83ms]
-(pass) Owner decisions, integrity and approval-time validation > expiry at/past its exact boundary refuses decisions (%s ms past) [6.49ms]
-(pass) Owner decisions, integrity and approval-time validation > Scope past data windows are not permission expiry [6.56ms]
-(pass) Owner decisions, integrity and approval-time validation > Scope future data windows are not permission expiry [6.38ms]
-(pass) external action transaction and version-safe revocation > approved expansion increments existing Grant/ToolGrant versions and revokes only old dependent leases [9.75ms]
-(pass) external action transaction and version-safe revocation > decision audit failure rolls back new Grant, tools, action and lease mutations after Grant audit succeeds [10.30ms]
-(pass) external action transaction and version-safe revocation > decision audit failure rolls back existing Grant, tools, action and lease mutations after Grant audit succeeds [10.52ms]
-(pass) external action transaction and version-safe revocation > revoke withdraws matching versions, ToolGrants and leases with audit [8.63ms]
-(pass) external action transaction and version-safe revocation > revoking an old action preserves a later Grant version, its tools and live leases [10.57ms]
-(pass) external action transaction and version-safe revocation > action revoke audit failure rolls back Grant/ToolGrant revocation and lease invalidation [8.59ms]
-
-apps/daemon/src/services/registry.test.ts:
-(pass) immutable version registry and transaction audit > registers strict structured skill and MCP metadata as untested with real actor audit [6.07ms]
-(pass) immutable version registry and transaction audit > duplicate versions reject without changing history; new versions remain untested [6.43ms]
-(pass) immutable version registry and transaction audit > never updates manifest/connection fields; deprecation only changes soft state [6.78ms]
-(pass) immutable version registry and transaction audit > credential capability has the actual version/scopes/status and no invented evaluation [4.56ms]
-(pass) immutable version registry and transaction audit > MCP scope aggregation preserves independent objects without cross-product permissions [4.92ms]
-(pass) immutable version registry and transaction audit > audit rejection rolls back both registration types [5.14ms]
-(pass) immutable version registry and transaction audit > audit rejection rolls back evaluation and deprecation, including an already passed report [5.94ms]
-(pass) immutable version registry and transaction audit > empty actors cannot commit a mutation [5.60ms]
-(pass) strict external validation and secret refusal > rejects string scopes, malformed scope objects and non-boolean dependencies [5.29ms]
-(pass) strict external validation and secret refusal > rejects caller evalStatus/report, invalid compatibility and extra manifest/tool fields [4.14ms]
-(pass) strict external validation and secret refusal > enforces matching transports and unique valid tool definitions [5.43ms]
-(pass) strict external validation and secret refusal > refuses endpoint credentials, auth query values and obvious secret arguments without storing them [6.22ms]
-(pass) deterministic evaluation, never caller-supplied scores > produces versioned hashed timestamped per-check reports for real structure/Core permission cases [6.44ms]
-(pass) deterministic evaluation, never caller-supplied scores > empty compatibility/scopes/tools are untested on register but fail evaluation [5.75ms]
-(pass) deterministic evaluation, never caller-supplied scores > missing/revoked/incompatible credential dependencies fail; active matching binding passes [8.90ms]
-(pass) deterministic evaluation, never caller-supplied scores > skill tool dependency requires a passed active MCP version and matching scopes [7.66ms]
-(pass) deterministic evaluation, never caller-supplied scores > malformed historical metadata fails closed and stores a sanitized failure report [7.77ms]
-
-apps/daemon/src/services/credentials.test.ts:
-(pass) CredentialService safe contract > colon providers, owner-authorized write scopes and private references are supported [10.83ms]
-(pass) CredentialService safe contract > TTL 1..86400, structured scopes, provider and secret are validated before storage [6.03ms]
-(pass) CredentialService safe contract > secret-bearing provider or scope metadata is rejected instead of echoed in DTOs [7.41ms]
-(pass) CredentialService safe contract > a foreign actor cannot create, rotate or revoke [4.91ms]
-(pass) CredentialService safe contract > resolve fails closed on expiry, revoked status, storage failure and in-flight revocation [5.23ms]
-(pass) CredentialService safe contract > expiry and null expiry do not resolve; expired credentials can rotate but revoked cannot [5.72ms]
-(pass) versioned secret staging and targeted Lease invalidation > rotation stages a distinct account before commit and clears only the old local value [4.75ms]
-(pass) versioned secret staging and targeted Lease invalidation > rotate and revoke only revoke related leases, including grant and dependency references [6.10ms]
-(pass) versioned secret staging and targeted Lease invalidation > concurrent rotations never overwrite each other's staged secret [4.93ms]
-(pass) storage and audit failure compensation > failed or partially failed secret writes leave no metadata or staged values [4.44ms]
-(pass) storage and audit failure compensation > create audit failure cleans the new secret; compensation failure reports only generic pending cleanup [4.87ms]
-(pass) storage and audit failure compensation > rotate storage or audit failure preserves old metadata, secret and Lease state [5.43ms]
-(pass) storage and audit failure compensation > post-commit rotation cleanup failure retains the new version and does not claim upstream revocation [4.53ms]
-(pass) storage and audit failure compensation > revoke audit failure preserves access; deletion failure never reopens disabled access [5.31ms]
-(pass) storage and audit failure compensation > no plaintext appears in DTOs, audits, logs, exception messages, stack or cause [5.09ms]
-(pass) test-only FileSecretStore (no real Keychain operations) > Keychain implements the interface without invoking its methods [3.73ms]
-(pass) test-only FileSecretStore (no real Keychain operations) > production construction is rejected regardless of the caller's test label [5.70ms]
-(pass) test-only FileSecretStore (no real Keychain operations) > private directory, hashed traversal-safe names and exact values including newlines [7.95ms]
-(pass) test-only FileSecretStore (no real Keychain operations) > symlink files/directories and non-private existing paths fail without overwriting targets [6.49ms]
-
-apps/daemon/src/services/grants.test.ts:
-(pass) GrantService registration and DTO contract > matrix has three sections, denies missing cells and accepts no Agents [5.26ms]
-(pass) GrantService registration and DTO contract > registry registration requires evaluation before a production grant [5.39ms]
-(pass) GrantService registration and DTO contract > missing, failed, deprecated, reportless and foreign Agents are rejected [4.52ms]
-(pass) GrantService registration and DTO contract > only the bound owner writes; frontend decidedBy is rejected [4.68ms]
-(pass) GrantService registration and DTO contract > new grants default deny; explicit owner input supports all four modes [5.88ms]
-(pass) GrantService registration and DTO contract > DTOs expose tool grants and matrix grantId but never Lease hashes [5.19ms]
-(pass) Scope, mode, TTL and tool ceilings > resource, action, wildcard and time widening cannot exceed evaluated declarations [5.11ms]
-(pass) Scope, mode, TTL and tool ceilings > scope Cartesian products remain forbidden [4.59ms]
-(pass) Scope, mode, TTL and tool ceilings > narrowing works normally; mode, scope and TTL expansion need confirmation [5.90ms]
-(pass) Scope, mode, TTL and tool ceilings > tool server, declaration, mode, scope and TTL must stay inside the parent [6.17ms]
-(pass) Scope, mode, TTL and tool ceilings > credential grants and required credential dependencies are active, scope and expiry bound [5.94ms]
-(pass) transactional versions, targeted invalidation and audit > upsert and revoke only invalidate related leases, including tool-only dependencies [6.04ms]
-(pass) transactional versions, targeted invalidation and audit > omitted tools are retained when safe and revoked when the parent narrows [5.88ms]
-(pass) transactional versions, targeted invalidation and audit > audit failure rolls back parent, tools, lease invalidation and new grants [6.42ms]
-(pass) transactional versions, targeted invalidation and audit > audit records contain actual actor, trace and old/new safe diff metadata [5.02ms]
-
-apps/daemon/src/services/scan.test.ts:
-(pass) read-only scan workflow > discovers three clients, JSON/TOML MCP metadata and directory-only skills; persists without grants [7.11ms]
-(pass) read-only scan workflow > running is observable before the injected reader resolves [4.44ms]
-(pass) read-only scan workflow > missing clients are clean absences and do not invent candidates [3.85ms]
-(pass) read-only scan workflow > bad JSON and access denial are isolated from the healthy client; error values never leak [4.02ms]
-(pass) read-only scan workflow > all failed sources produce failed, not a completed fixed sample [4.04ms]
-(pass) read-only scan workflow > source deadline can be injected short; late completion cannot change persisted candidates [11.36ms]
-(pass) read-only scan workflow > readFile-only injection never falls back to physical skill directories [4.31ms]
-(pass) read-only scan workflow > path overrides refuse credential files without reading them [4.02ms]
-(pass) read-only scan workflow > latest uses insertion order when injected timestamps are equal [3.61ms]
-(pass) read-only scan workflow > supports synthetic root-relative path overrides [3.87ms]
-
-apps/daemon/src/services/personal-tokens.test.ts:
-(pass) Owner-bound read-only personal tokens > one-time plaintext response, safe DTO and hash-only persistence [5.84ms]
-(pass) Owner-bound read-only personal tokens > all non-read actions, legacy/empty scopes, body userId and invalid TTLs are rejected [4.36ms]
-(pass) Owner-bound read-only personal tokens > authentication checks current Owner binding, not a global owner permission [4.30ms]
-(pass) Owner-bound read-only personal tokens > expiry is exclusive, revocation immediate and Scope time windows respected [4.85ms]
-(pass) Owner-bound read-only personal tokens > cross-user revoke is refused; logout revokes only the caller's tokens [4.49ms]
-(pass) Owner-bound read-only personal tokens > invalid tokens and unsafe stored Scope never authenticate or leak raw tokens to audit [4.22ms]
-(pass) Owner-bound read-only personal tokens > audit failure rolls back create, revokeAll, revoke and lastUsedAt [4.95ms]
-
-apps/daemon/src/services/packs.test.ts:
-(pass) normalized pack authorization > rejects empty tasks, legacy scopes and invalid Core budgets/TTLs [5.87ms]
-(pass) normalized pack authorization > creates JSON objects, previews estimated tokens and activates without fictional evidence [4.68ms]
-(pass) normalized pack authorization > a capability-only draft is possible without a business source but missing grants cannot activate [4.16ms]
-(pass) normalized pack authorization > unregistered, untested and missing capabilities fail closed [5.14ms]
-(pass) normalized pack authorization > malformed declarations do not recover as legacy scopes [4.66ms]
-(pass) normalized pack authorization > Grant four modes, policy and resource/action Cartesian boundaries use Core intersection [4.82ms]
-(pass) normalized pack authorization > revoked and expired Grants and exhausted budgets cannot activate [5.46ms]
-(pass) normalized pack authorization > shared Pack filters every returned grant and permission to the requesting Agent [4.09ms]
-(pass) normalized pack authorization > preview binds grant version, input changes and Pack revision [5.70ms]
-(pass) normalized pack authorization > data windows remain valid independently of the permission clock [5.14ms]
-(pass) normalized pack authorization > new capability versions require new refs and invalidate old preview confirmation [4.69ms]
-(pass) normalized pack authorization > MCP requires a declared tool under the exact parent/server Grant [4.69ms]
-(pass) normalized pack authorization > credential dependency follows MCP binding, expiry and versions [5.09ms]
-(pass) normalized pack authorization > missing required credential is denied even when ToolGrant exists [4.83ms]
-(pass) normalized pack authorization > Skill cannot use arbitrary ToolGrants; explicit evaluated MCP dependency is required [5.41ms]
-(pass) normalized pack authorization > audit failure rolls back create, activation and revocation [5.47ms]
-
-apps/daemon/src/services/dependency-authorization.test.ts:
-(pass) evaluated Skill dependency authorization > credential-only Skill previews, activates and issues with exact A version/expiry, without MCP [8.36ms]
-(pass) evaluated Skill dependency authorization > Skill declares A while its evaluated MCP binds B: both credentials and all ToolGrants are bound [9.76ms]
-(pass) evaluated Skill dependency authorization > credential-only: A revoke denies old Lease and stale activation [8.84ms]
-(pass) evaluated Skill dependency authorization > credential-only: A rotate denies old Lease and stale activation [8.47ms]
-(pass) evaluated Skill dependency authorization > credential-only: A expiry denies old Lease and stale activation [7.47ms]
-(pass) evaluated Skill dependency authorization > tool+credential: A revoke denies old Lease and stale activation [11.83ms]
-(pass) evaluated Skill dependency authorization > tool+credential: A rotate denies old Lease and stale activation [13.17ms]
-(pass) evaluated Skill dependency authorization > tool+credential: A expiry denies old Lease and stale activation [12.56ms]
-(pass) evaluated Skill dependency authorization > data from/to windows do not expire as the fixed permission clock advances [10.53ms]
-(pass) evaluated Skill dependency authorization > an old evaluated A version is rejected even after rotation extends A and B remains valid [8.86ms]
-(pass) evaluated Skill dependency authorization > required credential ref omitted cannot be repaired by arbitrary MCP B [9.28ms]
-(pass) evaluated Skill dependency authorization > required credential ref unknown-id cannot be repaired by arbitrary MCP B [9.10ms]
-(pass) evaluated Skill dependency authorization > required credential ref missing-version cannot be repaired by arbitrary MCP B [8.71ms]
-(pass) evaluated Skill dependency authorization > required credential ref string-version cannot be repaired by arbitrary MCP B [9.22ms]
-(pass) evaluated Skill dependency authorization > A empty-scopes fails independent credential validation while MCP B is usable [8.38ms]
-(pass) evaluated Skill dependency authorization > A malformed-scopes fails independent credential validation while MCP B is usable [9.82ms]
-(pass) evaluated Skill dependency authorization > A expired-status fails independent credential validation while MCP B is usable [9.49ms]
-(pass) evaluated Skill dependency authorization > A null-expiry fails independent credential validation while MCP B is usable [9.49ms]
-(pass) evaluated Skill dependency authorization > A expiry-boundary fails independent credential validation while MCP B is usable [9.14ms]
-(pass) evaluated Skill dependency authorization > credential scope and expiry are snapshot-bound even if their version is unchanged [8.07ms]
-(pass) evaluated Skill dependency authorization > multiple exact credential scopes use intersection, preserving only overlap [11.97ms]
-(pass) evaluated Skill dependency authorization > multiple exact credential scopes use intersection, denying disjoint windows [7.65ms]
-(pass) evaluated Skill dependency authorization > tool-required Skill rejects unselected MCP parent despite valid A [9.82ms]
-(pass) evaluated Skill dependency authorization > tool-required Skill rejects other-agent MCP parent despite valid A [8.72ms]
-(pass) evaluated Skill dependency authorization > tool-required Skill rejects revoked MCP parent despite valid A [10.69ms]
-(pass) evaluated Skill dependency authorization > all declared tools must be authorized: revoked read_docs cannot hide behind another allowed tool [9.22ms]
-(pass) evaluated Skill dependency authorization > all declared tools must be authorized: revoked read_metadata cannot hide behind another allowed tool [8.38ms]
-(pass) evaluated Skill dependency authorization > credential-only Skill ignores incidental evaluated MCP refs and never demands a parent/ToolGrant [9.05ms]
-(pass) evaluated Skill dependency authorization > dependency-free Skill ignores unrelated credential A scopes, expiry and revocation [8.54ms]
-(pass) evaluated Skill dependency authorization > tool-only Skill ignores unrelated credential A scopes, expiry and revocation [10.04ms]
+packages/api/src/routers/feedback.test.ts:
+(pass) Feedback submission > rejects anonymous callers before accessing the database [0.07ms]
+(pass) Feedback submission > stores the session owner with trimmed content and returns an issue ID [0.59ms]
+(pass) Feedback submission > returns the existing issue for a repeated request ID [0.07ms]
+(pass) Feedback submission > resolves a concurrent duplicate after the unique index rejects the insert [0.04ms]
+(pass) Feedback submission > fails loudly when the race winner cannot be read back [0.05ms]
+(pass) Feedback submission > rate limits after ten submissions in an hour [0.06ms]
+(pass) Feedback submission > rejects short messages, invalid request IDs and unknown categories [0.23ms]
+(pass) Feedback submission > drops a blank contact instead of storing an empty string [0.06ms]
 
 apps/web/src/lib/updater/schedule.test.ts:
-(pass) jitteredDelay > stays within the jitter band [0.05ms]
-(pass) jitteredDelay > never returns a non-positive delay [0.01ms]
-(pass) nextCheckDelay > retries sooner after a failed check [0.02ms]
-(pass) shouldCheckOnFocus > checks when no check has run yet [0.02ms]
+(pass) jitteredDelay > stays within the jitter band [0.03ms]
+(pass) jitteredDelay > never returns a non-positive delay
+(pass) nextCheckDelay > retries sooner after a failed check
+(pass) shouldCheckOnFocus > checks when no check has run yet
 (pass) shouldCheckOnFocus > respects the minimum gap
 (pass) shouldCheckOnFocus > accepts a custom gap
 
 apps/web/src/lib/updater/skip-store.test.ts:
-(pass) skipped versions > reads an empty store [0.10ms]
-(pass) skipped versions > migrates the legacy single-version key [0.06ms]
-(pass) skipped versions > deduplicates and keeps the newest sixteen versions [0.14ms]
-(pass) skipped versions > ignores malformed payloads [0.04ms]
+(pass) skipped versions > reads an empty store [0.05ms]
+(pass) skipped versions > migrates the legacy single-version key [0.04ms]
+(pass) skipped versions > deduplicates and keeps the newest sixteen versions [0.13ms]
+(pass) skipped versions > ignores malformed payloads [0.01ms]
 
 apps/web/src/lib/feedback/outbox.test.ts:
-(pass) feedback outbox > reads an empty or malformed queue as empty [0.12ms]
-(pass) feedback outbox > deduplicates by request ID and keeps the newest ten [0.21ms]
-(pass) feedback outbox > counts and removes entries per user [0.05ms]
-(pass) feedback outbox > sends only the current user's entries and removes them [0.21ms]
-(pass) feedback outbox > stops at a retryable failure and keeps the remaining entries [0.12ms]
-(pass) feedback outbox > drops entries the server rejects as invalid and continues [0.07ms]
+(pass) feedback outbox > reads an empty or malformed queue as empty [0.05ms]
+(pass) feedback outbox > deduplicates by request ID and keeps the newest ten [0.14ms]
+(pass) feedback outbox > counts and removes entries per user [0.04ms]
+(pass) feedback outbox > sends only the current user's entries and removes them [0.16ms]
+(pass) feedback outbox > stops at a retryable failure and keeps the remaining entries [0.05ms]
+(pass) feedback outbox > drops entries the server rejects as invalid and continues [0.04ms]
 (pass) feedback outbox > stops without sending when the account changed mid-flush [0.04ms]
 
- 693 pass
+ 406 pass
  0 fail
- 19585 expect() calls
-Ran 693 tests across 39 files. [6.27s]
+ 1522 expect() calls
+Ran 406 tests across 34 files. [1.94s]

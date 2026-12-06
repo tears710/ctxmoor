@@ -41,7 +41,9 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 		links: [
 			{
 				rel: "icon",
-				href: "/favicon.ico",
+				type: "image/png",
+				sizes: "32x32",
+				href: "/favicon.png",
 			},
 		],
 	}),

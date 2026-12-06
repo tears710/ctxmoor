@@ -6,6 +6,7 @@ import { z } from "zod";
 export const DAEMON_HOST = "127.0.0.1";
 export const DEFAULT_DAEMON_PORT = 8787;
 export const DAEMON_VERSION = "0.1.0-m1";
+export const DEFAULT_AUTH_TIMEOUT_MS = 30_000;
 
 const envSchema = z.object({
 	CTXMOOR_DAEMON_PORT: z.coerce
@@ -18,6 +19,12 @@ const envSchema = z.object({
 	CTXMOOR_DATA_DIR: z.string().min(1).optional(),
 	CTXMOOR_KEYCHAIN_BACKEND: z.enum(["security", "file"]).optional(),
 	CTXMOOR_TEST_VAULT_DIR: z.string().min(1).optional(),
+	CTXMOOR_DAEMON_AUTH_TIMEOUT_MS: z.coerce
+		.number()
+		.int()
+		.min(1_000)
+		.max(120_000)
+		.default(DEFAULT_AUTH_TIMEOUT_MS),
 	CTXMOOR_CONSOLE_TOKEN: z.string().min(16).optional(),
 	CTXMOOR_MCP_RATE_LIMIT_PER_MIN: z.coerce
 		.number()
@@ -42,6 +49,8 @@ export interface DaemonEnv {
 	consoleToken?: string;
 	/** Per-agent MCP gateway rate limit (spec §7.1). */
 	mcpRateLimitPerMinute: number;
+	/** Auth proxy timeout; Better Auth cold starts can exceed five seconds. */
+	authTimeoutMs: number;
 }
 
 export function loadEnv(
@@ -60,5 +69,6 @@ export function loadEnv(
 		testVaultDir: parsed.CTXMOOR_TEST_VAULT_DIR,
 		consoleToken: parsed.CTXMOOR_CONSOLE_TOKEN,
 		mcpRateLimitPerMinute: parsed.CTXMOOR_MCP_RATE_LIMIT_PER_MIN,
+		authTimeoutMs: parsed.CTXMOOR_DAEMON_AUTH_TIMEOUT_MS,
 	};
 }

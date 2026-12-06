@@ -32,6 +32,7 @@ const FIXTURES = fileURLToPath(
 );
 const TEN_MINUTES_MS = 10 * 60 * 1000;
 const SMOKE_COOKIE = "better-auth.session_token=smoke-session";
+const SMOKE_ORIGIN = "http://127.0.0.1:3001";
 
 interface StepResult {
 	step: string;
@@ -73,6 +74,7 @@ async function trpc<T>(
 	const headers = {
 		"content-type": "application/json",
 		cookie: SMOKE_COOKIE,
+		origin: SMOKE_ORIGIN,
 	};
 	const init: RequestInit =
 		method === "POST"
@@ -222,11 +224,15 @@ async function main(): Promise<void> {
 	});
 	const services = createServices(handle.db);
 	const secrets = createFileSecretStore(vaultDir);
-	const ownerAuth = new OwnerAuthService(handle.db, async () => ({
-		userId: "smoke-owner",
-		sessionId: "smoke-session",
-		expiresAt: Date.now() + 3_600_000,
-	}));
+	const ownerAuth = new OwnerAuthService(
+		handle.db,
+		async () => ({
+			userId: "smoke-owner",
+			sessionId: "smoke-session",
+			expiresAt: Date.now() + 3_600_000,
+		}),
+		{ confirmationCode: "smoke-confirmation-code" },
+	);
 	const smokeSession = await ownerAuth.resolveSession(new Headers());
 	if (smokeSession) ownerAuth.bind(smokeSession, "smoke-confirmation-code");
 	const app = createApp({

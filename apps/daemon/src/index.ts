@@ -1,5 +1,5 @@
-import { eq } from "drizzle-orm";
 import { join } from "node:path";
+import { eq } from "drizzle-orm";
 import { createApp } from "./app";
 import { OwnerAuthService } from "./auth/owner";
 import { createAuthProxy } from "./auth/proxy";
@@ -13,10 +13,15 @@ import {
 	createSecuritySecretStore,
 	type SecretStore,
 } from "./broker/secret-store";
+import {
+	DAEMON_HOST,
+	DAEMON_VERSION,
+	type DaemonEnv,
+	loadEnv,
+} from "./daemon-env";
 import { openDatabase } from "./db/client";
 import { migrateDatabase } from "./db/migrate";
 import { ownerBindings } from "./db/schema";
-import { DAEMON_HOST, DAEMON_VERSION, type DaemonEnv, loadEnv } from "./daemon-env";
 
 export interface RunningDaemon {
 	server: ReturnType<typeof Bun.serve>;
@@ -32,6 +37,7 @@ export interface StartOptions {
 	fetchIdentity?: FetchLike;
 	now?: () => number;
 	confirmationCode?: string;
+	authTimeoutMs?: number;
 }
 
 /** The file backend is a test vault and must never run in production (spec §9). */
@@ -67,7 +73,10 @@ export function startDaemon(
 			now: options.now,
 		});
 	const ownerAuth = new OwnerAuthService(handle.db, verifier, options);
-	const authProxy = createAuthProxy(authURL, { fetch: options.fetchIdentity });
+	const authProxy = createAuthProxy(authURL, {
+		fetch: options.fetchIdentity,
+		timeoutMs: options.authTimeoutMs ?? env.authTimeoutMs,
+	});
 	const app = createApp({
 		db: handle.db,
 		sqlite: handle.sqlite,

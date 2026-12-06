@@ -74,6 +74,13 @@ function policySummary(policy: Record<string, unknown>): string {
 		.join(" · ");
 }
 
+function taskGroupKey(policy: Record<string, unknown>): string {
+	const taskId = policy.taskId;
+	if (typeof taskId === "string" && taskId) return taskId;
+	const action = policy.action ?? policy.tool;
+	return typeof action === "string" && action ? action : "ungrouped";
+}
+
 function CockpitScreen() {
 	const { status, snapshot, error, retry } = useSnapshot();
 	const { source } = useSnapshotSource();
@@ -355,34 +362,55 @@ function CockpitScreen() {
 						</Link>
 					}
 				>
-					<ul className="divide-border/50 divide-y">
-						{snapshot.audit.slice(0, 5).map((event) => {
-							const actor = actorLabel(snapshot, event.actor);
-							const result =
-								event.result === "denied"
-									? { tone: "risk" as const, label: "拒绝" }
-									: event.result === "pending"
-										? { tone: "attention" as const, label: "待审批" }
-										: { tone: "healthy" as const, label: "放行" };
-							return (
-								<li
-									key={event.id}
-									className="flex flex-wrap items-center gap-3 py-2 first:pt-0 last:pb-0"
-								>
-									<span className="text-muted-foreground w-12 shrink-0 text-[10.5px] tabular-nums">
-										{shortTime(event.occurredAt)}
+					<div className="space-y-3">
+						{Object.entries(
+							Object.groupBy(snapshot.audit.slice(0, 12), (event) =>
+								taskGroupKey(event.policy),
+							),
+						).map(([taskId, events = []]) => (
+							<div key={taskId} className="space-y-1">
+								<div className="flex items-center gap-2">
+									<span className="text-muted-foreground text-[10.5px]">
+										taskId
 									</span>
-									<span className="w-20 shrink-0 truncate text-[11.5px]">
-										{actor.label}
+									<span className="min-w-0 flex-1 truncate font-mono text-[11px]">
+										{taskId}
 									</span>
-									<span className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-[10.5px]">
-										{policySummary(event.policy)}
-									</span>
-									<StatusPill tone={result.tone}>{result.label}</StatusPill>
-								</li>
-							);
-						})}
-					</ul>
+									<StatusPill tone="neutral">{events.length} 事件</StatusPill>
+								</div>
+								<ul className="divide-border/50 divide-y">
+									{events.map((event) => {
+										const actor = actorLabel(snapshot, event.actor);
+										const result =
+											event.result === "denied"
+												? { tone: "risk" as const, label: "拒绝" }
+												: event.result === "pending"
+													? { tone: "attention" as const, label: "待审批" }
+													: { tone: "healthy" as const, label: "放行" };
+										return (
+											<li
+												key={event.id}
+												className="flex flex-wrap items-center gap-3 py-2 first:pt-0 last:pb-0"
+											>
+												<span className="text-muted-foreground w-12 shrink-0 text-[10.5px] tabular-nums">
+													{shortTime(event.occurredAt)}
+												</span>
+												<span className="w-20 shrink-0 truncate text-[11.5px]">
+													{actor.label}
+												</span>
+												<span className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-[10.5px]">
+													{policySummary(event.policy)}
+												</span>
+												<StatusPill tone={result.tone}>
+													{result.label}
+												</StatusPill>
+											</li>
+										);
+									})}
+								</ul>
+							</div>
+						))}
+					</div>
 				</Panel>
 
 				<Panel

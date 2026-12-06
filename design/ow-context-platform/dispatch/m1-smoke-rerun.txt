@@ -1,0 +1,49 @@
+[ctxmoor] USING INSECURE FILE KEYCHAIN BACKEND at /var/folders/p_/cfmfh0pj1wqgjwk4jh1r7c2r0000gp/T/ctxmoor-m1-smoke-wNid7J/test-vault (test only)
+ctxmoor M1 smoke · daemon http://127.0.0.1:56139 (fixtures: /var/folders/p_/cfmfh0pj1wqgjwk4jh1r7c2r0000gp/T/ctxmoor-m1-smoke-wNid7J/home)
+
+§12.2-1 daemon + fixtures
+  [PASS] daemon healthz — {"status":"ok","service":"ctxmoor-daemon","version":"0.1.0-m1","db":"ok"}
+  [PASS] scan finished — status=succeeded
+  [PASS] three agent clients found — Codex, Qoder, Claude Code
+  [PASS] skills and MCP discovered — skills=3 mcp=6
+
+§12.2-2 onboarding: agents, capabilities, grants
+  [PASS] three agents registered — codex, qoder, claude_code
+  [PASS] agent keys issued
+  [PASS] two skills registered
+  [PASS] one MCP registered — docs
+  [PASS] Qoder readonly · Claude draft · Codex none
+
+§12.2-3 pack preview → activate → lease
+  [PASS] preview shows a non-empty intersection — mcp:github:read
+  [PASS] pack active
+  [PASS] lease issued — lease_01M95C7A436V19ES7WXXBGM6RV
+  [PASS] console snapshot sees the live state — agents=3 skills=2 packs=1
+
+§12.2-4 Qoder allowed, Codex denied with evidence
+  [PASS] Qoder context.pack succeeds — trace_01M95C7A4F06NPBMZWCS59DA5J
+  [PASS] context.pack ships scoped content and credential handles — content=0 handles=0
+  [PASS] Codex context.pack denied — DENIED
+  [PASS] deny evidence written — 1 row(s)
+
+§12.2-5 sources, ontology and digital twins
+  [PASS] local source sync stored both documents
+  [PASS] ontology rebuild indexed the source — entities=9 docs=2
+  [PASS] row-level scope hides tagged entities — visible=1 hidden=0
+  [PASS] twin resolves to its scope ceiling — mcp:github:read
+  [PASS] MCP context.pack accepts a twin — trace_01M95C7A4VZ5EPA1J3Y9DPPAR1
+  [PASS] MCP ontology.search honors the lease — trace_01M95C7A4W0T479BNS72P5MV34
+
+§12.2-6 revoked grant and expired lease both refuse
+  [PASS] Qoder denied after grant revoked — DENIED
+  [PASS] expired lease refused — LEASE_EXPIRED
+
+§12.2-7 audit replay restores the call sequence
+  [PASS] replay returns the Qoder trace in time order — 2 event(s)
+  [PASS] denial is replayable — 2 event(s)
+
+§12.2-8 time budget
+  [PASS] daemon start → first controlled call under 10 minutes — 1.3s
+
+28/28 checks passed
+SMOKE OK
