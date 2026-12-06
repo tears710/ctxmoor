@@ -1,0 +1,313 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1060" viewBox="0 0 1600 1060">
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="2" stdDeviation="5" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#dbe2ec" opacity="0.6"/>
+    </pattern>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#0f9f6e"/>
+    </marker>
+    <style>
+      text { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+      .zone { font-size: 12.5px; font-weight: 700; letter-spacing: 1.2px; }
+      .title { font-size: 15px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 11.5px; fill: #64748b; }
+      .note { font-size: 10.5px; fill: #94a3b8; }
+      .bullet { font-size: 11.5px; fill: #334155; }
+      .chip { font-size: 10.5px; fill: #334155; }
+      .badge { font-size: 10px; font-weight: 600; }
+      .arrow { font-size: 10.5px; font-weight: 600; paint-order: stroke; stroke: #f8fafc; stroke-width: 4px; stroke-linejoin: round; }
+      .footer { font-size: 11.5px; fill: #64748b; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="1060" fill="#f8fafc"/>
+  <rect width="1600" height="1060" fill="url(#dots)"/>
+
+  <!-- Header -->
+  <text x="60" y="58" font-size="31" font-weight="700" fill="#0f172a">ctxmoor · 当前应用架构</text>
+  <text x="60" y="86" font-size="13.5" fill="#64748b">Monorepo · Bun + Turborepo ｜ 运行时视角 ｜ 以仓库代码入口与配置为准 ｜ 2026-12-06</text>
+
+  <g>
+    <rect x="1150" y="42" width="94" height="28" rx="14" fill="#ffffff" stroke="#dbe3ef"/>
+    <circle cx="1168" cy="56" r="5" fill="#10b981"/>
+    <text x="1180" y="60" class="badge" fill="#047857">已实现</text>
+
+    <rect x="1254" y="42" width="126" height="28" rx="14" fill="#ffffff" stroke="#f1ddb5"/>
+    <circle cx="1272" cy="56" r="5" fill="#f59e0b"/>
+    <text x="1284" y="60" class="badge" fill="#b45309">部分 / M2</text>
+
+    <rect x="1390" y="42" width="110" height="28" rx="14" fill="#ffffff" stroke="#dbe3ef"/>
+    <circle cx="1408" cy="56" r="5" fill="#94a3b8"/>
+    <text x="1420" y="60" class="badge" fill="#475569">可选 / 基础</text>
+  </g>
+
+  <!-- 01 Clients -->
+  <g>
+    <rect x="60" y="120" width="1480" height="160" rx="18" fill="#f5f2ff" stroke="#d8ccff"/>
+    <text x="84" y="148" class="zone" fill="#6d28d9">01 · 客户端与入口层</text>
+    <rect x="1404" y="130" width="112" height="24" rx="12" fill="#ffffff" stroke="#d8ccff"/>
+    <text x="1460" y="146" text-anchor="middle" class="badge" fill="#6d28d9">已实现</text>
+
+    <g filter="url(#shadow)">
+      <rect x="84" y="170" width="300" height="86" rx="13" fill="#ffffff" stroke="#e4e8f0"/>
+    </g>
+    <circle cx="366" cy="186" r="4" fill="#10b981"/>
+    <text x="102" y="196" class="title">Web 控制台 / 官网</text>
+    <text x="102" y="216" class="sub">Browser · Vite :3001 · React 19</text>
+    <text x="102" y="236" class="note">Landing · Auth · Todos · AI · /context/*</text>
+
+    <g filter="url(#shadow)">
+      <rect x="400" y="170" width="260" height="86" rx="13" fill="#ffffff" stroke="#e4e8f0"/>
+    </g>
+    <circle cx="642" cy="186" r="4" fill="#10b981"/>
+    <text x="418" y="196" class="title">Tauri 桌面端</text>
+    <text x="418" y="216" class="sub">复用 web 构建 · updater</text>
+    <text x="418" y="236" class="note">直连 127.0.0.1:8787</text>
+
+    <g filter="url(#shadow)">
+      <rect x="676" y="170" width="220" height="86" rx="13" fill="#ffffff" stroke="#e4e8f0"/>
+    </g>
+    <circle cx="878" cy="186" r="4" fill="#10b981"/>
+    <text x="694" y="196" class="title">ctxmoor CLI</text>
+    <text x="694" y="216" class="sub">bin/ctxmoor.ts</text>
+    <text x="694" y="236" class="note">daemon tRPC 薄客户端</text>
+
+    <g filter="url(#shadow)">
+      <rect x="912" y="170" width="320" height="86" rx="13" fill="#ffffff" stroke="#e4e8f0"/>
+    </g>
+    <circle cx="1214" cy="186" r="4" fill="#10b981"/>
+    <text x="930" y="196" class="title">外部 Agent 运行时</text>
+    <text x="930" y="216" class="sub">Qoder · Claude Code · Codex</text>
+    <text x="930" y="236" class="note">Agent Key → /mcp · Grant / Lease 约束</text>
+
+    <g filter="url(#shadow)">
+      <rect x="1248" y="170" width="268" height="86" rx="13" fill="#ffffff" stroke="#e4e8f0"/>
+    </g>
+    <circle cx="1498" cy="186" r="4" fill="#10b981"/>
+    <text x="1266" y="196" class="title">文档站</text>
+    <text x="1266" y="216" class="sub">Astro Starlight · apps/docs</text>
+    <text x="1266" y="236" class="note">独立静态构建</text>
+  </g>
+
+  <!-- 02 Cloud -->
+  <g>
+    <rect x="60" y="320" width="760" height="420" rx="18" fill="#eef5ff" stroke="#bcd6ff"/>
+    <text x="84" y="348" class="zone" fill="#1d4ed8">02 · 云端应用平面 · Vercel + Neon</text>
+    <rect x="684" y="330" width="112" height="24" rx="12" fill="#ffffff" stroke="#bcd6ff"/>
+    <text x="740" y="346" text-anchor="middle" class="badge" fill="#1d4ed8">已实现</text>
+
+    <!-- web -->
+    <g filter="url(#shadow)">
+      <rect x="84" y="358" width="712" height="70" rx="13" fill="#ffffff" stroke="#dbe7fb"/>
+    </g>
+    <circle cx="776" cy="374" r="4" fill="#10b981"/>
+    <text x="102" y="384" class="title">web · 静态前端</text>
+    <text x="102" y="402" class="sub">Vercel 静态托管 · Vite build · rewrites</text>
+    <text x="102" y="420" class="note">/trpc · /api/auth · /api/ai</text>
+
+    <!-- server -->
+    <g filter="url(#shadow)">
+      <rect x="84" y="448" width="346" height="170" rx="14" fill="#ffffff" stroke="#dbe7fb"/>
+    </g>
+    <circle cx="410" cy="464" r="4" fill="#10b981"/>
+    <text x="102" y="476" class="title">server · Hono :3000</text>
+    <text x="102" y="494" class="sub">云端 API / AI 网关</text>
+    <text x="102" y="518" class="bullet">· @ctxmoor/api · tRPC</text>
+    <text x="102" y="542" class="bullet">· POST /api/ai · Gemini 2.5 Flash</text>
+    <text x="102" y="566" class="bullet">· /api/auth/* · /version</text>
+    <text x="102" y="590" class="bullet">· evlog · AI quota · CORS</text>
+    <text x="102" y="610" class="note">Docker / Vercel Function 60s</text>
+
+    <!-- auth -->
+    <g filter="url(#shadow)">
+      <rect x="450" y="448" width="346" height="170" rx="14" fill="#ffffff" stroke="#dbe7fb"/>
+    </g>
+    <circle cx="776" cy="464" r="4" fill="#10b981"/>
+    <text x="468" y="476" class="title">auth-server · Hono :3003</text>
+    <text x="468" y="494" class="sub">Better Auth 身份服务</text>
+    <text x="468" y="518" class="bullet">· Better Auth · Admin plugin</text>
+    <text x="468" y="542" class="bullet">· GitHub / Google OAuth</text>
+    <text x="468" y="566" class="bullet">· Polar checkout + webhook</text>
+    <text x="468" y="590" class="bullet">· SMTP verification email</text>
+    <text x="468" y="610" class="note">Vercel Function 10s · shared Neon</text>
+
+    <!-- Neon -->
+    <g filter="url(#shadow)">
+      <rect x="84" y="638" width="712" height="64" rx="13" fill="#ffffff" stroke="#bcd6ff"/>
+    </g>
+    <text x="102" y="662" font-size="14" font-weight="700" fill="#0f172a">Neon Postgres · @ctxmoor/db（Drizzle）</text>
+    <text x="102" y="682" class="note">user · session · account · verification · todo · feedback · ai_request</text>
+    <rect x="704" y="649" width="74" height="24" rx="12" fill="#ecfdf5" stroke="#a7f3d0"/>
+    <text x="741" y="665" text-anchor="middle" class="badge" fill="#047857">已连接</text>
+  </g>
+
+  <!-- 03 Local -->
+  <g>
+    <rect x="840" y="320" width="700" height="420" rx="18" fill="#ecfdf6" stroke="#a7e3cd"/>
+    <text x="864" y="348" class="zone" fill="#047857">03 · 本机控制平面 · 127.0.0.1:8787</text>
+    <rect x="1384" y="330" width="132" height="24" rx="12" fill="#ffffff" stroke="#a7e3cd"/>
+    <text x="1450" y="346" text-anchor="middle" class="badge" fill="#047857">M1 已实现</text>
+
+    <!-- daemon -->
+    <g filter="url(#shadow)">
+      <rect x="864" y="358" width="652" height="170" rx="14" fill="#ffffff" stroke="#c8eadc"/>
+    </g>
+    <circle cx="1496" cy="374" r="4" fill="#10b981"/>
+    <text x="882" y="384" class="title">daemon · Bun + Hono :8787</text>
+    <text x="882" y="402" class="sub">仅回环监听 · secureHeaders · 1MB body limit</text>
+
+    <g>
+      <rect x="882" y="414" width="62" height="24" rx="7" fill="#f0fdf9"/>
+      <text x="913" y="430" text-anchor="middle" class="chip">/healthz</text>
+      <rect x="950" y="414" width="94" height="24" rx="7" fill="#f0fdf9"/>
+      <text x="997" y="430" text-anchor="middle" class="chip">/trpc · 19</text>
+      <rect x="1050" y="414" width="106" height="24" rx="7" fill="#f0fdf9"/>
+      <text x="1103" y="430" text-anchor="middle" class="chip">/mcp · Agent Key</text>
+      <rect x="1162" y="414" width="112" height="24" rx="7" fill="#f0fdf9"/>
+      <text x="1218" y="430" text-anchor="middle" class="chip">/api/auth proxy</text>
+      <rect x="1280" y="414" width="120" height="24" rx="7" fill="#f0fdf9"/>
+      <text x="1340" y="430" text-anchor="middle" class="chip">authProxy → :3003</text>
+    </g>
+
+    <text x="882" y="458" class="bullet">· Scanner · Grants · Pack Compiler · Lease Issuer · Audit · Broker</text>
+    <text x="882" y="476" class="bullet">· Actions · Sources / IM · Ontology / Twins · Personal Tokens</text>
+    <text x="882" y="498" class="note">Scanner 只读 ~/.codex · ~/.claude · Qoder 元数据，不读取密钥值或聊天正文</text>
+    <text x="882" y="516" class="note">所有控制服务在单个 Bun 进程内，按逻辑域拆分，不拆微服务</text>
+
+    <!-- SQLite -->
+    <g filter="url(#shadow)">
+      <rect x="864" y="544" width="316" height="80" rx="13" fill="#ffffff" stroke="#c8eadc"/>
+    </g>
+    <text x="882" y="572" font-size="14" font-weight="700" fill="#0f172a">SQLite · ctxmoor.db</text>
+    <text x="882" y="590" class="sub">21 张表 · 本机控制面数据</text>
+    <text x="882" y="608" class="note">~/.ctxmoor/ctxmoor.db</text>
+
+    <!-- Keychain -->
+    <g filter="url(#shadow)">
+      <rect x="1196" y="544" width="320" height="80" rx="13" fill="#ffffff" stroke="#c8eadc"/>
+    </g>
+    <text x="1214" y="572" font-size="14" font-weight="700" fill="#0f172a">macOS Keychain</text>
+    <text x="1214" y="590" class="sub">仅存凭据定位符</text>
+    <text x="1214" y="608" class="note">明文只由 Broker 本机短时使用</text>
+
+    <!-- M2 note -->
+    <g>
+      <rect x="864" y="640" width="652" height="60" rx="13" fill="#fffaf0" stroke="#f1ddb5"/>
+      <circle cx="886" cy="662" r="5" fill="#f59e0b"/>
+      <text x="900" y="666" font-size="12" font-weight="700" fill="#b45309">M2 能力已有服务与页面，完整闭环待验收</text>
+      <text x="900" y="684" class="sub">sources · IM · ontology · twins · 原始资料 / 知识编译 / 身份归一</text>
+    </g>
+  </g>
+
+  <!-- boundary note -->
+  <g>
+    <rect x="60" y="756" width="1480" height="36" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="80" y="778" class="bullet"><tspan font-weight="700" fill="#0f172a">关键边界：</tspan>Neon Postgres 承载云端身份 / 待办 / 反馈 / 配额；本机 SQLite 承载 Agent、授权、Pack、Lease、审计与来源数据；两者不共享数据面。</text>
+  </g>
+
+  <!-- 04 External -->
+  <g>
+    <rect x="60" y="810" width="1480" height="140" rx="18" fill="#fff9ec" stroke="#f1ddb5"/>
+    <text x="84" y="838" class="zone" fill="#b45309">04 · 外部服务 · 由 web / server / auth 按需接入</text>
+    <rect x="1370" y="820" width="146" height="24" rx="12" fill="#ffffff" stroke="#f1ddb5"/>
+    <text x="1443" y="836" text-anchor="middle" class="badge" fill="#b45309">可选 / 已配置</text>
+
+    <g filter="url(#shadow)">
+      <rect x="84" y="852" width="280" height="84" rx="13" fill="#ffffff" stroke="#f3e5c8"/>
+    </g>
+    <text x="102" y="878" class="title">GitHub / Google OAuth</text>
+    <text x="102" y="898" class="sub">登录提供商</text>
+    <text x="102" y="916" class="note">auth-server · OAUTH_CALLBACK_BASE_URL</text>
+
+    <g filter="url(#shadow)">
+      <rect x="380" y="852" width="260" height="84" rx="13" fill="#ffffff" stroke="#f3e5c8"/>
+    </g>
+    <text x="398" y="878" class="title">Polar</text>
+    <text x="398" y="898" class="sub">Checkout · Webhook · 订阅</text>
+    <text x="398" y="916" class="note">sandbox / production</text>
+
+    <g filter="url(#shadow)">
+      <rect x="656" y="852" width="240" height="84" rx="13" fill="#ffffff" stroke="#f3e5c8"/>
+    </g>
+    <text x="674" y="878" class="title">PostHog</text>
+    <text x="674" y="898" class="sub">产品分析</text>
+    <text x="674" y="916" class="note">web / server · 可选</text>
+
+    <g filter="url(#shadow)">
+      <rect x="912" y="852" width="300" height="84" rx="13" fill="#ffffff" stroke="#f3e5c8"/>
+    </g>
+    <text x="930" y="878" class="title">Google Gemini 2.5 Flash</text>
+    <text x="930" y="898" class="sub">AI SDK 流式对话</text>
+    <text x="930" y="916" class="note">server · 开发环境挂 devtools middleware</text>
+
+    <g filter="url(#shadow)">
+      <rect x="1228" y="852" width="280" height="84" rx="13" fill="#ffffff" stroke="#f3e5c8"/>
+    </g>
+    <text x="1246" y="878" class="title">SMTP</text>
+    <text x="1246" y="898" class="sub">验证邮件</text>
+    <text x="1246" y="916" class="note">auth-server · 可选</text>
+  </g>
+
+  <!-- 05 Shared -->
+  <g>
+    <rect x="60" y="970" width="1480" height="60" rx="14" fill="#f3f5f9" stroke="#d6dbe6"/>
+    <text x="84" y="1005" font-size="12.5" font-weight="700" fill="#475569">05 · 共享包 / 工程链</text>
+    <g>
+      <rect x="260" y="985" width="110" height="28" rx="8" fill="#ffffff" stroke="#e0e5ee"/>
+      <text x="315" y="1004" text-anchor="middle" class="chip">@ctxmoor/core</text>
+      <rect x="378" y="985" width="102" height="28" rx="8" fill="#ffffff" stroke="#e0e5ee"/>
+      <text x="429" y="1004" text-anchor="middle" class="chip">@ctxmoor/api</text>
+      <rect x="488" y="985" width="110" height="28" rx="8" fill="#ffffff" stroke="#e0e5ee"/>
+      <text x="543" y="1004" text-anchor="middle" class="chip">@ctxmoor/auth</text>
+      <rect x="606" y="985" width="102" height="28" rx="8" fill="#ffffff" stroke="#e0e5ee"/>
+      <text x="657" y="1004" text-anchor="middle" class="chip">@ctxmoor/db</text>
+      <rect x="716" y="985" width="92" height="28" rx="8" fill="#ffffff" stroke="#e0e5ee"/>
+      <text x="762" y="1004" text-anchor="middle" class="chip">@ctxmoor/ui</text>
+      <rect x="816" y="985" width="118" height="28" rx="8" fill="#ffffff" stroke="#e0e5ee"/>
+      <text x="875" y="1004" text-anchor="middle" class="chip">@ctxmoor/config</text>
+    </g>
+    <text x="960" y="1004" class="note">Bun 1.3.14 · Turborepo 2.11 · TypeScript 6 · Biome · Varlock · Drizzle</text>
+  </g>
+
+  <!-- Arrows -->
+  <g fill="none">
+    <!-- Web UI -> cloud web -->
+    <path d="M234 256 V296 H500 V358" stroke="#2563eb" stroke-width="2" marker-end="url(#arrowBlue)"/>
+
+    <!-- Local entry bus -->
+    <path d="M230 256 V284 H1220 V358" stroke="#0f9f6e" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrowGreen)"/>
+    <path d="M530 256 V284" stroke="#0f9f6e" stroke-width="2" stroke-dasharray="7 5"/>
+    <path d="M786 256 V284" stroke="#0f9f6e" stroke-width="2" stroke-dasharray="7 5"/>
+    <path d="M1072 256 V284" stroke="#0f9f6e" stroke-width="2" stroke-dasharray="7 5"/>
+
+    <!-- web -> server / auth -->
+    <path d="M440 428 V438 H257 V448" stroke="#2563eb" stroke-width="2" marker-end="url(#arrowBlue)"/>
+    <path d="M440 438 H623 V448" stroke="#2563eb" stroke-width="2" marker-end="url(#arrowBlue)"/>
+
+    <!-- server / auth -> Neon -->
+    <path d="M257 618 V638" stroke="#2563eb" stroke-width="2" marker-end="url(#arrowBlue)"/>
+    <path d="M623 618 V638" stroke="#2563eb" stroke-width="2" marker-end="url(#arrowBlue)"/>
+
+    <!-- daemon -> local data -->
+    <path d="M1190 528 V536 H1022 V544" stroke="#0f9f6e" stroke-width="2" marker-end="url(#arrowGreen)"/>
+    <path d="M1190 536 H1356 V544" stroke="#0f9f6e" stroke-width="2" marker-end="url(#arrowGreen)"/>
+  </g>
+
+  <!-- Arrow labels -->
+  <g>
+    <text x="600" y="278" class="arrow" fill="#0f9f6e">本机入口 · /context-api · Tauri · CLI · Agent /mcp</text>
+    <text x="500" y="434" class="arrow" fill="#2563eb">tRPC · AI · Auth</text>
+    <text x="267" y="632" class="arrow" fill="#2563eb">Drizzle</text>
+    <text x="633" y="632" class="arrow" fill="#2563eb">Drizzle</text>
+    <text x="1210" y="534" class="arrow" fill="#0f9f6e">本机数据</text>
+  </g>
+
+  <!-- Footer -->
+  <text x="60" y="1048" class="footer">读图：蓝色实线 = 云端请求；绿色虚线 = 本机控制链路；两套数据面（Neon / SQLite）不共享。</text>
+</svg>
