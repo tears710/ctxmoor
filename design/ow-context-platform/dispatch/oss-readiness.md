@@ -23,10 +23,22 @@
 | --- | --- | --- | --- |
 | 1 | CI + 社区健康文件 + Biome 范围收敛 | ✅ 已提交 | `7e9e32e`；verify 506/0；biome ci 0 error / 381 文件 |
 | 2 | 重写根 README：去掉 Better-T-Stack 样板，补真实产品说明与 quickstart | ✅ 已提交 | `49eb279`；verify 506/0；biome ci 0 error / 381 文件 |
-| 3 | 文档站去 Starlight 脚手架：安装、daemon、MCP 工具、安全模型、概念 | ⚪ 待做 | |
+| 3 | 文档站去 Starlight 脚手架：安装、daemon、MCP 工具、安全模型、概念 | ✅ 已提交 | `17104a1`；verify 506 pass / 0 fail（5111 expect，50 文件）；biome ci 0 error / 384 文件（58 warning、8 info）；`apps/docs` build 8 页 |
 | 4 | 本地一键起栈：compose 补 postgres/auth/daemon/web（保留现有 server） | ⚪ 待做 | |
 | 5 | 补未测模块测试：citation-feedback、console-snapshot、im-discovery、claim-extractors | ⚪ 待做 | |
 | 6 | backlog 补 status/evidence 字段；修正 design/README.md §6 过期状态 | ⚪ 待做 | |
+
+## 批次遗留项
+
+### 批次 3（文档站）
+
+- 变更文件：`apps/docs/astro.config.mjs`、`apps/docs/README.md`、`src/content/docs/index.mdx`，新增 `guides/installation.md`、`guides/daemon.md`、`guides/concepts.md`、`reference/mcp-tools.md`、`reference/security.md`，删除占位 `guides/example.md`、`reference/example.md`。无接口/Schema 变化。
+- `src/assets/houston.webp` 是 Starlight 启动图，已无引用；按「不删除文件」硬规则保留，待授权清理。
+- `guides/billing-analytics.mdx` 正文仍是中文，本批只把侧栏标签改成英文；翻译不在本批范围。
+- `astro.config.mjs` 未设 `site`，sitemap 集成跳过（公开域名属待裁决项，不擅自填）。
+- 文档站不在 `bun run verify` 内，改页面需另跑 `bun run --cwd apps/docs build`。
+- 文档已如实记录两处代码/配置漂移，修正留给后续批次：`.env.schema` 声明 `CTXMOOR_DAEMON_HOST` / `CTXMOOR_DAEMON_DATABASE_PATH`，但 `loadEnv()` 只读 `CTXMOOR_DAEMON_DB_PATH` 且 host 是常量；`CTXMOOR_CONSOLE_TOKEN` 被解析但无路由消费。
+- 根 README「Every non-NOT_FOUND domain error maps to PRECONDITION_FAILED」只对 `DomainError` 成立，`ContextError` 另有映射表（`apps/daemon/src/routers/errors.ts`）→ 并入批次 6 修正。
 
 ## 待用户裁决（不自动执行）
 
