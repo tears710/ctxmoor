@@ -25,7 +25,7 @@
 | 步骤 | 操作 |
 | --- | --- |
 | 1 | 本机启动隧道：`cloudflared tunnel --url http://127.0.0.1:8788`（或 frp） |
-| 2 | daemon 环境加入部署站点：`CTXMOOR_DAEMON_ALLOWED_ORIGINS=https://console.example.com` |
+| 2 | daemon 环境加入部署站点与隧道主机：`CTXMOOR_DAEMON_ALLOWED_ORIGINS=https://console.example.com`、`CTXMOOR_DAEMON_ALLOWED_HOSTS=ctxmoor-xxx.trycloudflare.com` |
 | 3 | 控制台「令牌管理」创建 **govern** 作用域个人令牌 |
 | 4 | 打开「个人中心 → 远程连接」，填入 https 隧道地址与令牌，测试并保存 |
 | 5 | 需要回到本地时点「清除远程连接」 |
@@ -53,6 +53,7 @@
 | 清除恢复 | 清除 localStorage 后回到本地代理模式 |
 | 无效令牌 | 401 提示重新创建令牌，不跳转登录 |
 | CORS | daemon 预检允许 `authorization` 请求头 |
+| 隧道主机 | `CTXMOOR_DAEMON_ALLOWED_HOSTS` 内的隧道 Host 通过；未登记 Host 返回 403 |
 
 ## 5. 后续
 

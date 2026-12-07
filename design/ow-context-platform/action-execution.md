@@ -26,6 +26,7 @@
 - `unknown` 与 `failed` 都是终态；`executing` 超过 10 分钟自动转 `unknown`，用于进程重启后的对账。
 - 无适配器的动作类型记为 `failed`（`unsupported action type`），不会伪装成功。
 - 自动放行（G1/G2）只有在 daemon 注册了对应适配器时才立即执行；否则保持 `approved` 等待接线。
+- 证据门禁：`action.request` 带 `question` 时先做可答性评估（见 `context.answerable`）；覆盖率低于阈值且动作写系统或对外可见时，强制 `approval: "always"` 转人工。评估摘要写入 payload 保留键 `__answerability`，调用方自带的同名字段会被剥离。
 - 每次裁决与执行都写审计；回执写入 `action_requests.receipt_json`、`executed_at`、`execution_error`。
 
 ## 3. 本地适配器：file.write
