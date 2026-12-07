@@ -29,6 +29,7 @@
 | 6 | backlog 补 status/evidence 字段；修正 design/README.md §6 过期状态 | ✅ 已提交 | `cb37ba3`；verify 566 pass / 0 fail（5296 expect，54 文件）；biome ci 0 error / 388 文件（58 warning、8 info） |
 | 7 | 批次全部完成后的兜底项：给 `TwinService` 补单元测试（此前仅 v2.test.ts 一个用例） | ✅ 已提交 | `19abc9e`；verify 589 pass / 0 fail（5368 expect，55 文件）；biome ci 0 error / 389 文件（58 warning、8 info） |
 | 8 | 兜底项：给 `content-cipher` 补单元测试（落库加密实现，此前只被当 helper 用） | ✅ 已提交 | `6917a2e`；verify 616 pass / 0 fail（5458 expect，56 文件）；biome ci 0 error / 390 文件（58 warning、8 info） |
+| 9 | 兜底项：给 `agent-service` 补单元测试（Agent Key 生成/哈希/Bearer 解析/连接片段，此前零直接断言） | ✅ 已提交 | `<hash>`；verify 659 pass / 0 fail（5593 expect，57 文件）；biome ci 0 error / 391 文件（58 warning、8 info） |
 
 ## 批次遗留项
 
@@ -99,6 +100,19 @@
 - **进程单例在子进程里验证**：`bun test` 把所有文件跑在同一进程，`content-cipher.ts:104` 的 `ephemeral` 是模块级共享状态，故 `getDefaultCipher`/`setDefaultCipher` 的全部断言都用 `Bun.spawnSync` 子进程执行（沿用批次 5 的做法），本批不改动共享测试进程的默认 cipher。子进程覆盖：env 分支命中、同进程缓存同一实例、首次调用后改 `process.env` 不生效、无 env 时 locator 为 `ephemeral:process`、`setDefaultCipher` 覆盖生效、两个进程的 ephemeral key 互不通用、env key 非法时抛错而不是静默退回随机 key。
 - **本批查实的既有行为（只固化，未改代码）**：`createFileKeyCipher` 每次调用都 `chmodSync(keyDir, 0o700)`，但只在**新建**密钥文件时 chmod 0600（`content-cipher.ts:88-89` 在 catch 分支内）；已存在的密钥文件权限不会被收紧，用例断言预置的 0644 文件调用后仍是 0644。是否补一次无条件 chmod 属行为变更，留给后续批次决定。
 - 未验证项：权限断言依赖 POSIX mode，CI 只跑 `ubuntu-latest`（`.github/workflows/ci.yml:14`），未在 Windows 验证；本批未改文档站页面，未跑 `apps/docs` build。
+
+### 批次 9（agent-service 补测）
+
+- 变更文件：新增 `apps/daemon/test/agent-service.test.ts`（43 个用例），台账本身。无源码、接口、Schema 变化，无新依赖；复用既有 `test/fixtures/ctx5.ts` harness，不碰他会话在改的 `source-service.ts`、`knowledge-*.ts`、`local-discovery.ts`、`routers/*`。
+- 选它的理由：台账 1–8 全部已提交，按兜底规则挑覆盖最薄的 service。`apps/daemon/src/services/agent-service.ts`（250 行）承担 Agent Key 的生成、SHA-256 落库、Bearer 解析与连接片段生成，属安全关键路径，但全仓只有 `test/mcp-gateway.test.ts:24` 把 `issueAgentKey`/`setAgentStatus` 当构造 helper 用，`generateAgentKey`、`hashAgentKey`、`registerAgent`、`listAgents`、`getAgentDto`、`touchAgent`、`findAgentByAuthorization`、`buildConnectSnippet` 八个导出函数零直接断言。
+- 覆盖要点：key 形态 `ctx_agent_<64 hex>` 与 100 次不重复、`sha256:<hex>` 与独立 `node:crypto` 摘要一致且不含明文；registerAgent 的建行默认值（active / 无 key / lastSeenAt null / 注入时钟）、(kind,name) 幂等只刷元数据、`??` 语义下省略与显式 null 都保留原值、同 name 不同 kind 分行、name 大小写与空白敏感、重注册不清 key hash / status / lastSeenAt；listAgents 与 getAgentDto 不暴露 `apiKeyHash`（getAgent 返回原始行含 hash）、未知 id 两个 getter 都报 `AGENT_NOT_FOUND`；issueAgentKey 明文只出现一次、整行 JSON 不含明文、updatedAt 跟随注入时钟、轮换后旧 key 不再解析、两个 agent 的 key 不可互换、未知 id 不写行、发 key 不会顺带恢复 paused；setAgentStatus 暂停/恢复与时钟、暂停后 key 仍解析（paused 门禁在 `mcp/auth.ts:44`）、未知 id 报错且不改动；touchAgent 写 lastSeenAt/updatedAt、不动 status/hash/createdAt、未知 id 静默无操作；findAgentByAuthorization 的 scheme 大小写与多空白/Tab 容忍、未签发 key 与全无 key 时为 null、12 种畸形 header 返回 null、截断 key 与裸前缀不匹配；buildConnectSnippet 的 qoder/claude_code JSON 块与 codex TOML 块（含独立 headers 表与结尾换行）、maskedKey 恒为 `ctx_agent_***`、按 kind 回落配置路径（`~/.qoder/settings.json` / `.mcp.json` / `~/.codex/config.toml`）、显式路径优先、默认 endpoint 为 `http://127.0.0.1:<port>/mcp`。
+- **「畸形 header 不碰数据库」用 Proxy 断言**：`findAgentByAuthorization` 的注释承诺格式检查在查库之前，用例传入一个任何属性访问都抛错的 `Proxy({} as DaemonDatabase)`，12 种畸形输入全部返回 null 而不触发 trap，从而固化短路顺序（`agent-service.ts:192-196`）。
+- **默认 endpoint 在子进程里验证**：`buildConnectSnippet` 的默认参数在调用时读 `loadEnv().port`，而 `apps/daemon/.env` 写着 `CTXMOOR_DAEMON_PORT=8788`。沿用批次 5/8 的 `Bun.spawnSync` 做法，子进程 cwd 设为新建临时目录（避开 bun 的 `.env` 自动加载），分别验证显式 `8791` 与删除该变量时回落 `DEFAULT_DAEMON_PORT`（8787），不修改共享测试进程的 `process.env`。
+- **本批查实的既有行为（只固化，未改代码）**：
+  - `agent_clients` 只有 `agent_clients_kind_idx` 普通索引（`apps/daemon/src/db/schema.ts:68`），(kind,name) 没有唯一约束；`registerAgent` 的幂等是应用层 SELECT-then-INSERT，并发下可产生重复行。是否加唯一索引属 Schema 变更，留给后续批次。
+  - `registerAgent` 与 `buildConnectSnippet` 都用 `??` 回落，故空字符串会覆盖原值（`version: ""` 落库、`configPath: ""` 不被 per-kind 默认替换）。`routers/agents.ts` 的 zod `min(1)` 挡住了 API 入口，但服务层直调可达。
+  - `touchAgent` 对未知 id 不报错（UPDATE 影响 0 行），与 `getAgent`/`setAgentStatus`/`issueAgentKey` 的 `AGENT_NOT_FOUND` 口径不一致。
+- 未验证项：无新增未执行验证；本批未改文档站页面，未跑 `apps/docs` build。
 
 ## 待用户裁决（不自动执行）
 
