@@ -277,15 +277,39 @@ describe("ontology", () => {
 			const account = ontology.createBusinessEntity({
 				type: "account",
 				name: "Acme 集团",
+				aliasMatches: [
+					{ name: "Acme", matchType: "close" },
+					{ name: "艾克米", matchType: "exact" },
+				],
 				attributes: { industry: "制造" },
 				scopes: ["source:crm:account"],
 			});
 			const contact = ontology.createBusinessEntity({
 				type: "contact",
 				name: "张三",
+				aliases: ["小张"],
 			});
 			expect(account.origin).toBe("manual");
 			expect(account.evidenceRef?.startsWith("manual:")).toBe(true);
+			expect(account.aliases).toEqual(["Acme", "艾克米"]);
+			expect(account.aliasMatches).toEqual([
+				{ name: "Acme", matchType: "close" },
+				{ name: "艾克米", matchType: "exact" },
+			]);
+			expect(contact.aliasMatches).toEqual([
+				{ name: "小张", matchType: "exact" },
+			]);
+
+			// An explicit alias match overrides the stored type for the same name.
+			const updated = ontology.createBusinessEntity({
+				type: "account",
+				name: "Acme 集团",
+				aliasMatches: [{ name: "Acme", matchType: "exact" }],
+			});
+			expect(updated.aliasMatches).toEqual([
+				{ name: "Acme", matchType: "exact" },
+				{ name: "艾克米", matchType: "exact" },
+			]);
 
 			const relation = ontology.createBusinessRelation({
 				type: "has_contact",

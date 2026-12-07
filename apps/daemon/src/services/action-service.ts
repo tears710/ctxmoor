@@ -59,25 +59,43 @@ const WRITE_RE =
 const IRREVERSIBLE_RE =
 	/delete|remove|drop|send|publish|pay|transfer|revoke|删除|发送|发布|转账|撤销/i;
 
+export interface ResolvedActionFacts {
+	targetScope?: ActionFacts["targetScope"];
+	writesSystem: boolean;
+	reversible?: boolean;
+	externallyVisible: boolean;
+	sensitive: boolean;
+}
+
 /**
  * Risk facts come from the action itself, not the agent's claim. Agent-supplied
  * booleans can only escalate: a "delete" or "send" stays G3 even when the caller
  * passes `reversible: true` (spec §6.1, G3 needs a human).
  */
-export function classifyRequest(
+export function resolveActionFacts(
 	actionType: string,
 	target: string | null,
 	facts: ActionFacts = {},
-): RiskLevel {
+): ResolvedActionFacts {
 	const haystack = `${actionType} ${target ?? ""}`.toLowerCase();
-	return classifyAction({
-		actionType,
+	return {
 		targetScope: facts.targetScope,
 		writesSystem: facts.writesSystem === true || WRITE_RE.test(haystack),
 		reversible: IRREVERSIBLE_RE.test(haystack) ? false : facts.reversible,
 		externallyVisible:
 			facts.externallyVisible === true || EXTERNAL_RE.test(haystack),
 		sensitive: facts.sensitive === true || SENSITIVE_RE.test(haystack),
+	};
+}
+
+export function classifyRequest(
+	actionType: string,
+	target: string | null,
+	facts: ActionFacts = {},
+): RiskLevel {
+	return classifyAction({
+		actionType,
+		...resolveActionFacts(actionType, target, facts),
 	});
 }
 

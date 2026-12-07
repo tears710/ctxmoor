@@ -3,6 +3,8 @@ import { Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import {
+	type AliasMatch,
+	type AliasMatchType,
 	type BusinessModel,
 	createBusinessEntity,
 	createBusinessRelation,
@@ -23,6 +25,41 @@ function splitList(value: string): string[] {
 		.split(/[,\s]+/)
 		.map((item) => item.trim())
 		.filter(Boolean);
+}
+
+const ALIAS_TYPES: AliasMatchType[] = ["exact", "close", "broad", "narrow"];
+
+const ALIAS_LABEL: Record<AliasMatchType, string> = {
+	exact: "精确",
+	close: "近似",
+	broad: "上位",
+	narrow: "下位",
+};
+
+const ALIAS_TITLE: Record<AliasMatchType, string> = {
+	exact: "同一实体的精确别名（skos:exactMatch）",
+	close: "高度相似但需复核（skos:closeMatch）",
+	broad: "上位概念，例如品牌名 → 法人全名（skos:broadMatch）",
+	narrow: "下位概念，例如法人全名 → 品牌名（skos:narrowMatch）",
+};
+
+/** `名称` defaults to exact; `名称=close` sets the SKOS match type. */
+function parseAliasInput(value: string): AliasMatch[] {
+	return value
+		.split(/[,，]/)
+		.map((item) => item.trim())
+		.filter(Boolean)
+		.map((item) => {
+			const [rawName, rawType] = item.split("=");
+			const name = rawName?.trim() ?? "";
+			const matchType = (rawType?.trim().toLowerCase() ||
+				"exact") as AliasMatchType;
+			if (!name) throw new Error("别名不能为空");
+			if (!ALIAS_TYPES.includes(matchType)) {
+				throw new Error("别名类型只能是 exact / close / broad / narrow");
+			}
+			return { name, matchType };
+		});
 }
 
 function parseAttributes(value: string): Record<string, unknown> | undefined {
@@ -101,7 +138,7 @@ export function BusinessOntologyPanel({
 			await createBusinessEntity({
 				type: entityType,
 				name: entityName.trim(),
-				aliases: splitList(aliases),
+				aliasMatches: parseAliasInput(aliases),
 				scopes: splitList(scopes),
 				attributes: parseAttributes(attributes),
 			});
@@ -258,7 +295,7 @@ export function BusinessOntologyPanel({
 					/>
 					<input
 						className={inputClass}
-						placeholder="别名，逗号分隔"
+						placeholder="别名，逗号分隔；名称=exact/close/broad/narrow"
 						value={aliases}
 						onChange={(event) => setAliases(event.target.value)}
 					/>
@@ -296,6 +333,7 @@ export function BusinessOntologyPanel({
 							<thead>
 								<tr className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
 									<th className="pb-2 font-medium">名称</th>
+									<th className="pb-2 font-medium">别名</th>
 									<th className="pb-2 font-medium">类型</th>
 									<th className="pb-2 font-medium">属性</th>
 									<th className="pb-2 font-medium">Scope</th>
@@ -307,6 +345,26 @@ export function BusinessOntologyPanel({
 								{entities.map((entity) => (
 									<tr key={entity.id} className="align-top">
 										<td className="py-2 pr-3 font-medium">{entity.name}</td>
+										<td className="py-2 pr-3">
+											{entity.aliasMatches.length === 0 ? (
+												<span className="text-muted-foreground">—</span>
+											) : (
+												<div className="flex flex-wrap gap-1">
+													{entity.aliasMatches.map((match) => (
+														<span
+															key={match.name}
+															title={ALIAS_TITLE[match.matchType]}
+															className="border-border/70 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px]"
+														>
+															{match.name}
+															<span className="text-muted-foreground">
+																{ALIAS_LABEL[match.matchType]}
+															</span>
+														</span>
+													))}
+												</div>
+											)}
+										</td>
 										<td className="py-2 pr-3 whitespace-nowrap">
 											{typeLabel(entity.type)}
 										</td>

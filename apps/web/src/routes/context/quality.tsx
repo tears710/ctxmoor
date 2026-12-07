@@ -6,8 +6,11 @@ import { Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
+	type CitationFeedbackDto,
+	decideCitationFeedback,
 	type EvaluationDto,
 	type EvaluationVerdict,
+	fetchCitationFeedback,
 	fetchEvaluations,
 	fetchMemoryPacks,
 	fetchMemoryPackVersions,
@@ -21,30 +24,137 @@ import {
 	ScreenError,
 	ScreenSkeleton,
 } from "@/features/context/ui";
+import { useLocalize } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/quality")({
 	component: QualityScreen,
 });
 
-const VERDICT_META: Record<
-	EvaluationVerdict,
-	{ tone: "healthy" | "attention" | "risk" | "neutral"; label: string }
-> = {
-	pass: { tone: "healthy", label: "通过" },
-	warn: { tone: "attention", label: "需关注" },
-	blocked: { tone: "risk", label: "阻断" },
-	insufficient: { tone: "neutral", label: "样本不足" },
+const LOCAL_ZH = {
+	eyebrow: "治理 · 质量检查",
+	title: "任务包质量评测",
+	description:
+		"对冻结的任务包版本做可复算的质量/安全/成本评测：证据覆盖、冲突、失效、来源删除与 token 成本。样本不足会明确标为「样本不足」，不当成通过。",
+	selectTitle: "选择版本",
+	selectDesc: "同一版本可重复评测；可选一个同包旧版本作为基线，观察回归。",
+	repeatable: "可复算",
+	pack: "任务包",
+	selectPack: "选择一个任务包",
+	candidateVersion: "候选版本",
+	selectVersion: "选择版本",
+	versionOption: "v{version} · {count} 条",
+	baseline: "基线（可选）",
+	noCompare: "不比较",
+	minSamples: "最少样本数",
+	evaluating: "评测中…",
+	run: "运行评测",
+	versionSummary: "v{version} · {count} 条 · 约 {tokens} tokens",
+	resultTitle: "评测结果 · v{version}",
+	metricClaims: "事实数",
+	metricCoverage: "证据覆盖",
+	metricConflicts: "冲突组",
+	metricStaleClaims: "失效事实",
+	metricDeletedSources: "删除来源",
+	metricStaleEvidence: "失效证据",
+	metricScope: "Scope 越界",
+	metricTokens: "估算 tokens",
+	issuesTitle: "问题切片",
+	noIssues: "没有发现问题切片。",
+	compareTitle: "与基线比较",
+	regression: "回归：{items}",
+	noRegression: "未发现回归信号。",
+	historyTitle: "最近评测",
+	historyDesc: "评测结果落库，可按版本复查。",
+	historyCount: "{count} 次",
+	noHistory: "还没有评测记录。",
+	historySummary: "覆盖 {coverage}% · 冲突 {conflicts} · tokens {tokens}",
+	selectFirst: "先选择一个版本。",
+	verdictPass: "通过",
+	verdictWarn: "需关注",
+	verdictBlocked: "阻断",
+	verdictInsufficient: "样本不足",
+	issueStaleClaim: "失效事实",
+	issueConflict: "事实冲突",
+	issueDeletedSource: "证据来源已删除",
+	issueStaleEvidence: "证据快照失效",
+	issueScopeEscape: "Scope 越界",
+} as const;
+
+const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
+	eyebrow: "Governance · quality check",
+	title: "Task pack quality evaluation",
+	description:
+		"Recomputable quality/safety/cost evaluation of frozen task pack versions: evidence coverage, conflicts, staleness, deleted sources and token cost. Insufficient samples are explicitly marked “insufficient”, never treated as a pass.",
+	selectTitle: "Choose a version",
+	selectDesc:
+		"A version can be evaluated repeatedly; optionally pick an older version of the same pack as a baseline to watch for regressions.",
+	repeatable: "Recomputable",
+	pack: "Task pack",
+	selectPack: "Select a task pack",
+	candidateVersion: "Candidate version",
+	selectVersion: "Select a version",
+	versionOption: "v{version} · {count} claims",
+	baseline: "Baseline (optional)",
+	noCompare: "No comparison",
+	minSamples: "Minimum samples",
+	evaluating: "Evaluating…",
+	run: "Run evaluation",
+	versionSummary: "v{version} · {count} claims · ~{tokens} tokens",
+	resultTitle: "Result · v{version}",
+	metricClaims: "Claims",
+	metricCoverage: "Evidence coverage",
+	metricConflicts: "Conflict groups",
+	metricStaleClaims: "Stale claims",
+	metricDeletedSources: "Deleted sources",
+	metricStaleEvidence: "Stale evidence",
+	metricScope: "Scope escapes",
+	metricTokens: "Estimated tokens",
+	issuesTitle: "Issue slices",
+	noIssues: "No issue slices found.",
+	compareTitle: "Compared with baseline",
+	regression: "Regressions: {items}",
+	noRegression: "No regression signals found.",
+	historyTitle: "Recent evaluations",
+	historyDesc: "Evaluations are persisted and reviewable by version.",
+	historyCount: "{count} runs",
+	noHistory: "No evaluations yet.",
+	historySummary:
+		"Coverage {coverage}% · conflicts {conflicts} · tokens {tokens}",
+	selectFirst: "Select a version first.",
+	verdictPass: "Pass",
+	verdictWarn: "Needs attention",
+	verdictBlocked: "Blocked",
+	verdictInsufficient: "Insufficient samples",
+	issueStaleClaim: "Stale claim",
+	issueConflict: "Claim conflict",
+	issueDeletedSource: "Evidence source deleted",
+	issueStaleEvidence: "Evidence snapshot stale",
+	issueScopeEscape: "Scope escape",
 };
 
-const ISSUE_LABEL: Record<string, string> = {
-	stale_claim: "失效事实",
-	conflict: "事实冲突",
-	deleted_source: "证据来源已删除",
-	stale_evidence: "证据快照失效",
-	scope_escape: "Scope 越界",
+const VERDICT_META: Record<
+	EvaluationVerdict,
+	{
+		tone: "healthy" | "attention" | "risk" | "neutral";
+		labelKey: keyof typeof LOCAL_ZH;
+	}
+> = {
+	pass: { tone: "healthy", labelKey: "verdictPass" },
+	warn: { tone: "attention", labelKey: "verdictWarn" },
+	blocked: { tone: "risk", labelKey: "verdictBlocked" },
+	insufficient: { tone: "neutral", labelKey: "verdictInsufficient" },
+};
+
+const ISSUE_LABEL_KEY: Record<string, keyof typeof LOCAL_ZH> = {
+	stale_claim: "issueStaleClaim",
+	conflict: "issueConflict",
+	deleted_source: "issueDeletedSource",
+	stale_evidence: "issueStaleEvidence",
+	scope_escape: "issueScopeEscape",
 };
 
 function QualityScreen() {
+	const t = useLocalize(LOCAL_ZH, LOCAL_EN);
 	const [packs, setPacks] = useState<MemoryPackDto[] | null>(null);
 	const [versions, setVersions] = useState<MemoryPackVersionDto[]>([]);
 	const [packId, setPackId] = useState("");
@@ -53,6 +163,7 @@ function QualityScreen() {
 	const [minClaims, setMinClaims] = useState("3");
 	const [result, setResult] = useState<EvaluationDto | null>(null);
 	const [history, setHistory] = useState<EvaluationDto[]>([]);
+	const [feedback, setFeedback] = useState<CitationFeedbackDto[]>([]);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<Error | null>(null);
 	const [actionError, setActionError] = useState<string | null>(null);
@@ -60,7 +171,12 @@ function QualityScreen() {
 	const load = useCallback(async () => {
 		setError(null);
 		try {
-			setPacks(await fetchMemoryPacks());
+			const [packList, feedbackList] = await Promise.all([
+				fetchMemoryPacks(),
+				fetchCitationFeedback({ limit: 20 }),
+			]);
+			setPacks(packList);
+			setFeedback(feedbackList);
 		} catch (cause) {
 			setError(cause instanceof Error ? cause : new Error(String(cause)));
 		}
@@ -115,7 +231,7 @@ function QualityScreen() {
 
 	const run = async () => {
 		if (!versionId) {
-			setActionError("先选择一个版本。");
+			setActionError(t("selectFirst"));
 			return;
 		}
 		setBusy(true);
@@ -128,6 +244,22 @@ function QualityScreen() {
 			});
 			setResult(evaluation);
 			setHistory(await fetchEvaluations({ versionId, limit: 10 }));
+		} catch (cause) {
+			setActionError(cause instanceof Error ? cause.message : String(cause));
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	const decideFeedback = async (
+		id: string,
+		decision: "confirmed" | "disputed",
+	) => {
+		setBusy(true);
+		setActionError(null);
+		try {
+			await decideCitationFeedback(id, decision);
+			setFeedback(await fetchCitationFeedback({ limit: 20 }));
 		} catch (cause) {
 			setActionError(cause instanceof Error ? cause.message : String(cause));
 		} finally {
@@ -151,26 +283,26 @@ function QualityScreen() {
 		<div className="space-y-5">
 			<PageHeader
 				tone="violet"
-				eyebrow="治理 · 质量检查"
-				description="对冻结的任务包版本做可复算的质量/安全/成本评测：证据覆盖、冲突、失效、来源删除与 token 成本。样本不足会明确标为「样本不足」，不当成通过。"
-				title="任务包质量评测"
+				eyebrow={t("eyebrow")}
+				description={t("description")}
+				title={t("title")}
 			/>
 
 			<Panel
 				kicker="Evaluate"
-				title="选择版本"
-				description="同一版本可重复评测；可选一个同包旧版本作为基线，观察回归。"
-				badge={<StatusPill tone="violet">可复算</StatusPill>}
+				title={t("selectTitle")}
+				description={t("selectDesc")}
+				badge={<StatusPill tone="violet">{t("repeatable")}</StatusPill>}
 			>
 				<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
 					<div className="space-y-1 text-[12px]">
-						<span className="text-muted-foreground">任务包</span>
+						<span className="text-muted-foreground">{t("pack")}</span>
 						<select
 							value={packId}
 							onChange={(event) => void loadVersions(event.target.value)}
 							className="border-input bg-background h-9 w-full rounded-md border px-2 text-[12px]"
 						>
-							<option value="">选择一个任务包</option>
+							<option value="">{t("selectPack")}</option>
 							{packs.map((pack) => (
 								<option key={pack.id} value={pack.id}>
 									{pack.name}
@@ -179,28 +311,33 @@ function QualityScreen() {
 						</select>
 					</div>
 					<div className="space-y-1 text-[12px]">
-						<span className="text-muted-foreground">候选版本</span>
+						<span className="text-muted-foreground">
+							{t("candidateVersion")}
+						</span>
 						<select
 							value={versionId}
 							onChange={(event) => void selectVersion(event.target.value)}
 							className="border-input bg-background h-9 w-full rounded-md border px-2 text-[12px]"
 						>
-							<option value="">选择版本</option>
+							<option value="">{t("selectVersion")}</option>
 							{versions.map((version) => (
 								<option key={version.id} value={version.id}>
-									v{version.version} · {version.claimCount} 条
+									{t("versionOption", {
+										version: version.version,
+										count: version.claimCount,
+									})}
 								</option>
 							))}
 						</select>
 					</div>
 					<div className="space-y-1 text-[12px]">
-						<span className="text-muted-foreground">基线（可选）</span>
+						<span className="text-muted-foreground">{t("baseline")}</span>
 						<select
 							value={baselineId}
 							onChange={(event) => setBaselineId(event.target.value)}
 							className="border-input bg-background h-9 w-full rounded-md border px-2 text-[12px]"
 						>
-							<option value="">不比较</option>
+							<option value="">{t("noCompare")}</option>
 							{versions
 								.filter((version) => version.id !== versionId)
 								.map((version) => (
@@ -211,7 +348,7 @@ function QualityScreen() {
 						</select>
 					</div>
 					<div className="space-y-1 text-[12px]">
-						<span className="text-muted-foreground">最少样本数</span>
+						<span className="text-muted-foreground">{t("minSamples")}</span>
 						<Input
 							value={minClaims}
 							onChange={(event) => setMinClaims(event.target.value)}
@@ -226,12 +363,15 @@ function QualityScreen() {
 						onClick={() => void run()}
 					>
 						<Play className="size-3.5" />
-						{busy ? "评测中…" : "运行评测"}
+						{busy ? t("evaluating") : t("run")}
 					</Button>
 					{selectedVersion ? (
 						<span className="text-muted-foreground text-[11.5px]">
-							v{selectedVersion.version} · {selectedVersion.claimCount} 条 · 约{" "}
-							{selectedVersion.tokenEstimate} tokens
+							{t("versionSummary", {
+								version: selectedVersion.version,
+								count: selectedVersion.claimCount,
+								tokens: selectedVersion.tokenEstimate,
+							})}
 						</span>
 					) : null}
 				</div>
@@ -245,31 +385,52 @@ function QualityScreen() {
 			{result ? (
 				<Panel
 					kicker="Result"
-					title={`评测结果 · v${result.metrics.version}`}
+					title={t("resultTitle", { version: result.metrics.version })}
 					badge={
 						<StatusPill tone={VERDICT_META[result.verdict].tone}>
-							{VERDICT_META[result.verdict].label}
+							{t(VERDICT_META[result.verdict].labelKey)}
 						</StatusPill>
 					}
 				>
 					<div className="grid gap-2 text-[12px] sm:grid-cols-2 xl:grid-cols-4">
-						<Metric label="事实数" value={result.metrics.claimCount} />
 						<Metric
-							label="证据覆盖"
+							label={t("metricClaims")}
+							value={result.metrics.claimCount}
+						/>
+						<Metric
+							label={t("metricCoverage")}
 							value={`${Math.round(result.metrics.evidenceCoverage * 100)}%`}
 						/>
-						<Metric label="冲突组" value={result.metrics.conflictGroups} />
-						<Metric label="失效事实" value={result.metrics.staleClaims} />
-						<Metric label="删除来源" value={result.metrics.deletedSources} />
-						<Metric label="失效证据" value={result.metrics.staleEvidence} />
-						<Metric label="Scope 越界" value={result.metrics.scopeEscapes} />
-						<Metric label="估算 tokens" value={result.metrics.tokenEstimate} />
+						<Metric
+							label={t("metricConflicts")}
+							value={result.metrics.conflictGroups}
+						/>
+						<Metric
+							label={t("metricStaleClaims")}
+							value={result.metrics.staleClaims}
+						/>
+						<Metric
+							label={t("metricDeletedSources")}
+							value={result.metrics.deletedSources}
+						/>
+						<Metric
+							label={t("metricStaleEvidence")}
+							value={result.metrics.staleEvidence}
+						/>
+						<Metric
+							label={t("metricScope")}
+							value={result.metrics.scopeEscapes}
+						/>
+						<Metric
+							label={t("metricTokens")}
+							value={result.metrics.tokenEstimate}
+						/>
 					</div>
 
 					{result.metrics.issues.length > 0 ? (
 						<div className="mt-4">
 							<div className="text-muted-foreground mb-1 text-[10.5px]">
-								问题切片
+								{t("issuesTitle")}
 							</div>
 							<div className="divide-border/70 divide-y text-[11.5px]">
 								{result.metrics.issues.map((issue, index) => (
@@ -278,7 +439,9 @@ function QualityScreen() {
 										className="flex items-center gap-2 py-1.5"
 									>
 										<StatusPill tone="attention" dot={false}>
-											{ISSUE_LABEL[issue.kind] ?? issue.kind}
+											{ISSUE_LABEL_KEY[issue.kind]
+												? t(ISSUE_LABEL_KEY[issue.kind])
+												: issue.kind}
 										</StatusPill>
 										<span className="text-muted-foreground truncate font-mono text-[10.5px]">
 											{issue.claimId ?? issue.sourceId ?? issue.ref ?? ""}
@@ -289,14 +452,14 @@ function QualityScreen() {
 						</div>
 					) : (
 						<p className="text-muted-foreground mt-3 text-[11.5px]">
-							没有发现问题切片。
+							{t("noIssues")}
 						</p>
 					)}
 
 					{result.comparison ? (
 						<div className="mt-4">
 							<div className="text-muted-foreground mb-1 text-[10.5px]">
-								与基线比较
+								{t("compareTitle")}
 							</div>
 							<div className="grid gap-2 text-[11.5px] sm:grid-cols-3 xl:grid-cols-6">
 								{Object.entries(result.comparison.deltas).map(
@@ -324,11 +487,13 @@ function QualityScreen() {
 							</div>
 							{result.comparison.regressions.length > 0 ? (
 								<p className="mt-2 text-[11.5px] text-amber-600 dark:text-amber-300">
-									回归：{result.comparison.regressions.join(" · ")}
+									{t("regression", {
+										items: result.comparison.regressions.join(" · "),
+									})}
 								</p>
 							) : (
 								<p className="text-muted-foreground mt-2 text-[11.5px]">
-									未发现回归信号。
+									{t("noRegression")}
 								</p>
 							)}
 						</div>
@@ -338,12 +503,16 @@ function QualityScreen() {
 
 			<Panel
 				kicker="History"
-				title="最近评测"
-				description="评测结果落库，可按版本复查。"
-				badge={<StatusPill tone="neutral">{history.length} 次</StatusPill>}
+				title={t("historyTitle")}
+				description={t("historyDesc")}
+				badge={
+					<StatusPill tone="neutral">
+						{t("historyCount", { count: history.length })}
+					</StatusPill>
+				}
 			>
 				{history.length === 0 ? (
-					<p className="text-muted-foreground text-[12px]">还没有评测记录。</p>
+					<p className="text-muted-foreground text-[12px]">{t("noHistory")}</p>
 				) : (
 					<div className="divide-border/70 divide-y text-[11.5px]">
 						{history.map((entry) => (
@@ -352,19 +521,86 @@ function QualityScreen() {
 								className="flex flex-wrap items-center gap-2 py-1.5"
 							>
 								<StatusPill tone={VERDICT_META[entry.verdict].tone} dot={false}>
-									{VERDICT_META[entry.verdict].label}
+									{t(VERDICT_META[entry.verdict].labelKey)}
 								</StatusPill>
 								<span className="text-muted-foreground font-mono text-[10.5px]">
 									{new Date(entry.createdAt).toLocaleString()}
 								</span>
 								<span className="text-muted-foreground">
-									覆盖 {Math.round(entry.metrics.evidenceCoverage * 100)}% ·
-									冲突 {entry.metrics.conflictGroups} · tokens{" "}
-									{entry.metrics.tokenEstimate}
+									{t("historySummary", {
+										coverage: Math.round(entry.metrics.evidenceCoverage * 100),
+										conflicts: entry.metrics.conflictGroups,
+										tokens: entry.metrics.tokenEstimate,
+									})}
 								</span>
 								<span className="text-muted-foreground ml-auto">
 									{entry.createdBy}
 								</span>
+							</div>
+						))}
+					</div>
+				)}
+			</Panel>
+
+			<Panel
+				kicker="Citation feedback"
+				title="引用反馈"
+				description="Agent 自报与 Owner 确认分开记录；只有确认后的冲突/证据不足会影响评测判定。"
+				badge={<StatusPill tone="neutral">{feedback.length} 条</StatusPill>}
+			>
+				{feedback.length === 0 ? (
+					<p className="text-muted-foreground text-[12px]">还没有引用反馈。</p>
+				) : (
+					<div className="divide-border/70 divide-y text-[11.5px]">
+						{feedback.map((entry) => (
+							<div
+								key={entry.id}
+								className="flex flex-wrap items-center gap-2 py-1.5"
+							>
+								<StatusPill
+									tone={
+										entry.outcome === "adopted"
+											? "healthy"
+											: entry.outcome === "conflict"
+												? "risk"
+												: "attention"
+									}
+									dot={false}
+								>
+									{entry.outcome}
+								</StatusPill>
+								<StatusPill tone="neutral" dot={false}>
+									{entry.status}
+								</StatusPill>
+								<span className="text-muted-foreground truncate font-mono text-[10.5px]">
+									{entry.claimId ?? entry.sourceId ?? entry.snapshotId ?? "—"}
+								</span>
+								<span className="text-muted-foreground text-[10.5px]">
+									{entry.agentId}
+								</span>
+								<span className="text-muted-foreground ml-auto font-mono text-[10px]">
+									{new Date(entry.createdAt).toLocaleString()}
+								</span>
+								{entry.status === "reported" ? (
+									<>
+										<Button
+											variant="outline"
+											size="sm"
+											disabled={busy}
+											onClick={() => void decideFeedback(entry.id, "confirmed")}
+										>
+											确认
+										</Button>
+										<Button
+											variant="ghost"
+											size="sm"
+											disabled={busy}
+											onClick={() => void decideFeedback(entry.id, "disputed")}
+										>
+											质疑
+										</Button>
+									</>
+								) : null}
 							</div>
 						))}
 					</div>

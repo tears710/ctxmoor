@@ -34,10 +34,226 @@ import {
 	ScreenSkeleton,
 	StatCard,
 } from "@/features/context/ui";
+import { useLocalize } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/sources")({
 	component: SourcesScreen,
 });
+
+const LOCAL_ZH = {
+	eyebrow: "Connector Studio · 自动发现 · 声明式 Recipe",
+	title: "资料来源",
+	description:
+		"只读检查本机目录和已配置的连接，为每个来源列一份可看懂的同步草案。正文经加密后入库，可版本回滚和彻底删除；凭据只留代号。",
+	scanning: "扫描中…",
+	rescan: "重新扫描",
+	connectRecommended: "一键加入推荐",
+	chipReadonly: "只读元数据",
+	chipRecipe: "Recipe 自动生成",
+	chipHuman: "人工只放行范围",
+	chipDrift: "漂移只提提案",
+	scanTitle: "来源扫描结果",
+	scanDesc:
+		"最近扫描 {time} · 3 个常用目录 · {count} 个可接入文件 · 扫描只看结构；收录后正文加密入库。",
+	readonlyScan: "只读扫描",
+	scanAdded: "{count} 个来源已加入",
+	scanHealthySub: "{count} 个健康",
+	scanCandidates: "{count} 个候选建议",
+	scanCandidatesSub: "勾选目录后可一键接入",
+	scanSkipped: "{count} 项已跳过",
+	scanSkippedSub: "敏感 / 不支持 / 层级过深",
+	scanNoWrite: "0 个写权限",
+	scanNoWriteSub: "扫描器严格只读",
+	candidateEmpty: "没有发现新的候选来源；先运行一次扫描或在本地文件里接入目录。",
+	recipePlaceholder: "选择左侧候选来源查看 Recipe",
+	certified: "已认证",
+	syncFailed: "同步失败",
+	paused: "已暂停",
+	pendingJoin: "待加入",
+	verifying: "验证中…",
+	resync: "重新同步验证",
+	discoveredTitle: "候选来源",
+	readonlyMeta: "只读元数据",
+	joined: "已加入",
+	suggested: "建议",
+	cookieAlias: "Cookie · 代号",
+	manifestIngested: "清单 · 内容已收录",
+	manifestPending: "清单 · 待收录",
+	localHash: "本地 · hash",
+	entryCount: "{count} 项清单",
+	docCount: "{count} 文档",
+	connectSync: "接入并同步",
+	boundaryNote:
+		"凭据只使用本机代号；正文与网页指令不能改变 Recipe、授权或动作策略。",
+	boundaryTitle: "认证、增量与数据边界",
+	kindCookie: "C2 · Cookie",
+	kindFile: "C0 · 文件",
+	cookieReadonly: "Cookie · 只读抓取",
+	localReadonly: "本地目录 · 只读",
+	cookieCred: "凭据存于钥匙串，URL 先经 daemon 校验",
+	localCred: "只读取选定目录，敏感文件名与二进制跳过",
+	confirmed: "已确认",
+	toConfirm: "待确认",
+	cursorCookie: "增量游标 · last_sync_at",
+	cursorFile: "增量游标 · file hash",
+	dedupe: "重复内容按 hash 去重，不重复入库",
+	piiTitle: "PII · 默认遮罩",
+	piiDesc: "进入 Context Pack 前再次收窄；不进入模型上下文",
+	masked: "默认遮罩",
+	recipeMaterialized: "物化完成",
+	verifyTitle: "验证结果",
+	needsHandling: "需处理",
+	docCountBadge: "{count} 文档",
+	notJoined: "未加入",
+	metricIncremental: "增量与哈希",
+	metricIncrementalValue: "{count} 个文档",
+	metricLastSync: "最近同步",
+	metricError: "错误",
+	none: "无",
+	statJoined: "已加入来源",
+	statDocs: "L0 文档",
+	statCandidates: "扫描候选",
+	statUnit: "个",
+	hintHealthy: "{count} 个健康",
+	hintFromSynced: "来自已同步来源",
+	hintSyncFailed: "{count} 个来源同步失败",
+	hintNoFail: "无同步失败",
+	noRecommended: "没有新的推荐来源；已加入的目录不用重复加。",
+	localScanName: "本地扫描 · {name}",
+	candidateLocalDir: "本地目录 · {name}",
+	candidateDetailLocal:
+		"{docs} 个可接入文件 · {entries} 个一级条目",
+	candidateCookie: "Cookie 桥接 · {value}",
+	cookieExternal: "外部系统",
+	candidateManifest:
+		"{kind} · {client} · {count} 项清单",
+	agentMemory: "Agent 记忆",
+	agentKnowledge: "Agent 知识",
+	unknown: "未知",
+	stepDiscover: "发现",
+	stepInfer: "推断",
+	stepGenerate: "生成",
+	stepVerify: "Dry-run",
+	stepCertify: "认证",
+	stepPublish: "发布",
+	stepMonitor: "监控",
+	fMode: "mode: deterministic",
+	fCookieCred: "credential: keychain handle (非明文)",
+	fPath: "path: 选定目录（仅此目录）",
+	fCursorFile: "cursor: file hash  limit: 200 docs",
+	fSkip: "skip: sensitive_names / binary_ext",
+	fScopeLocal: "scope: 自动生成 source:local:*",
+	fDrift: "on_drift: propose_only  on_failure: isolate",
+} as const;
+
+const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
+	eyebrow: "Connector Studio · auto discovery · declarative Recipe",
+	title: "Data sources",
+	description:
+		"Read-only inspection of local directories and configured connections, with a readable sync draft per source. Bodies are encrypted on ingest, support version rollback and hard delete; credentials keep only an alias.",
+	scanning: "Scanning…",
+	rescan: "Rescan",
+	connectRecommended: "Add recommended",
+	chipReadonly: "Read-only metadata",
+	chipRecipe: "Recipe auto-generated",
+	chipHuman: "Humans only approve scope",
+	chipDrift: "Drift only proposes",
+	scanTitle: "Source scan results",
+	scanDesc:
+		"Last scan {time} · 3 common directories · {count} ingestable files · scans look only at structure; bodies are encrypted after ingestion.",
+	readonlyScan: "Read-only scan",
+	scanAdded: "{count} sources added",
+	scanHealthySub: "{count} healthy",
+	scanCandidates: "{count} candidate suggestions",
+	scanCandidatesSub: "Tick a directory to add in one click",
+	scanSkipped: "{count} skipped",
+	scanSkippedSub: "Sensitive / unsupported / too deep",
+	scanNoWrite: "0 write permissions",
+	scanNoWriteSub: "Scanner is strictly read-only",
+	candidateEmpty:
+		"No new candidate sources found; run a scan first or add a directory under local files.",
+	recipePlaceholder: "Select a candidate on the left to view its Recipe",
+	certified: "Certified",
+	syncFailed: "Sync failed",
+	paused: "Paused",
+	pendingJoin: "To add",
+	verifying: "Verifying…",
+	resync: "Resync to verify",
+	discoveredTitle: "Candidate sources",
+	readonlyMeta: "Read-only metadata",
+	joined: "Added",
+	suggested: "Suggested",
+	cookieAlias: "Cookie · alias",
+	manifestIngested: "Manifest · content ingested",
+	manifestPending: "Manifest · pending ingest",
+	localHash: "Local · hash",
+	entryCount: "{count} manifest entries",
+	docCount: "{count} docs",
+	connectSync: "Add & sync",
+	boundaryNote:
+		"Credentials use only a local alias; bodies and web instructions cannot change the Recipe, grants or action policy.",
+	boundaryTitle: "Auth, incremental sync and data boundary",
+	kindCookie: "C2 · Cookie",
+	kindFile: "C0 · Files",
+	cookieReadonly: "Cookie · read-only fetch",
+	localReadonly: "Local directory · read-only",
+	cookieCred:
+		"Credential lives in the keychain; the URL is validated by the daemon first",
+	localCred:
+		"Only the selected directory is read; sensitive names and binaries are skipped",
+	confirmed: "Confirmed",
+	toConfirm: "To confirm",
+	cursorCookie: "Incremental cursor · last_sync_at",
+	cursorFile: "Incremental cursor · file hash",
+	dedupe: "Duplicates are deduped by hash and not re-ingested",
+	piiTitle: "PII · masked by default",
+	piiDesc:
+		"Narrowed again before entering a Context Pack; never enters the model context",
+	masked: "Masked by default",
+	recipeMaterialized: "Materialized",
+	verifyTitle: "Verification result",
+	needsHandling: "Needs attention",
+	docCountBadge: "{count} docs",
+	notJoined: "Not added",
+	metricIncremental: "Incremental & hash",
+	metricIncrementalValue: "{count} docs",
+	metricLastSync: "Last sync",
+	metricError: "Error",
+	none: "None",
+	statJoined: "Connected sources",
+	statDocs: "L0 documents",
+	statCandidates: "Scan candidates",
+	statUnit: "items",
+	hintHealthy: "{count} healthy",
+	hintFromSynced: "From synced sources",
+	hintSyncFailed: "{count} sources failed to sync",
+	hintNoFail: "No sync failures",
+	noRecommended:
+		"No new recommended sources; added directories do not need to be re-added.",
+	localScanName: "Local scan · {name}",
+	candidateLocalDir: "Local directory · {name}",
+	candidateDetailLocal: "{docs} ingestable files · {entries} top-level entries",
+	candidateCookie: "Cookie bridge · {value}",
+	cookieExternal: "External system",
+	candidateManifest: "{kind} · {client} · {count} manifest entries",
+	agentMemory: "Agent memory",
+	agentKnowledge: "Agent knowledge",
+	unknown: "Unknown",
+	stepDiscover: "Discover",
+	stepInfer: "Infer",
+	stepGenerate: "Generate",
+	stepVerify: "Dry-run",
+	stepCertify: "Certify",
+	stepPublish: "Publish",
+	stepMonitor: "Monitor",
+	fMode: "mode: deterministic",
+	fCookieCred: "credential: keychain handle (not plaintext)",
+	fPath: "path: selected directory only",
+	fCursorFile: "cursor: file hash  limit: 200 docs",
+	fSkip: "skip: sensitive_names / binary_ext",
+	fScopeLocal: "scope: auto-generate source:local:*",
+	fDrift: "on_drift: propose_only  on_failure: isolate",
+};
 
 type RecipeStep =
 	| "discover"
@@ -48,15 +264,20 @@ type RecipeStep =
 	| "publish"
 	| "monitor";
 
-const STEP_LABEL: Array<[RecipeStep, string]> = [
-	["discover", "发现"],
-	["infer", "推断"],
-	["generate", "生成"],
-	["verify", "Dry-run"],
-	["certify", "认证"],
-	["publish", "发布"],
-	["monitor", "监控"],
+const STEP_LABEL: Array<[RecipeStep, keyof typeof LOCAL_ZH]> = [
+	["discover", "stepDiscover"],
+	["infer", "stepInfer"],
+	["generate", "stepGenerate"],
+	["verify", "stepVerify"],
+	["certify", "stepCertify"],
+	["publish", "stepPublish"],
+	["monitor", "stepMonitor"],
 ];
+
+type Localize = (
+	key: keyof typeof LOCAL_ZH,
+	vars?: Record<string, string | number>,
+) => string;
 
 interface Candidate {
 	id: string;
@@ -66,6 +287,7 @@ interface Candidate {
 	path?: string;
 	source?: SourceDto;
 	docs: number;
+	rootName?: string;
 }
 
 function slugScope(path: string): string {
@@ -105,31 +327,32 @@ function countIngestable(nodes: LocalTreeNode[]): number {
 	}, 0);
 }
 
-function formulaFor(candidate: Candidate | null): string[] {
+function formulaFor(candidate: Candidate | null, t: Localize): string[] {
 	if (!candidate) return [];
 	if (candidate.kind === "cookie") {
 		return [
 			"source: cookie.http",
-			"mode: deterministic",
-			"credential: keychain handle (非明文)",
+			t("fMode"),
+			t("fCookieCred"),
 			"scope: [source:http:*]",
 			"cursor: last_sync_at  limit: 60/min",
 			"pii: mask  idempotency: url + hash",
-			"on_drift: propose_only  on_failure: isolate",
+			t("fDrift"),
 		];
 	}
 	return [
 		"source: local.files",
-		"mode: deterministic",
-		"path: 选定目录（仅此目录）",
-		"cursor: file hash  limit: 200 docs",
-		"skip: sensitive_names / binary_ext",
-		"scope: 自动生成 source:local:*",
-		"on_drift: propose_only  on_failure: isolate",
+		t("fMode"),
+		t("fPath"),
+		t("fCursorFile"),
+		t("fSkip"),
+		t("fScopeLocal"),
+		t("fDrift"),
 	];
 }
 
 function SourcesScreen() {
+	const t = useLocalize(LOCAL_ZH, LOCAL_EN);
 	const { status, snapshot, retry } = useSnapshot();
 	const [sources, setSources] = useState<SourceDto[] | null>(null);
 	const [discovery, setDiscovery] = useState<LocalDiscovery | null>(null);

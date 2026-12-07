@@ -723,6 +723,45 @@ export function fetchEvaluations(
 	return trpcRequest("evaluations.list", { method: "GET", input: filter });
 }
 
+export interface CitationFeedbackDto {
+	id: string;
+	agentId: string;
+	packId: string;
+	leaseId: string | null;
+	sourceId: string | null;
+	snapshotId: string | null;
+	claimId: string | null;
+	path: string | null;
+	query: string | null;
+	outcome: "adopted" | "conflict" | "insufficient";
+	note: string | null;
+	status: "reported" | "confirmed" | "disputed";
+	decidedBy: string | null;
+	decidedAt: number | null;
+	createdAt: number;
+}
+
+export function fetchCitationFeedback(
+	filter: {
+		packId?: string;
+		claimId?: string;
+		status?: "reported" | "confirmed" | "disputed";
+		limit?: number;
+	} = {},
+): Promise<CitationFeedbackDto[]> {
+	return trpcRequest("feedback.list", { method: "GET", input: filter });
+}
+
+export function decideCitationFeedback(
+	id: string,
+	decision: "confirmed" | "disputed",
+): Promise<CitationFeedbackDto> {
+	return trpcRequest("feedback.decide", {
+		method: "POST",
+		input: { id, decision },
+	});
+}
+
 /* ------------------------------------------------------------------ */
 /* Sources: local files and cookie-bridged external systems.           */
 /* ------------------------------------------------------------------ */

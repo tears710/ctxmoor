@@ -11,7 +11,11 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { DaemonDatabase } from "../db/client";
 import { parseStringArray } from "../db/json";
-import { agentGrants } from "../db/schema";
+import {
+	agentGrants,
+	memoryClaimEvidence,
+	sourceSnapshots,
+} from "../db/schema";
 import type { Services } from "../services";
 import {
 	executeActionRequest,
@@ -21,8 +25,14 @@ import {
 	classifyRequest,
 	createActionRequest,
 	getActionRequest,
+	resolveActionFacts,
 } from "../services/action-service";
+import {
+	AnswerabilityService,
+	PARTIAL_COVERAGE,
+} from "../services/answerability";
 import { listCapabilities } from "../services/capability-registry";
+import { recordCitationFeedback } from "../services/citation-feedback";
 import type { ContentCipher } from "../services/content-cipher";
 import { ContextError } from "../services/errors";
 import { newId } from "../services/ids";
@@ -205,6 +215,7 @@ export const GATEWAY_TOOL_NAMES = [
 	"context.sources",
 	"context.memory",
 	"context.search",
+	"context.feedback",
 	"action.request",
 	"action.status",
 	"ontology.search",
@@ -533,6 +544,135 @@ export function registerGatewayTools(
 	);
 
 	server.registerTool(
+		"context.answerable",
+		{
+			description:
+				"Check whether the sources this lease authorizes cover a question, before answering or acting on it. Read-only; returns lexical coverage, matched ontology terms with certified/pending claim counts, and the concepts with no evidence.",
+			inputSchema: {
+				leaseToken: z.string().min(1),
+				question: z.string().min(1).max(2000),
+				sourceId: z.string().min(1).optional(),
+			},
+		},
+		async ({ leaseToken, question, sourceId }) =>
+			runTool(runtime, "cite", async (refs) => {
+				const usable = requireLease(runtime, leaseToken, refs);
+				const sources = usable.summary.sources
+					.filter((source) => source.allowed && source.contentIngested)
+					.filter((source) => !sourceId || source.sourceId === sourceId);
+				const result = new AnswerabilityService({
+					db: runtime.db,
+					cipher: runtime.cipher,
+				}).assess({
+					question,
+					sourceIds: sources.map((source) => source.sourceId),
+					scopes: usable.scopes,
+				});
+				return {
+					data: {
+						leaseId: usable.lease.id,
+						packId: usable.pack.id,
+						packTask: usable.pack.task,
+						question,
+						...result,
+					},
+					ref: `context.answerable:${result.verdict}:${result.coverage}`,
+					leaseId: usable.lease.id,
+					policy: { sourceId: sourceId ?? null, coverage: result.coverage },
+				};
+			}),
+	);
+
+	server.registerTool(
+		"context.feedback",
+		{
+			description:
+				"Report how an authorized citation was used: adopted, conflict or insufficient. This is the agent's self-report; it stays pending until the owner confirms or disputes it. Read-only against sources.",
+			inputSchema: {
+				leaseToken: z.string().min(1),
+				outcome: z.enum(["adopted", "conflict", "insufficient"]),
+				sourceId: z.string().min(1).optional(),
+				snapshotId: z.string().min(1).optional(),
+				claimId: z.string().min(1).optional(),
+				path: z.string().min(1).optional(),
+				query: z.string().min(1).optional(),
+				note: z.string().max(500).optional(),
+			},
+		},
+		async ({
+			leaseToken,
+			outcome,
+			sourceId,
+			snapshotId,
+			claimId,
+			path,
+			query,
+			note,
+		}) =>
+			runTool(runtime, "cite", async (refs) => {
+				const usable = requireLease(runtime, leaseToken, refs);
+				const allowed = new Set(
+					usable.summary.sources
+						.filter((source) => source.allowed)
+						.map((source) => source.sourceId),
+				);
+				if (sourceId && !allowed.has(sourceId)) {
+					throw new ContextError("DENIED", `source not authorized: ${sourceId}`);
+				}
+				if (snapshotId) {
+					const snapshot = runtime.db
+						.select()
+						.from(sourceSnapshots)
+						.where(eq(sourceSnapshots.id, snapshotId))
+						.get();
+					if (!snapshot || !allowed.has(snapshot.sourceId)) {
+						throw new ContextError("DENIED", "snapshot not authorized");
+					}
+				}
+				if (claimId) {
+					const evidence = runtime.db
+						.select()
+						.from(memoryClaimEvidence)
+						.where(eq(memoryClaimEvidence.claimId, claimId))
+						.all();
+					if (!evidence.some((row) => allowed.has(row.sourceId))) {
+						throw new ContextError("DENIED", "claim evidence not authorized");
+					}
+				}
+				const feedback = recordCitationFeedback(
+					runtime.db,
+					{
+						agentId: runtime.principal.agentId,
+						packId: usable.pack.id,
+						leaseId: usable.lease.id,
+						sourceId: sourceId ?? null,
+						snapshotId: snapshotId ?? null,
+						claimId: claimId ?? null,
+						path: path ?? null,
+						query: query ?? null,
+						outcome,
+						note: note ?? null,
+					},
+					runtime.now,
+				);
+				return {
+					data: {
+						feedbackId: feedback.id,
+						outcome: feedback.outcome,
+						status: feedback.status,
+						claimId: feedback.claimId,
+						sourceId: feedback.sourceId,
+						leaseId: usable.lease.id,
+						packId: usable.pack.id,
+					},
+					ref: `context.feedback:${feedback.id}`,
+					leaseId: usable.lease.id,
+					packId: usable.pack.id,
+				};
+			}),
+	);
+
+	server.registerTool(
 		"context.pack",
 		{
 			description:
@@ -728,7 +868,7 @@ export function registerGatewayTools(
 		"action.request",
 		{
 			description:
-				"Ask to perform an action under this lease. G1/G2 are admitted with the trace; G3 stays pending for a human. Risk is computed by policy, never by the caller.",
+				"Ask to perform an action under this lease. G1/G2 are admitted with the trace; G3 stays pending for a human. Risk is computed by policy, never by the caller. Pass `question` to have low evidence coverage hold an external or write action for review.",
 			inputSchema: {
 				leaseToken: z.string().min(1),
 				actionType: z.string().min(1),
@@ -740,6 +880,7 @@ export function registerGatewayTools(
 				externallyVisible: z.boolean().optional(),
 				sensitive: z.boolean().optional(),
 				reason: z.string().optional(),
+				question: z.string().min(1).max(2000).optional(),
 			},
 		},
 		async ({
@@ -753,6 +894,7 @@ export function registerGatewayTools(
 			externallyVisible,
 			sensitive,
 			reason,
+			question,
 		}) =>
 			runTool(runtime, "call", async (refs) => {
 				const usable = requireLease(runtime, leaseToken, refs);
@@ -774,15 +916,56 @@ export function registerGatewayTools(
 					externallyVisible,
 					sensitive,
 				});
+				const facts = resolveActionFacts(actionType, target ?? null, {
+					targetScope,
+					writesSystem,
+					reversible,
+					externallyVisible,
+					sensitive,
+				});
+				// An external or write action on a question the authorized sources
+				// do not cover waits for a human, even when the mode would allow it.
+				const answerability = question
+					? new AnswerabilityService({
+							db: runtime.db,
+							cipher: runtime.cipher,
+						}).assess({
+							question,
+							sourceIds: usable.summary.sources
+								.filter((source) => source.allowed && source.contentIngested)
+								.map((source) => source.sourceId),
+							scopes: usable.scopes,
+						})
+					: null;
+				const evidenceGate =
+					answerability !== null &&
+					answerability.coverage < PARTIAL_COVERAGE &&
+					(facts.externallyVisible || facts.writesSystem);
 				const approval =
-					mode === "allow" || modeAllowsAction(mode, risk) ? "auto" : "always";
+					evidenceGate || !(mode === "allow" || modeAllowsAction(mode, risk))
+						? "always"
+						: "auto";
 				const request = createActionRequest(
 					runtime.db,
 					{
 						agentId: runtime.principal.agentId,
 						actionType,
 						target: target ?? null,
-						payload,
+						// Reserved key: owners see the evidence behind the gate in
+						// the console; the agent reads it back via action.status.
+						payload: answerability
+							? {
+									...(payload ?? {}),
+									__answerability: {
+										question: question ?? null,
+										coverage: answerability.coverage,
+										verdict: answerability.verdict,
+										missing: answerability.missing,
+										suggestion: answerability.suggestion,
+										basisSummary: answerability.basisSummary,
+									},
+								}
+							: payload,
 						reason,
 						targetScope,
 						writesSystem,
@@ -811,6 +994,7 @@ export function registerGatewayTools(
 						receipt: final.receipt,
 						executedAt: final.executedAt,
 						executionError: final.executionError,
+						answerability,
 						leaseId: usable.lease.id,
 						packId: usable.pack.id,
 					},
@@ -824,6 +1008,8 @@ export function registerGatewayTools(
 						targetScope: targetScope ?? null,
 						riskLevel: request.riskLevel,
 						mode,
+						coverage: answerability?.coverage ?? null,
+						evidenceGate,
 					},
 				};
 			}),

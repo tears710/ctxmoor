@@ -144,10 +144,12 @@ describe("MCP gateway tools", () => {
 				"action.status",
 				"capability.request",
 				"capability.search",
+				"context.answerable",
 				"context.pack",
 				"context.sources",
 				"context.memory",
 				"context.search",
+				"context.feedback",
 				"ontology.get",
 				"ontology.neighbors",
 				"ontology.search",
@@ -353,6 +355,26 @@ describe("MCP gateway tools", () => {
 		expect(found.isError).toBe(false);
 		const entities = found.body.entities as Array<{ name: string }>;
 		expect(entities.map((entity) => entity.name)).toContain("github");
+
+		new OntologyService({ db: fx.h.db }).createBusinessEntity({
+			type: "account",
+			name: "Apollo",
+			aliasMatches: [{ name: "阿波罗", matchType: "close" }],
+			scopes: ["mcp:github:read"],
+		});
+		const aliased = await call(client, "ontology.search", {
+			leaseToken,
+			query: "Apollo",
+		});
+		const apollo = (
+			aliased.body.entities as Array<{
+				name: string;
+				aliasMatches: Array<{ name: string; matchType: string }>;
+			}>
+		).find((entity) => entity.name === "Apollo");
+		expect(apollo?.aliasMatches).toEqual([
+			{ name: "阿波罗", matchType: "close" },
+		]);
 	});
 
 	test("action.status returns the request with its payload redacted", async () => {
@@ -375,6 +397,135 @@ describe("MCP gateway tools", () => {
 		expect(body.status).toBe("approved");
 		expect(JSON.stringify(body.payload)).toContain("[REDACTED:secret]");
 		expect(JSON.stringify(body.payload)).not.toContain("abcdef123456");
+	});
+});
+
+describe("answerability through the gateway", () => {
+	async function packWithNotes(fx: Fixture, content: string) {
+		const dir = mkdtempSync(join(tmpdir(), "ctxmoor-mcp-answerable-"));
+		writeFileSync(join(dir, "notes.md"), content);
+		const sources = new SourceService({ db: fx.h.db });
+		const source = sources.create({
+			kind: "local_file",
+			name: `notes-${Date.now()}`,
+			config: { path: dir },
+			scopes: ["memory:read"],
+		});
+		await sources.sync(source.id);
+		const grant = upsertGrant(fx.h.db, {
+			agentId: QODER,
+			capabilityType: "source",
+			capabilityId: source.id,
+			mode: "readonly",
+			scopes: ["memory:read"],
+		});
+		const pack = fx.h.services.compiler.create({
+			task: "notes-read",
+			scopes: ["memory:read", "mcp:github:read"],
+			grantIds: [grant.id, GRANT],
+			capabilityRefs: [SKILL],
+			sourceRefs: [source.id],
+		});
+		fx.h.services.compiler.preview(pack.id);
+		fx.h.services.compiler.activate(pack.id);
+		return {
+			dir,
+			packId: pack.id,
+			sourceId: source.id,
+		};
+	}
+
+	test("context.answerable separates covered questions from evidence gaps", async () => {
+		const fx = createFixture();
+		const client = await connect(fx, fx.qoderKey);
+		const notes = await packWithNotes(
+			fx,
+			"Apollo launch is scheduled for March. The launch owner is Li Wei.",
+		);
+		try {
+			const lease = await issueLease(client, notes.packId);
+
+			const covered = await call(client, "context.answerable", {
+				leaseToken: lease.leaseToken,
+				question: "Apollo launch owner",
+			});
+			expect(covered.isError).toBe(false);
+			expect(covered.body.coverage).toBe(1);
+			expect(covered.body.verdict).toBe("answerable");
+			expect(covered.body.basisSummary).toEqual({
+				terms: { total: 0, curated: 0, extracted: 0 },
+				claims: { approved: 0, candidate: 0 },
+			});
+
+			const gap = await call(client, "context.answerable", {
+				leaseToken: lease.leaseToken,
+				question: "广告投放回报",
+			});
+			expect(gap.isError).toBe(false);
+			expect(gap.body.coverage).toBe(0);
+			expect(gap.body.verdict).toBe("insufficient");
+			expect(gap.body.missing as string[]).toContain("广告");
+		} finally {
+			rmSync(notes.dir, { recursive: true, force: true });
+		}
+	});
+
+	test("action.request waits for a human when evidence is missing", async () => {
+		const actionDir = mkdtempSync(join(tmpdir(), "ctxmoor-mcp-gate-"));
+		const previous = process.env.CTXMOOR_ACTION_DIR;
+		process.env.CTXMOOR_ACTION_DIR = actionDir;
+		try {
+			const fx = createFixture();
+			const client = await connect(fx, fx.qoderKey);
+			const notes = await packWithNotes(
+				fx,
+				"Apollo launch is scheduled for March.",
+			);
+			const lease = await issueLease(client, notes.packId);
+
+			const gated = await call(client, "action.request", {
+				leaseToken: lease.leaseToken,
+				actionType: "file.write",
+				payload: { path: "brief.md", content: "gated" },
+				question: "广告投放回报",
+			});
+			expect(gated.isError).toBe(false);
+			expect(gated.body.status).toBe("pending");
+			expect(gated.body.requiresApproval).toBe(true);
+			expect((gated.body.answerability as { coverage: number }).coverage).toBe(
+				0,
+			);
+
+			const stored = await call(client, "action.status", {
+				requestId: gated.body.requestId as string,
+			});
+			const evidence = (
+				stored.body.payload as {
+					__answerability?: { coverage: number; missing: string[] };
+				}
+			).__answerability;
+			expect(evidence?.coverage).toBe(0);
+			expect(evidence?.missing).toContain("广告");
+
+			const allowed = await call(client, "action.request", {
+				leaseToken: lease.leaseToken,
+				actionType: "file.write",
+				payload: { path: "brief.md", content: "covered" },
+				question: "Apollo launch",
+			});
+			expect(allowed.isError).toBe(false);
+			expect(allowed.body.status).toBe("executed");
+			expect(readFileSync(join(actionDir, "brief.md"), "utf8")).toBe("covered");
+
+			rmSync(notes.dir, { recursive: true, force: true });
+		} finally {
+			if (previous === undefined) {
+				delete process.env.CTXMOOR_ACTION_DIR;
+			} else {
+				process.env.CTXMOOR_ACTION_DIR = previous;
+			}
+			rmSync(actionDir, { recursive: true, force: true });
+		}
 	});
 });
 
@@ -667,6 +818,21 @@ describe("manifest sources through the gateway", () => {
 				query: "not-in-any-document",
 			});
 			expect(empty.body.total).toBe(0);
+
+			const feedback = await call(client, "context.feedback", {
+				leaseToken: lease.leaseToken,
+				sourceId: manifest.id,
+				outcome: "adopted",
+				note: "used in answer",
+			});
+			expect(feedback.isError).toBe(false);
+			expect(feedback.body.status).toBe("reported");
+			const deniedFeedback = await call(client, "context.feedback", {
+				leaseToken: lease.leaseToken,
+				sourceId: "src_not_authorized",
+				outcome: "conflict",
+			});
+			expect(deniedFeedback.isError).toBe(true);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}

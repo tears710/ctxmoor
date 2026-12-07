@@ -34,11 +34,17 @@ export const Route = createFileRoute("/context/audit")({
 
 type AuditFilter = "all" | "denied" | "approval";
 
-const FILTERS: Array<{ value: AuditFilter; label: string }> = [
-	{ value: "all", label: "全部" },
-	{ value: "denied", label: "拒绝" },
-	{ value: "approval", label: "审批" },
-];
+const FILTERS = [
+	{ value: "all", labelKey: "console.audit.filterAll" },
+	{ value: "denied", labelKey: "console.audit.filterDenied" },
+	{ value: "approval", labelKey: "console.audit.filterApproval" },
+] as const satisfies ReadonlyArray<{
+	value: AuditFilter;
+	labelKey:
+		| "console.audit.filterAll"
+		| "console.audit.filterDenied"
+		| "console.audit.filterApproval";
+}>;
 
 function policySummary(policy: Record<string, unknown>): string {
 	return Object.entries(policy)
@@ -63,21 +69,24 @@ function AuditScreen() {
 	}
 	if (status === "error" || !snapshot) {
 		return (
-			<ScreenError error={error ?? new Error("未知错误")} onRetry={retry} />
+			<ScreenError
+				error={error ?? new Error(t("common.unknownError"))}
+				onRetry={retry}
+			/>
 		);
 	}
 	if (snapshot.audit.length === 0) {
 		return (
 			<div className="space-y-6">
 				<PageHeader
-					eyebrow="审计回放"
-					title="每次放行与拒绝都有证据"
-					description="按 trace 回放完整的授权判定链；日志默认脱敏，不保存任何凭据明文。"
+					eyebrow={t("console.audit.eyebrow")}
+					title={t("console.audit.title")}
+					description={t("console.audit.description")}
 				/>
 				<ScreenEmpty
 					icon={<History />}
-					title="还没有审计事件"
-					description="Agent 完成第一次受控调用后，这里会出现可回放的 trace。"
+					title={t("console.audit.emptyTitle")}
+					description={t("console.audit.emptyDesc")}
 				/>
 			</div>
 		);
@@ -134,9 +143,9 @@ function AuditScreen() {
 	return (
 		<div className="space-y-6">
 			<PageHeader
-				eyebrow="审计回放"
-				title="每次放行与拒绝都有证据"
-				description="按 trace 回放完整的授权判定链；日志默认脱敏，不保存任何凭据明文。"
+				eyebrow={t("console.audit.eyebrow")}
+				title={t("console.audit.title")}
+				description={t("console.audit.description")}
 				actions={
 					<Button
 						variant="outline"
@@ -144,7 +153,7 @@ function AuditScreen() {
 						onClick={() => void exportAudit()}
 					>
 						<Download className="size-3.5" />
-						导出 JSON
+						{t("console.audit.exportJson")}
 					</Button>
 				}
 			/>
@@ -155,25 +164,39 @@ function AuditScreen() {
 
 			<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
 				<StatCard
-					label="今日事件"
+					label={t("console.audit.statToday")}
 					value={formatNumber(snapshot.audit.length)}
-					unit="条"
+					unit={t("console.audit.unitRows")}
 				/>
-				<StatCard label="拒绝" value={denies} unit="次" hint="越权与缺授权" />
-				<StatCard label="审批" value={approvals} unit="条" hint="G3 与待处理" />
 				<StatCard
-					label="证据链"
+					label={t("console.audit.statDenies")}
+					value={denies}
+					unit={t("console.audit.unitTimes")}
+					hint={t("console.audit.hintDenies")}
+				/>
+				<StatCard
+					label={t("console.audit.statApprovals")}
+					value={approvals}
+					unit={t("console.audit.unitRows")}
+					hint={t("console.audit.hintApprovals")}
+				/>
+				<StatCard
+					label={t("console.audit.statEvidence")}
 					value={snapshot.evidence.length}
-					unit="条"
-					hint="可关联 trace"
+					unit={t("console.audit.unitRows")}
+					hint={t("console.audit.hintEvidence")}
 				/>
 			</div>
 
 			<div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
 				<Panel
 					kicker="Timeline"
-					title="事件时间线"
-					badge={<StatusPill tone="neutral">{filtered.length} 条</StatusPill>}
+					title={t("console.audit.timelineTitle")}
+					badge={
+						<StatusPill tone="neutral">
+							{t("common.unitRows", { count: filtered.length })}
+						</StatusPill>
+					}
 					action={
 						<div className="border-border/50 bg-background/25 flex gap-0.5 rounded-lg border p-0.5">
 							{FILTERS.map((item) => (
@@ -189,7 +212,7 @@ function AuditScreen() {
 											: "text-muted-foreground hover:text-foreground",
 									)}
 								>
-									{item.label}
+									{t(item.labelKey)}
 								</button>
 							))}
 						</div>
@@ -197,7 +220,7 @@ function AuditScreen() {
 				>
 					{filtered.length === 0 ? (
 						<p className="text-muted-foreground py-6 text-center text-[12px]">
-							当前筛选下没有事件。
+							{t("console.audit.noEvents")}
 						</p>
 					) : (
 						<ul className="space-y-1">
@@ -244,11 +267,11 @@ function AuditScreen() {
 				<div className="space-y-4">
 					<Panel
 						kicker="Detail"
-						title="事件详情"
+						title={t("console.audit.detailTitle")}
 						badge={
 							<span className="text-muted-foreground inline-flex items-center gap-1 text-[10.5px]">
 								<ShieldCheck className="size-3" />
-								已脱敏
+								{t("console.audit.redacted")}
 							</span>
 						}
 					>
@@ -256,10 +279,13 @@ function AuditScreen() {
 							<div className="space-y-3">
 								<div className="grid grid-cols-2 gap-2 text-[10.5px]">
 									{[
-										["事件", selected.id],
+										[t("console.audit.fieldEvent"), selected.id],
 										["Trace", selected.traceId],
 										["Actor", actorLabel(snapshot, selected.actor).label],
-										["结果", auditResultLabel(t, selected.result)],
+										[
+											t("console.audit.fieldResult"),
+											auditResultLabel(t, selected.result),
+										],
 									].map(([label, value]) => (
 										<div
 											key={label}
@@ -284,7 +310,7 @@ function AuditScreen() {
 								</div>
 								<div>
 									<div className="text-muted-foreground mb-1 text-[10px] tracking-[0.14em] uppercase">
-										关联证据
+										{t("console.audit.relatedEvidence")}
 									</div>
 									{evidence ? (
 										<div className="glass-row flex flex-wrap items-center gap-2 rounded-lg px-2.5 py-2 text-[10.5px]">
@@ -300,22 +326,22 @@ function AuditScreen() {
 										</div>
 									) : (
 										<p className="text-muted-foreground text-[10.5px]">
-											该事件没有关联证据（仅审批类事件）。
+											{t("console.audit.noEvidence")}
 										</p>
 									)}
 								</div>
 							</div>
 						) : (
 							<p className="text-muted-foreground py-6 text-center text-[12px]">
-								选择左侧事件查看详情。
+								{t("console.audit.selectEvent")}
 							</p>
 						)}
 					</Panel>
 
 					<Panel
 						kicker="Replay"
-						title="Trace 回放"
-						description="回放只读取脱敏快照，不重新执行任何动作。"
+						title={t("console.audit.replayTitle")}
+						description={t("console.audit.replayDesc")}
 					>
 						<div className="flex flex-wrap items-center gap-2">
 							<code className="glass-row min-w-0 flex-1 truncate rounded-lg px-2.5 py-2 font-mono text-[11px]">
@@ -328,17 +354,21 @@ function AuditScreen() {
 								onClick={() => void runReplay()}
 							>
 								<Play className="size-3.5" />
-								{replaying ? "回放中…" : "回放"}
+								{replaying
+									? t("console.audit.replaying")
+									: t("console.audit.replay")}
 							</Button>
 						</div>
 						<p className="text-muted-foreground mt-2 text-[10.5px] leading-relaxed">
-							回放会按时间顺序展开同 trace
-							的允许、审批与执行事件；凭据始终以代号表示。
+							{t("console.audit.replayNote")}
 						</p>
 						{replay ? (
 							<div className="border-border/50 mt-3 space-y-1.5 border-t pt-3">
 								<div className="text-muted-foreground text-[10px] tracking-[0.14em] uppercase">
-									回放 · {replay.traceId} · {replay.events.length} 条
+									{t("console.audit.replaySummary", {
+										traceId: replay.traceId,
+										count: replay.events.length,
+									})}
 								</div>
 								{replay.events.map((event) => {
 									const actor = actorLabel(snapshot, event.actor);
@@ -374,18 +404,26 @@ function AuditScreen() {
 
 			<Panel
 				kicker="Evidence"
-				title="证据链"
-				description="每条记录都带调用编号和所属任务包，可以事后逐条核对。"
+				title={t("console.audit.evidenceTitle")}
+				description={t("console.audit.evidenceDesc")}
 			>
 				<div className="overflow-x-auto">
 					<table className="w-full min-w-[640px] border-collapse text-left text-[11.5px]">
 						<thead>
 							<tr className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
-								<th className="pb-2 font-medium">时间</th>
+								<th className="pb-2 font-medium">
+									{t("console.audit.colTime")}
+								</th>
 								<th className="pb-2 font-medium">Trace</th>
-								<th className="pb-2 font-medium">类型</th>
-								<th className="pb-2 font-medium">引用</th>
-								<th className="pb-2 text-right font-medium">结果</th>
+								<th className="pb-2 font-medium">
+									{t("console.audit.colType")}
+								</th>
+								<th className="pb-2 font-medium">
+									{t("console.audit.colRef")}
+								</th>
+								<th className="pb-2 text-right font-medium">
+									{t("console.audit.colResult")}
+								</th>
 							</tr>
 						</thead>
 						<tbody className="divide-border/50 divide-y">

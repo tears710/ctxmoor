@@ -40,6 +40,7 @@ import {
 	ScreenError,
 	ScreenSkeleton,
 } from "@/features/context/ui";
+import { useI18n, useLocalize } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/agents")({
 	component: AgentsScreen,
@@ -69,61 +70,335 @@ const LOGO_STYLE: Record<string, string> = {
 		"border-emerald-400/30 bg-gradient-to-br from-emerald-400/25 to-teal-500/10 text-emerald-600 dark:text-emerald-300",
 };
 
-const SCOPE_DOMAIN: Record<string, string> = {
-	pack: "任务包",
-	mcp: "MCP",
-	skill: "Skill",
-	entity: "实体",
-	action: "动作",
+const LOCAL_ZH = {
+	eyebrow: "AI 助手",
+	title: "助手与密钥",
+	description:
+		"列出本机的技能、工具服务和凭据代号，统一登记后按助手逐个收紧允许范围。",
+	pauseAll: "全部暂停",
+	pausing: "暂停中…",
+	newApiKey: "新建 API Key",
+	scanCapabilities: "扫描本机能力",
+	scanning: "扫描中…",
+	issuing: "签发中…",
+	unknownError: "未知错误",
+	issuedKicker: "Connect · 一次性",
+	issuedTitle: "新生成的助手密钥（仅显示一次）",
+	issuedDescription:
+		"关闭后就看不到了，只能重新生成。写进助手配置前自己再核对一遍。",
+	unsaved: "未保存",
+	copied: "已复制",
+	copy: "复制",
+	issuedNotice: "{name} · Key 仅在本次签发响应中出现，daemon 只存哈希。",
+	hideIssued: "我已复制，隐藏",
+	keyPickerTitle: "选择要生成密钥的助手",
+	keyPickerDescription: "每个助手一把独立密钥；生成新密钥后旧的立即失效。",
+	toIssue: "待签发",
+	hasKey: "已有 Key",
+	notIssued: "未签发",
+	issueKey: "签发 Key",
+	emptyTitle: "还没有加入助手",
+	emptyDescription:
+		"检查本机配置后，在下方「本机发现与授权差异」里勾选要接入的助手。只读配置，不读密钥。",
+	paused: "已暂停",
+	online: "在线",
+	callsToday: "今日调用",
+	packs: "任务包",
+	p95: "p95",
+	noGrants: "暂无授权",
+	viewCalls: "查看调用",
+	processing: "处理中…",
+	resume: "恢复",
+	pause: "暂停",
+	lastActive: "最近活跃 {time}",
+	discoveryTitle: "本机发现与授权差异",
+	discoveryDescription:
+		"只读配置和说明信息；密钥明文不给模型，也不覆盖助手自己的配置。",
+	pendingJoin: "{count} 项待接入",
+	allJoined: "已全部接入",
+	openMatrix: "打开授权矩阵",
+	colCapability: "能力",
+	colCurrentStatus: "当前状态",
+	colDiscovery: "发现结果",
+	colDefaultPolicy: "默认策略",
+	colRisk: "风险",
+	colActions: "操作",
+	unknownType: "未知类型",
+	connected: "已接入",
+	notConnected: "未接入",
+	readonlyScan: "只读扫描，不写配置",
+	joined: "已加入",
+	pending: "待加入",
+	registerIssue: "注册并签发",
+	mcpGroup: "MCP 配置组",
+	configGroup: "配置组",
+	sameConfig: "同一配置文件 · {count} 项",
+	manualConfirm: "人工确认",
+	duplicateConfig: "重复配置",
+	noAgentsFound: "本次扫描没有发现 Agent；先运行「扫描本机能力」。",
+	keysTitle: "助手密钥",
+	keysDescription: "每个助手一把密钥；服务器只存指纹，明文只在生成时显示一次。",
+	keyedCount: "{count} 个已签发",
+	colName: "名称",
+	colKeyPrefix: "Key 前缀",
+	colScope: "Scope",
+	colLastUsed: "最近使用",
+	colCreated: "创建",
+	colStatus: "状态",
+	statusActive: "活跃",
+	rotate: "轮换",
+	issue: "签发",
+	noKeys: "还没有 API Key；先注册一个 Agent。",
+	viewTitle: "助手视角 · 已加入的资产",
+	viewDescription:
+		"这个助手实际被允许用的技能、工具、凭据和记忆/知识来源，以及它在哪些任务包里、有几条生效的临时授权。",
+	selectAgent: "选择要查看的 Agent",
+	noActiveGrants:
+		"该 Agent 还没有生效授权；到能力页或记忆与知识页授权后这里会列出可用资产。",
+	kindMemory: "记忆/知识",
+	kindCredential: "凭据",
+	participatingPacks: "参与任务包 {count} 个",
+	activeLeases: "生效临时授权 {count} 条",
+	toolsTitle: "可用工具",
+	toolsDescription: "清单之外的调用一律拒绝；参数在服务端再校验一次。",
+	toolsBadge: "{count} 个已暴露",
+	snippetTitle: "MCP 接入片段",
+	snippetDescription: "默认连本机服务；部署到自有域名时把地址换掉。",
+	noPlaintext: "无明文凭据",
+	gatewayNote:
+		"网关校验 Agent Key 后，再按任务包临时授权校验能力与动作等级；拒绝原因会连同 traceId 写入审计。",
+	pauseAllTitle: "暂停全部 Agent",
+	pauseAllDescription:
+		"将暂停 {count} 个在线助手；它们的临时授权和调用立即被拒绝，可随时逐个恢复。",
+	cancel: "取消",
+	confirmPauseAll: "确认全部暂停",
+	pauseNote: "暂停不会删除允许设置或密钥；恢复后助手要重新领临时授权。",
+	copyFailed: "复制失败，请手动选择片段文本。",
+	unknownAgentKind: "无法识别 {name} 的 Agent 类型。",
+	scopePack: "任务包",
+	scopeMcp: "MCP",
+	scopeSkill: "Skill",
+	scopeEntity: "实体",
+	scopeAction: "动作",
+	gradeRead: "读",
+	gradeWriteGovern: "写 + 治理",
+	gradeReadPack: "读 + pack",
+	gradeReadonly: "只读",
+	toolCapabilitySearch: "在已加入的能力里搜索，默认只返回名称等说明信息。",
+	toolCapabilityRequest: "发起能力授权申请，进入审批队列。",
+	toolContextPack: "为一件事生成任务包：共同允许的范围 + 限时临时授权。",
+	toolContextAnswerable:
+		"先检查已授权资料能不能回答问题，返回覆盖率与缺证据的概念。",
+	toolActionRequest:
+		"提交动作请求，按 G1 / G2 / G3 分级；带 question 时证据不足会转人工。",
+	toolActionStatus: "查询动作审批与执行状态，附证据引用。",
+	toolOntologySearch: "按 lease scope 检索本体实体，行级权限生效。",
+	toolOntologyGet: "读取单个实体及其可见关系。",
+	toolOntologyNeighbors: "沿关系边游走，最多 3 层。",
+	toolOntologyStats: "按类型统计当前 lease 可见的实体与关系。",
+} as const;
+
+const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
+	eyebrow: "AI assistants",
+	title: "Assistants & keys",
+	description:
+		"List local skills, tool services and credential aliases, then scope each assistant's permissions after registering them.",
+	pauseAll: "Pause all",
+	pausing: "Pausing…",
+	newApiKey: "New API key",
+	scanCapabilities: "Scan local capabilities",
+	scanning: "Scanning…",
+	issuing: "Issuing…",
+	unknownError: "Unknown error",
+	issuedKicker: "Connect · one-time",
+	issuedTitle: "New assistant key (shown only once)",
+	issuedDescription:
+		"It disappears once closed and can only be regenerated. Double-check before writing it into the assistant config.",
+	unsaved: "Unsaved",
+	copied: "Copied",
+	copy: "Copy",
+	issuedNotice:
+		"{name} · the key only appears in this issuance response; the daemon stores a hash.",
+	hideIssued: "I copied it, hide",
+	keyPickerTitle: "Choose an assistant to issue a key for",
+	keyPickerDescription:
+		"Each assistant gets its own key; issuing a new key invalidates the old one immediately.",
+	toIssue: "To issue",
+	hasKey: "Has key",
+	notIssued: "Not issued",
+	issueKey: "Issue key",
+	emptyTitle: "No assistants connected yet",
+	emptyDescription:
+		"After scanning the local config, tick the assistants to connect under “Local discovery & grant diff”. Config is read-only; keys are never read.",
+	paused: "Paused",
+	online: "Online",
+	callsToday: "Calls today",
+	packs: "Packs",
+	p95: "p95",
+	noGrants: "No grants",
+	viewCalls: "View calls",
+	processing: "Processing…",
+	resume: "Resume",
+	pause: "Pause",
+	lastActive: "Last active {time}",
+	discoveryTitle: "Local discovery & grant diff",
+	discoveryDescription:
+		"Read-only config and metadata; key plaintext is never given to the model and never overwrites the assistant's own config.",
+	pendingJoin: "{count} to connect",
+	allJoined: "All connected",
+	openMatrix: "Open grant matrix",
+	colCapability: "Capability",
+	colCurrentStatus: "Current status",
+	colDiscovery: "Discovery",
+	colDefaultPolicy: "Default policy",
+	colRisk: "Risk",
+	colActions: "Actions",
+	unknownType: "Unknown type",
+	connected: "Connected",
+	notConnected: "Not connected",
+	readonlyScan: "Read-only scan, no config writes",
+	joined: "Joined",
+	pending: "Pending",
+	registerIssue: "Register & issue",
+	mcpGroup: "MCP config group",
+	configGroup: "Config group",
+	sameConfig: "Same config file · {count} items",
+	manualConfirm: "Manual review",
+	duplicateConfig: "Duplicate config",
+	noAgentsFound:
+		"No agents found in this scan; run “Scan local capabilities” first.",
+	keysTitle: "Assistant keys",
+	keysDescription:
+		"One key per assistant; the server stores only a fingerprint, and plaintext is shown once at creation.",
+	keyedCount: "{count} issued",
+	colName: "Name",
+	colKeyPrefix: "Key prefix",
+	colScope: "Scope",
+	colLastUsed: "Last used",
+	colCreated: "Created",
+	colStatus: "Status",
+	statusActive: "Active",
+	rotate: "Rotate",
+	issue: "Issue",
+	noKeys: "No API key yet; register an Agent first.",
+	viewTitle: "Assistant view · connected assets",
+	viewDescription:
+		"The skills, tools, credentials and memory/knowledge sources this assistant may actually use, which task packs it belongs to, and how many active leases it holds.",
+	selectAgent: "Choose an Agent to view",
+	noActiveGrants:
+		"This Agent has no active grants yet; authorize it on the capabilities or memory & knowledge page and its assets will be listed here.",
+	kindMemory: "Memory/knowledge",
+	kindCredential: "Credential",
+	participatingPacks: "{count} task packs",
+	activeLeases: "{count} active leases",
+	toolsTitle: "Available tools",
+	toolsDescription:
+		"Calls outside this list are rejected; parameters are re-validated on the server.",
+	toolsBadge: "{count} exposed",
+	snippetTitle: "MCP connection snippet",
+	snippetDescription:
+		"Connects to the local service by default; change the address when deploying to your own domain.",
+	noPlaintext: "No plaintext credentials",
+	gatewayNote:
+		"After verifying the Agent key, the gateway checks capability and action level against the pack's temporary grant; denial reasons are written to the audit with the traceId.",
+	pauseAllTitle: "Pause all Agents",
+	pauseAllDescription:
+		"This pauses {count} online assistants; their temporary grants and calls are rejected immediately and can be resumed one by one.",
+	cancel: "Cancel",
+	confirmPauseAll: "Confirm pause all",
+	pauseNote:
+		"Pausing does not remove grants or keys; after resuming, assistants must obtain a new temporary grant.",
+	copyFailed: "Copy failed; please select the snippet text manually.",
+	unknownAgentKind: "Cannot recognize the Agent type of {name}.",
+	scopePack: "Packs",
+	scopeMcp: "MCP",
+	scopeSkill: "Skill",
+	scopeEntity: "Entities",
+	scopeAction: "Actions",
+	gradeRead: "Read",
+	gradeWriteGovern: "Write + governance",
+	gradeReadPack: "Read + pack",
+	gradeReadonly: "Read-only",
+	toolCapabilitySearch:
+		"Search joined capabilities; by default returns only descriptive fields such as names.",
+	toolCapabilityRequest:
+		"Submit a capability authorization request into the approval queue.",
+	toolContextPack:
+		"Create a task pack for one job: a shared allowed scope plus a time-boxed lease.",
+	toolContextAnswerable:
+		"Check whether authorized material can answer a question and return coverage plus concepts lacking evidence.",
+	toolActionRequest:
+		"Submit an action request graded G1 / G2 / G3; with a question, insufficient evidence routes to a human.",
+	toolActionStatus:
+		"Query action approval and execution status with evidence references.",
+	toolOntologySearch:
+		"Search ontology entities within the lease scope; row-level permissions apply.",
+	toolOntologyGet: "Read a single entity and its visible relations.",
+	toolOntologyNeighbors: "Walk relation edges up to 3 hops.",
+	toolOntologyStats:
+		"Count entities and relations visible to the current lease by type.",
+};
+
+const SCOPE_DOMAIN: Record<string, keyof typeof LOCAL_ZH> = {
+	pack: "scopePack",
+	mcp: "scopeMcp",
+	skill: "scopeSkill",
+	entity: "scopeEntity",
+	action: "scopeAction",
 };
 
 const GATEWAY_TOOLS = [
 	{
 		name: "capability.search",
-		description: "在已加入的能力里搜索，默认只返回名称等说明信息。",
-		grade: "读",
+		descriptionKey: "toolCapabilitySearch",
+		gradeKey: "gradeRead",
 	},
 	{
 		name: "capability.request",
-		description: "发起能力授权申请，进入审批队列。",
-		grade: "写 + 治理",
+		descriptionKey: "toolCapabilityRequest",
+		gradeKey: "gradeWriteGovern",
 	},
 	{
 		name: "context.pack",
-		description: "为一件事生成任务包：共同允许的范围 + 限时临时授权。",
-		grade: "读 + pack",
+		descriptionKey: "toolContextPack",
+		gradeKey: "gradeReadPack",
+	},
+	{
+		name: "context.answerable",
+		descriptionKey: "toolContextAnswerable",
+		gradeKey: "gradeReadonly",
 	},
 	{
 		name: "action.request",
-		description: "提交动作请求，按 G1 / G2 / G3 分级。",
-		grade: "写 + 治理",
+		descriptionKey: "toolActionRequest",
+		gradeKey: "gradeWriteGovern",
 	},
 	{
 		name: "action.status",
-		description: "查询动作审批与执行状态，附证据引用。",
-		grade: "读",
+		descriptionKey: "toolActionStatus",
+		gradeKey: "gradeRead",
 	},
 	{
 		name: "ontology.search",
-		description: "按 lease scope 检索本体实体，行级权限生效。",
-		grade: "只读",
+		descriptionKey: "toolOntologySearch",
+		gradeKey: "gradeReadonly",
 	},
 	{
 		name: "ontology.get",
-		description: "读取单个实体及其可见关系。",
-		grade: "只读",
+		descriptionKey: "toolOntologyGet",
+		gradeKey: "gradeReadonly",
 	},
 	{
 		name: "ontology.neighbors",
-		description: "沿关系边游走，最多 3 层。",
-		grade: "只读",
+		descriptionKey: "toolOntologyNeighbors",
+		gradeKey: "gradeReadonly",
 	},
 	{
 		name: "ontology.stats",
-		description: "按类型统计当前 lease 可见的实体与关系。",
-		grade: "只读",
+		descriptionKey: "toolOntologyStats",
+		gradeKey: "gradeReadonly",
 	},
-];
+] as const;
 
 const FALLBACK_SNIPPET = `{
   "mcpServers": {
@@ -148,17 +423,22 @@ function candidateKind(candidate: ScanCandidate): string | null {
 	return typeof client === "string" ? client : null;
 }
 
-function shortDate(timestamp: number | null | undefined): string {
+function shortDate(
+	timestamp: number | null | undefined,
+	locale: string,
+): string {
 	if (!timestamp) {
 		return "—";
 	}
-	return new Date(timestamp).toLocaleDateString("zh-CN", {
+	return new Date(timestamp).toLocaleDateString(locale, {
 		month: "2-digit",
 		day: "2-digit",
 	});
 }
 
 function AgentsScreen() {
+	const t = useLocalize(LOCAL_ZH, LOCAL_EN);
+	const { locale } = useI18n();
 	const navigate = useNavigate();
 	const { status, snapshot, error, retry } = useSnapshot();
 	const [agentsDetail, setAgentsDetail] = useState<AgentDto[] | null>(null);
@@ -229,7 +509,7 @@ function AgentsScreen() {
 			setCopied(true);
 			setTimeout(() => setCopied(false), 1500);
 		} catch {
-			setActionError("复制失败，请手动选择片段文本。");
+			setActionError(t("copyFailed"));
 		}
 	};
 
@@ -249,7 +529,7 @@ function AgentsScreen() {
 	const connectCandidate = async (candidate: ScanCandidate) => {
 		const kind = candidateKind(candidate);
 		if (!isAgentKind(kind)) {
-			setActionError(`无法识别 ${candidate.name} 的 Agent 类型。`);
+			setActionError(t("unknownAgentKind", { name: candidate.name }));
 			return;
 		}
 		const key = `${kind}-${candidate.name}-${candidate.configPath}`;
@@ -337,7 +617,10 @@ function AgentsScreen() {
 	}
 	if (status === "error" || !snapshot) {
 		return (
-			<ScreenError error={error ?? new Error("未知错误")} onRetry={retry} />
+			<ScreenError
+				error={error ?? new Error(t("unknownError"))}
+				onRetry={retry}
+			/>
 		);
 	}
 
@@ -376,11 +659,12 @@ function AgentsScreen() {
 			...new Set(
 				scopesFor(agentId).map((scope) => {
 					const head = scope.split(":")[0] ?? scope;
-					return SCOPE_DOMAIN[head] ?? head;
+					const key = SCOPE_DOMAIN[head];
+					return key ? t(key) : head;
 				}),
 			),
 		];
-		return domains.length === 0 ? "暂无授权" : domains.join(" · ");
+		return domains.length === 0 ? t("noGrants") : domains.join(" · ");
 	};
 	const scopesLabel = (agentId: string) => {
 		const scopes = scopesFor(agentId);
@@ -426,10 +710,10 @@ function AgentsScreen() {
 
 	const issuedPanel = issued ? (
 		<Panel
-			kicker="Connect · 一次性"
-			title="新生成的助手密钥（仅显示一次）"
-			description="关闭后就看不到了，只能重新生成。写进助手配置前自己再核对一遍。"
-			badge={<StatusPill tone="attention">未保存</StatusPill>}
+			kicker={t("issuedKicker")}
+			title={t("issuedTitle")}
+			description={t("issuedDescription")}
+			badge={<StatusPill tone="attention">{t("unsaved")}</StatusPill>}
 			action={
 				<Button
 					variant="outline"
@@ -437,7 +721,7 @@ function AgentsScreen() {
 					onClick={() => void copyText(issued.snippet.snippet)}
 				>
 					<Copy className="size-3" />
-					{copied ? "已复制" : "复制"}
+					{copied ? t("copied") : t("copy")}
 				</Button>
 			}
 		>
@@ -446,10 +730,10 @@ function AgentsScreen() {
 			</pre>
 			<div className="mt-3 flex flex-wrap items-center justify-between gap-2">
 				<span className="text-muted-foreground text-[11px]">
-					{issued.name} · Key 仅在本次签发响应中出现，daemon 只存哈希。
+					{t("issuedNotice", { name: issued.name })}
 				</span>
 				<Button variant="ghost" size="xs" onClick={() => setIssued(null)}>
-					我已复制，隐藏
+					{t("hideIssued")}
 				</Button>
 			</div>
 		</Panel>
@@ -459,9 +743,9 @@ function AgentsScreen() {
 		keyPicker && snapshot.agents.length > 0 ? (
 			<Panel
 				kicker="API keys"
-				title="选择要生成密钥的助手"
-				description="每个助手一把独立密钥；生成新密钥后旧的立即失效。"
-				badge={<StatusPill tone="violet">待签发</StatusPill>}
+				title={t("keyPickerTitle")}
+				description={t("keyPickerDescription")}
+				badge={<StatusPill tone="violet">{t("toIssue")}</StatusPill>}
 			>
 				<ul className="divide-border/50 divide-y">
 					{snapshot.agents.map((agent) => (
@@ -473,7 +757,9 @@ function AgentsScreen() {
 								{agent.name}
 							</span>
 							<code className="text-muted-foreground font-mono text-[10.5px]">
-								{detailById.get(agent.id)?.hasKey ? "已有 Key" : "未签发"}
+								{detailById.get(agent.id)?.hasKey
+									? t("hasKey")
+									: t("notIssued")}
 							</code>
 							<Button
 								size="xs"
@@ -481,7 +767,7 @@ function AgentsScreen() {
 								onClick={() => void rotateKey(agent.id, agent.name)}
 							>
 								<KeyRound className="size-3" />
-								{busyKey === agent.id ? "签发中…" : "签发 Key"}
+								{busyKey === agent.id ? t("issuing") : t("issueKey")}
 							</Button>
 						</li>
 					))}
@@ -492,9 +778,9 @@ function AgentsScreen() {
 	return (
 		<div className="space-y-6">
 			<PageHeader
-				eyebrow="AI 助手"
-				title="助手与密钥"
-				description="列出本机的技能、工具服务和凭据代号，统一登记后按助手逐个收紧允许范围。"
+				eyebrow={t("eyebrow")}
+				title={t("title")}
+				description={t("description")}
 				actions={
 					<>
 						<Button
@@ -504,7 +790,7 @@ function AgentsScreen() {
 							onClick={() => setConfirmPauseAll(true)}
 						>
 							<Pause className="size-3.5" />
-							{pausingAll ? "暂停中…" : "全部暂停"}
+							{pausingAll ? t("pausing") : t("pauseAll")}
 						</Button>
 						<Button
 							size="sm"
@@ -512,7 +798,7 @@ function AgentsScreen() {
 							onClick={() => setKeyPicker((open) => !open)}
 						>
 							<KeyRound className="size-3.5" />
-							新建 API Key
+							{t("newApiKey")}
 						</Button>
 						<Button
 							variant="outline"
@@ -521,7 +807,7 @@ function AgentsScreen() {
 							disabled={scanning}
 						>
 							<RefreshCw className="size-3.5" />
-							{scanning ? "扫描中…" : "扫描本机能力"}
+							{scanning ? t("scanning") : t("scanCapabilities")}
 						</Button>
 					</>
 				}
@@ -533,12 +819,12 @@ function AgentsScreen() {
 			{snapshot.agents.length === 0 ? (
 				<ScreenEmpty
 					icon={<Server />}
-					title="还没有加入助手"
-					description="检查本机配置后，在下方「本机发现与授权差异」里勾选要接入的助手。只读配置，不读密钥。"
+					title={t("emptyTitle")}
+					description={t("emptyDescription")}
 					action={
 						<Button size="sm" onClick={runScan} disabled={scanning}>
 							<RefreshCw className="size-3.5" />
-							{scanning ? "扫描中…" : "扫描本机能力"}
+							{scanning ? t("scanning") : t("scanCapabilities")}
 						</Button>
 					}
 				/>
@@ -569,14 +855,14 @@ function AgentsScreen() {
 										</div>
 									</div>
 									<StatusPill tone={paused ? "neutral" : "healthy"}>
-										{paused ? "已暂停" : "在线"}
+										{paused ? t("paused") : t("online")}
 									</StatusPill>
 								</div>
 
 								<div className="grid grid-cols-3 gap-2">
 									{[
-										["今日调用", formatNumber(callsToday(agent.id))],
-										["任务包", formatNumber(packsFor(agent.id))],
+										[t("callsToday"), formatNumber(callsToday(agent.id))],
+										[t("packs"), formatNumber(packsFor(agent.id))],
 										["p95", "—"],
 									].map(([label, value]) => (
 										<div
@@ -596,7 +882,7 @@ function AgentsScreen() {
 								<div className="flex flex-wrap gap-1">
 									{scopes.length === 0 ? (
 										<span className="text-muted-foreground text-[11px]">
-											暂无授权
+											{t("noGrants")}
 										</span>
 									) : (
 										scopes.map((scope) => (
@@ -613,7 +899,7 @@ function AgentsScreen() {
 										size="xs"
 										onClick={() => navigate({ to: "/context/audit" })}
 									>
-										查看调用
+										{t("viewCalls")}
 									</Button>
 									<Button
 										variant="ghost"
@@ -629,13 +915,13 @@ function AgentsScreen() {
 											<Pause className="size-3" />
 										)}
 										{busyKey === agent.id
-											? "处理中…"
+											? t("processing")
 											: paused
-												? "恢复"
-												: "暂停"}
+												? t("resume")
+												: t("pause")}
 									</Button>
 									<span className="text-muted-foreground ml-auto text-[10.5px] tabular-nums">
-										最近活跃 {shortTime(agent.lastSeenAt)}
+										{t("lastActive", { time: shortTime(agent.lastSeenAt) })}
 									</span>
 								</div>
 							</div>
@@ -646,11 +932,13 @@ function AgentsScreen() {
 
 			<Panel
 				kicker="Local discovery"
-				title="本机发现与授权差异"
-				description="只读配置和说明信息；密钥明文不给模型，也不覆盖助手自己的配置。"
+				title={t("discoveryTitle")}
+				description={t("discoveryDescription")}
 				badge={
 					<StatusPill tone={pendingCount > 0 ? "attention" : "healthy"}>
-						{pendingCount > 0 ? `${pendingCount} 项待接入` : "已全部接入"}
+						{pendingCount > 0
+							? t("pendingJoin", { count: pendingCount })
+							: t("allJoined")}
 					</StatusPill>
 				}
 				action={
@@ -659,7 +947,7 @@ function AgentsScreen() {
 						size="xs"
 						onClick={() => navigate({ to: "/context/capabilities" })}
 					>
-						打开授权矩阵
+						{t("openMatrix")}
 					</Button>
 				}
 			>
@@ -667,12 +955,14 @@ function AgentsScreen() {
 					<table className="w-full border-collapse text-left text-[11.5px]">
 						<thead>
 							<tr className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
-								<th className="pb-2 font-medium">能力</th>
-								<th className="pb-2 font-medium">当前状态</th>
-								<th className="pb-2 font-medium">发现结果</th>
-								<th className="pb-2 font-medium">默认策略</th>
-								<th className="pb-2 font-medium">风险</th>
-								<th className="pb-2 text-right font-medium">操作</th>
+								<th className="pb-2 font-medium">{t("colCapability")}</th>
+								<th className="pb-2 font-medium">{t("colCurrentStatus")}</th>
+								<th className="pb-2 font-medium">{t("colDiscovery")}</th>
+								<th className="pb-2 font-medium">{t("colDefaultPolicy")}</th>
+								<th className="pb-2 font-medium">{t("colRisk")}</th>
+								<th className="pb-2 text-right font-medium">
+									{t("colActions")}
+								</th>
 							</tr>
 						</thead>
 						<tbody className="divide-border/50 divide-y">
@@ -689,18 +979,18 @@ function AgentsScreen() {
 											{candidate.name}
 										</td>
 										<td className="py-2 pr-2 whitespace-nowrap">
-											{isAgentKind(kind) ? KIND_TEXT[kind] : "未知类型"} ·{" "}
-											{registered ? "已接入" : "未接入"}
+											{isAgentKind(kind) ? KIND_TEXT[kind] : t("unknownType")} ·{" "}
+											{registered ? t("connected") : t("notConnected")}
 										</td>
 										<td className="text-muted-foreground max-w-[220px] truncate py-2 pr-2 font-mono text-[10.5px]">
 											{candidate.configPath}
 										</td>
 										<td className="text-muted-foreground py-2 pr-2">
-											只读扫描，不写配置
+											{t("readonlyScan")}
 										</td>
 										<td className="py-2 pr-2">
 											<StatusPill tone={registered ? "healthy" : "attention"}>
-												{registered ? "已加入" : "待加入"}
+												{registered ? t("joined") : t("pending")}
 											</StatusPill>
 										</td>
 										<td className="py-2 text-right">
@@ -714,7 +1004,7 @@ function AgentsScreen() {
 													onClick={() => void connectCandidate(candidate)}
 												>
 													<KeyRound className="size-3" />
-													{busy ? "签发中…" : "注册并签发"}
+													{busy ? t("issuing") : t("registerIssue")}
 												</Button>
 											)}
 										</td>
@@ -729,17 +1019,21 @@ function AgentsScreen() {
 								return (
 									<tr key={group[0]?.configHash ?? group[0]?.name}>
 										<td className="py-2 pr-2 whitespace-nowrap">
-											{group[0]?.kind === "mcp" ? "MCP 配置组" : "配置组"}
+											{group[0]?.kind === "mcp"
+												? t("mcpGroup")
+												: t("configGroup")}
 										</td>
 										<td className="py-2 pr-2">{names}</td>
 										<td className="text-muted-foreground py-2 pr-2">
-											同一配置文件 · {group.length} 项
+											{t("sameConfig", { count: group.length })}
 										</td>
 										<td className="text-muted-foreground py-2 pr-2">
-											人工确认
+											{t("manualConfirm")}
 										</td>
 										<td className="py-2 pr-2">
-											<StatusPill tone="attention">重复配置</StatusPill>
+											<StatusPill tone="attention">
+												{t("duplicateConfig")}
+											</StatusPill>
 										</td>
 										<td className="text-muted-foreground py-2 text-right">—</td>
 									</tr>
@@ -748,7 +1042,7 @@ function AgentsScreen() {
 							{agentCandidates.length === 0 && duplicateGroups.length === 0 ? (
 								<tr>
 									<td className="text-muted-foreground py-3" colSpan={6}>
-										本次扫描没有发现 Agent；先运行「扫描本机能力」。
+										{t("noAgentsFound")}
 									</td>
 								</tr>
 							) : null}
@@ -759,11 +1053,11 @@ function AgentsScreen() {
 
 			<Panel
 				kicker="API keys"
-				title="助手密钥"
-				description="每个助手一把密钥；服务器只存指纹，明文只在生成时显示一次。"
+				title={t("keysTitle")}
+				description={t("keysDescription")}
 				badge={
 					<StatusPill tone={keyedCount > 0 ? "healthy" : "neutral"}>
-						{keyedCount} 个已签发
+						{t("keyedCount", { count: keyedCount })}
 					</StatusPill>
 				}
 				action={
@@ -773,7 +1067,7 @@ function AgentsScreen() {
 						onClick={() => setKeyPicker(true)}
 					>
 						<KeyRound className="size-3" />
-						新建 API Key
+						{t("newApiKey")}
 					</Button>
 				}
 			>
@@ -781,13 +1075,15 @@ function AgentsScreen() {
 					<table className="w-full border-collapse text-left text-[11.5px]">
 						<thead>
 							<tr className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
-								<th className="pb-2 font-medium">名称</th>
-								<th className="pb-2 font-medium">Key 前缀</th>
-								<th className="pb-2 font-medium">Scope</th>
-								<th className="pb-2 font-medium">最近使用</th>
-								<th className="pb-2 font-medium">创建</th>
-								<th className="pb-2 font-medium">状态</th>
-								<th className="pb-2 text-right font-medium">操作</th>
+								<th className="pb-2 font-medium">{t("colName")}</th>
+								<th className="pb-2 font-medium">{t("colKeyPrefix")}</th>
+								<th className="pb-2 font-medium">{t("colScope")}</th>
+								<th className="pb-2 font-medium">{t("colLastUsed")}</th>
+								<th className="pb-2 font-medium">{t("colCreated")}</th>
+								<th className="pb-2 font-medium">{t("colStatus")}</th>
+								<th className="pb-2 text-right font-medium">
+									{t("colActions")}
+								</th>
 							</tr>
 						</thead>
 						<tbody className="divide-border/50 divide-y">
@@ -808,13 +1104,15 @@ function AgentsScreen() {
 											{shortTime(agent.lastSeenAt)}
 										</td>
 										<td className="text-muted-foreground py-2 pr-2 whitespace-nowrap">
-											{shortDate(detail?.createdAt)}
+											{shortDate(detail?.createdAt, locale)}
 										</td>
 										<td className="py-2 pr-2">
 											<StatusPill
 												tone={agent.status === "active" ? "healthy" : "neutral"}
 											>
-												{agent.status === "active" ? "活跃" : "已暂停"}
+												{agent.status === "active"
+													? t("statusActive")
+													: t("paused")}
 											</StatusPill>
 										</td>
 										<td className="py-2 text-right">
@@ -825,10 +1123,10 @@ function AgentsScreen() {
 												onClick={() => void rotateKey(agent.id, agent.name)}
 											>
 												{busyKey === agent.id
-													? "签发中…"
+													? t("issuing")
 													: detail?.hasKey
-														? "轮换"
-														: "签发"}
+														? t("rotate")
+														: t("issue")}
 											</Button>
 										</td>
 									</tr>
@@ -837,7 +1135,7 @@ function AgentsScreen() {
 							{snapshot.agents.length === 0 ? (
 								<tr>
 									<td className="text-muted-foreground py-3" colSpan={7}>
-										还没有 API Key；先注册一个 Agent。
+										{t("noKeys")}
 									</td>
 								</tr>
 							) : null}
@@ -848,11 +1146,11 @@ function AgentsScreen() {
 
 			<Panel
 				kicker="Agent view"
-				title="助手视角 · 已加入的资产"
-				description="这个助手实际被允许用的技能、工具、凭据和记忆/知识来源，以及它在哪些任务包里、有几条生效的临时授权。"
+				title={t("viewTitle")}
+				description={t("viewDescription")}
 				action={
 					<select
-						aria-label="选择要查看的 Agent"
+						aria-label={t("selectAgent")}
 						className="border-border bg-background focus-visible:ring-ring/35 rounded-md border px-2 py-1 text-[11px] outline-none focus-visible:ring-2"
 						value={viewAgentId || snapshot.agents[0]?.id || ""}
 						onChange={(event) => setViewAgentId(event.target.value)}
@@ -900,8 +1198,7 @@ function AgentsScreen() {
 					if (grants.length === 0) {
 						return (
 							<p className="text-muted-foreground text-[12px]">
-								该 Agent
-								还没有生效授权；到能力页或记忆与知识页授权后这里会列出可用资产。
+								{t("noActiveGrants")}
 							</p>
 						);
 					}
@@ -918,8 +1215,8 @@ function AgentsScreen() {
 											: grant.capabilityType === "mcp"
 												? "MCP"
 												: grant.capabilityType === "source"
-													? "记忆/知识"
-													: "凭据"}
+													? t("kindMemory")
+													: t("kindCredential")}
 									</StatusPill>
 									<span className="text-[12.5px] font-medium">
 										{nameOf(grant.capabilityType, grant.capabilityId)}
@@ -937,8 +1234,8 @@ function AgentsScreen() {
 								</div>
 							))}
 							<div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 border-t pt-2 text-[11px]">
-								<span>参与任务包 {packs.length} 个</span>
-								<span>生效临时授权 {leases.length} 条</span>
+								<span>{t("participatingPacks", { count: packs.length })}</span>
+								<span>{t("activeLeases", { count: leases.length })}</span>
 							</div>
 						</div>
 					);
@@ -948,9 +1245,13 @@ function AgentsScreen() {
 			<div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
 				<Panel
 					kicker="MCP tools"
-					title="可用工具"
-					description="清单之外的调用一律拒绝；参数在服务端再校验一次。"
-					badge={<StatusPill tone="violet">9 个已暴露</StatusPill>}
+					title={t("toolsTitle")}
+					description={t("toolsDescription")}
+					badge={
+						<StatusPill tone="violet">
+							{t("toolsBadge", { count: GATEWAY_TOOLS.length })}
+						</StatusPill>
+					}
 				>
 					<div className="grid gap-2 sm:grid-cols-2">
 						{GATEWAY_TOOLS.map((tool) => (
@@ -960,10 +1261,10 @@ function AgentsScreen() {
 									<code className="text-[11.5px]">{tool.name}</code>
 								</div>
 								<p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
-									{tool.description}
+									{t(tool.descriptionKey)}
 								</p>
 								<div className="text-muted-foreground mt-1.5 flex items-center justify-between text-[10px]">
-									<span>{tool.grade}</span>
+									<span>{t(tool.gradeKey)}</span>
 									<span>M1</span>
 								</div>
 							</div>
@@ -973,12 +1274,12 @@ function AgentsScreen() {
 
 				<Panel
 					kicker="Connect"
-					title="MCP 接入片段"
-					description="默认连本机服务；部署到自有域名时把地址换掉。"
+					title={t("snippetTitle")}
+					description={t("snippetDescription")}
 					badge={
 						<span className="text-muted-foreground inline-flex items-center gap-1 text-[10.5px]">
 							<ShieldCheck className="size-3" />
-							无明文凭据
+							{t("noPlaintext")}
 						</span>
 					}
 					action={
@@ -991,7 +1292,7 @@ function AgentsScreen() {
 							}
 						>
 							<Copy className="size-3" />
-							{copied ? "已复制" : "复制"}
+							{copied ? t("copied") : t("copy")}
 						</Button>
 					}
 				>
@@ -1000,9 +1301,7 @@ function AgentsScreen() {
 					</pre>
 					<div className="text-muted-foreground mt-3 flex items-center gap-1.5 text-[11px]">
 						<Terminal className="size-3.5" />
-						网关校验 Agent Key
-						后，再按任务包临时授权校验能力与动作等级；拒绝原因会连同 traceId
-						写入审计。
+						{t("gatewayNote")}
 					</div>
 				</Panel>
 			</div>
@@ -1014,8 +1313,8 @@ function AgentsScreen() {
 			<Modal
 				open={confirmPauseAll}
 				onClose={() => setConfirmPauseAll(false)}
-				title="暂停全部 Agent"
-				description={`将暂停 ${activeCount} 个在线助手；它们的临时授权和调用立即被拒绝，可随时逐个恢复。`}
+				title={t("pauseAllTitle")}
+				description={t("pauseAllDescription", { count: activeCount })}
 				footer={
 					<>
 						<Button
@@ -1024,7 +1323,7 @@ function AgentsScreen() {
 							onClick={() => setConfirmPauseAll(false)}
 							disabled={pausingAll}
 						>
-							取消
+							{t("cancel")}
 						</Button>
 						<Button
 							variant="destructive"
@@ -1035,14 +1334,12 @@ function AgentsScreen() {
 								void pauseAll();
 							}}
 						>
-							{pausingAll ? "暂停中…" : "确认全部暂停"}
+							{pausingAll ? t("pausing") : t("confirmPauseAll")}
 						</Button>
 					</>
 				}
 			>
-				<p className="text-muted-foreground text-[11.5px]">
-					暂停不会删除允许设置或密钥；恢复后助手要重新领临时授权。
-				</p>
+				<p className="text-muted-foreground text-[11.5px]">{t("pauseNote")}</p>
 			</Modal>
 		</div>
 	);

@@ -305,14 +305,18 @@ function currentItem(pathname: string) {
 }
 
 function RailThemeToggle() {
+	const t = useT();
 	const { resolvedTheme, setTheme } = useTheme();
 	const dark = resolvedTheme === "dark";
+	const label = dark
+		? t("console.shell.switchToLight")
+		: t("console.shell.switchToDark");
 	return (
 		<button
 			type="button"
 			className="ctx-rail-item"
-			title={dark ? "切换到浅色" : "切换到深色"}
-			aria-label={dark ? "切换到浅色" : "切换到深色"}
+			title={label}
+			aria-label={label}
 			onClick={() => setTheme(dark ? "light" : "dark")}
 		>
 			{dark ? (
@@ -363,9 +367,10 @@ function ContextRail({ spaceId }: { spaceId: string }) {
 }
 
 function PanelUserCard() {
+	const t = useT();
 	const { data } = authClient.useSession();
 	const user = data?.user;
-	const name = user?.name?.trim() || "未登录";
+	const name = user?.name?.trim() || t("common.notSignedIn");
 	return (
 		<div className="ctx-panel-foot">
 			<div className="ctx-panel-user-row">
@@ -375,22 +380,25 @@ function PanelUserCard() {
 				<span className="ctx-panel-user-id">
 					<span className="ctx-panel-user-name block">{name}</span>
 					<span className="ctx-panel-user-mail block">
-						{user?.email || "未绑定邮箱"}
+						{user?.email || t("common.noEmail")}
 					</span>
 				</span>
 				<Link
 					to="/context/account/profile"
 					className="text-muted-foreground hover:text-foreground text-[11px]"
 				>
-					管理
+					{t("console.userMenu.manage")}
 				</Link>
 			</div>
-			<div className="ctx-panel-user-meta">个人中心 · 账号与偏好设置</div>
+			<div className="ctx-panel-user-meta">
+				{t("console.userMenu.panelMeta")}
+			</div>
 		</div>
 	);
 }
 
 function DaemonStatus({ compact }: { compact?: boolean }) {
+	const t = useT();
 	const { status, source } = useSnapshot();
 	const tone =
 		status === "ready"
@@ -399,7 +407,11 @@ function DaemonStatus({ compact }: { compact?: boolean }) {
 				? "bg-amber-500"
 				: "bg-rose-500";
 	const label =
-		status === "ready" ? "在线" : status === "loading" ? "连接中" : "不可用";
+		status === "ready"
+			? t("common.online")
+			: status === "loading"
+				? t("common.connecting")
+				: t("common.unavailable");
 	return (
 		<span
 			className={cn(
@@ -410,7 +422,11 @@ function DaemonStatus({ compact }: { compact?: boolean }) {
 			<span className={cn("size-1.5 rounded-full", tone)} />
 			{compact
 				? label
-				: `本机 daemon · ${label} · ${source === "live" ? "实时" : "演示"}`}
+				: `${t("console.shell.daemonLabel")} · ${label} · ${
+						source === "live"
+							? t("console.mockState.live")
+							: t("console.mockState.sample")
+					}`}
 		</span>
 	);
 }
@@ -460,6 +476,8 @@ function ContextShell() {
 	const bodyRef = useRef<HTMLDivElement>(null);
 	const [prefs, setPrefs] = useState(() => readUiPreferences());
 
+	// pathname 不是 effect 内读取，但路由变化时重置滚动位置是期望行为
+	// biome-ignore lint/correctness/useExhaustiveDependencies: reset scroll on route change
 	useEffect(() => {
 		bodyRef.current?.scrollTo({ top: 0 });
 	}, [pathname]);
@@ -537,6 +555,7 @@ function ContextShell() {
 }
 
 function OwnerGate() {
+	const t = useT();
 	const queryClient = useQueryClient();
 	const owner = useQuery({
 		queryKey: ["context", "owner"],
@@ -563,19 +582,21 @@ function OwnerGate() {
 	};
 
 	if (owner.isPending) {
-		return <div className="ctx-owner-gate">正在校验本机 daemon…</div>;
+		return (
+			<div className="ctx-owner-gate">{t("console.ownerGate.checking")}</div>
+		);
 	}
 	if (owner.isError) {
 		return (
 			<div className="ctx-owner-gate">
-				<p>无法连接本机 daemon，请确认 `bun run dev:daemon` 已启动。</p>
+				<p>{t("console.ownerGate.unreachable")}</p>
 				<p className="text-muted-foreground text-[12px]">
 					{owner.error instanceof Error
 						? owner.error.message
 						: String(owner.error)}
 				</p>
 				<Button size="sm" variant="outline" onClick={() => owner.refetch()}>
-					重试
+					{t("common.retry")}
 				</Button>
 			</div>
 		);
@@ -584,22 +605,23 @@ function OwnerGate() {
 		return (
 			<div className="ctx-owner-gate">
 				<h2 className="font-heading text-[16px] font-medium">
-					先完成本机 Owner 确认
+					{t("console.ownerGate.title")}
 				</h2>
 				<p className="text-muted-foreground text-[12px]">
-					人类登录不能替代本机绑定。daemon 启动时会在终端打印一次性确认码（5
-					分钟内有效）。
+					{t("console.ownerGate.description")}
 				</p>
 				<div className="flex w-full max-w-sm gap-2">
 					<input
 						className="border-border bg-background h-9 flex-1 rounded-md border px-3 font-mono text-[12px]"
 						value={code}
 						onChange={(event) => setCode(event.target.value)}
-						placeholder="粘贴终端中的确认码"
+						placeholder={t("console.ownerGate.placeholder")}
 						autoComplete="off"
 					/>
 					<Button size="sm" onClick={() => void submit()} disabled={binding}>
-						{binding ? "绑定中…" : "确认绑定"}
+						{binding
+							? t("console.ownerGate.binding")
+							: t("console.ownerGate.confirm")}
 					</Button>
 				</div>
 				{error ? <p className="text-destructive text-[12px]">{error}</p> : null}
@@ -609,7 +631,7 @@ function OwnerGate() {
 	if (!owner.data.isOwner) {
 		return (
 			<div className="ctx-owner-gate">
-				<p>拒绝访问：当前人类账户不是此 daemon 的 Owner。</p>
+				<p>{t("console.ownerGate.denied")}</p>
 			</div>
 		);
 	}

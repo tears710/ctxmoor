@@ -15,7 +15,7 @@ import {
 	decideAction,
 	startDaemonScan,
 } from "@/features/context/daemon-client";
-import { PACK_STATUS_LABEL, shortTime } from "@/features/context/mock-data";
+import { shortTime } from "@/features/context/mock-data";
 import { useSnapshot, useSnapshotSource } from "@/features/context/mock-state";
 import {
 	formatNumber,
@@ -41,29 +41,29 @@ export const Route = createFileRoute("/context/")({
 const LOOP = [
 	{
 		step: "01",
-		title: "扫描本机",
-		description: "只读探测 Agent 配置、Skill 与 MCP 声明，密钥永不落盘。",
+		titleKey: "console.overview.loop1Title",
+		descriptionKey: "console.overview.loop1Desc",
 		to: "/context/onboarding",
 		icon: ScanSearch,
 	},
 	{
 		step: "02",
-		title: "授权能力",
-		description: "允许 / 只读 / 草稿 / 未授权四档，默认拒绝并即时吊销。",
+		titleKey: "console.overview.loop2Title",
+		descriptionKey: "console.overview.loop2Desc",
 		to: "/context/capabilities",
 		icon: ShieldCheck,
 	},
 	{
 		step: "03",
-		title: "生成任务包",
-		description: "按任务收紧允许范围，发一条限时临时授权和凭据代号。",
+		titleKey: "console.overview.loop3Title",
+		descriptionKey: "console.overview.loop3Desc",
 		to: "/context/packs",
 		icon: Package,
 	},
 	{
 		step: "04",
-		title: "审计回放",
-		description: "放行与拒绝都留证据链，可按 trace 逐条回放。",
+		titleKey: "console.overview.loop4Title",
+		descriptionKey: "console.overview.loop4Desc",
 		to: "/context/audit",
 		icon: History,
 	},
@@ -121,7 +121,10 @@ function CockpitScreen() {
 	}
 	if (status === "error" || !snapshot) {
 		return (
-			<ScreenError error={error ?? new Error("未知错误")} onRetry={retry} />
+			<ScreenError
+				error={error ?? new Error(t("common.unknownError"))}
+				onRetry={retry}
+			/>
 		);
 	}
 	if (snapshot.agents.length === 0 && snapshot.skills.length === 0) {
@@ -129,16 +132,16 @@ function CockpitScreen() {
 			<div className="space-y-6">
 				<PageHeader
 					eyebrow="Context OS · M1"
-					title="总览"
-					description="你的 AI 助手能用哪些资料、哪些被拦下，都在这里看。"
+					title={t("console.overview.title")}
+					description={t("console.overview.descriptionShort")}
 				/>
 				<ScreenEmpty
-					title="还没有加入任何助手"
-					description="先检查本机装了什么，再决定允许助手用哪些。"
+					title={t("console.overview.emptyTitle")}
+					description={t("console.overview.emptyDescription")}
 					action={
 						<Link to="/context/onboarding">
 							<Button size="sm">
-								开始首次激活
+								{t("console.overview.startActivation")}
 								<ArrowRight className="size-3.5" />
 							</Button>
 						</Link>
@@ -159,8 +162,8 @@ function CockpitScreen() {
 		<div className="space-y-6">
 			<PageHeader
 				eyebrow="Context OS · M1"
-				title="总览"
-				description="你的 AI 助手能用哪些资料、哪些被拦下，都在这里看。检查、允许、打包、留记录，四步走完。"
+				title={t("console.overview.title")}
+				description={t("console.overview.description")}
 				actions={
 					<>
 						<Button
@@ -170,12 +173,14 @@ function CockpitScreen() {
 							disabled={scanning}
 						>
 							<RefreshCw className="size-3.5" />
-							{scanning ? "扫描中…" : "扫描本机"}
+							{scanning
+								? t("common.scanning")
+								: t("console.overview.scanMachine")}
 						</Button>
 						<Link to="/context/packs">
 							<Button size="sm">
 								<Package className="size-3.5" />
-								新建任务包
+								{t("console.overview.newPack")}
 							</Button>
 						</Link>
 					</>
@@ -188,34 +193,42 @@ function CockpitScreen() {
 
 			<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
 				<StatCard
-					label="加入 Agent"
+					label={t("console.overview.statAgents")}
 					value={stats.agents}
-					unit="个"
-					hint={`${snapshot.agents.filter((a) => a.status === "active").length} 个在线`}
+					unit={t("console.overview.unitAgents")}
+					hint={t("console.overview.hintAgentsActive", {
+						count: snapshot.agents.filter((a) => a.status === "active").length,
+					})}
 				/>
 				<StatCard
-					label="生效任务包"
+					label={t("console.overview.statActivePacks")}
 					value={stats.activePacks}
-					unit="个"
-					hint="任务级最小 scope"
+					unit={t("console.overview.unitPacks")}
+					hint={t("console.overview.hintActivePacks")}
 				/>
 				<StatCard
-					label="今日受控调用"
+					label={t("console.overview.statCalls")}
 					value={formatNumber(stats.callsToday)}
-					hint={`留证 ${stats.evidenceToday} 条`}
+					hint={t("console.overview.hintCalls", { count: stats.evidenceToday })}
 				/>
 				<StatCard
-					label="放行率"
+					label={t("console.overview.statPassRate")}
 					value={`${stats.passRate}%`}
-					hint={`今日拒绝 ${stats.deniesToday} 次`}
-					badge={<StatusPill tone="healthy">正常</StatusPill>}
+					hint={t("console.overview.hintPassRate", {
+						count: stats.deniesToday,
+					})}
+					badge={
+						<StatusPill tone="healthy">
+							{t("console.overview.badgeNormal")}
+						</StatusPill>
+					}
 				/>
 			</div>
 
 			<Panel
 				kicker="Control loop"
-				title="四步走完"
-				description="每次调用过四道检查：身份、允许范围、凭据、动作审批。少一道就拦下。"
+				title={t("console.overview.loopTitle")}
+				description={t("console.overview.loopDescription")}
 			>
 				<div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
 					{LOOP.map((item) => {
@@ -233,13 +246,13 @@ function CockpitScreen() {
 									<Icon className="text-muted-foreground size-4" />
 								</div>
 								<div className="font-heading text-[13px] font-medium">
-									{item.title}
+									{t(item.titleKey)}
 								</div>
 								<p className="text-muted-foreground text-[11px] leading-relaxed">
-									{item.description}
+									{t(item.descriptionKey)}
 								</p>
 								<span className="text-muted-foreground group-hover:text-foreground mt-1 inline-flex items-center gap-1 text-[10.5px]">
-									进入
+									{t("console.overview.enter")}
 									<ArrowRight className="size-3" />
 								</span>
 							</Link>
@@ -250,18 +263,22 @@ function CockpitScreen() {
 
 			<div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
 				<Panel
-					title="待审批动作"
+					title={t("console.overview.pendingTitle")}
 					badge={
 						pending.length > 0 ? (
-							<StatusPill tone="attention">{pending.length} 待处理</StatusPill>
+							<StatusPill tone="attention">
+								{t("console.overview.pendingCount", { count: pending.length })}
+							</StatusPill>
 						) : (
-							<StatusPill tone="healthy">已清空</StatusPill>
+							<StatusPill tone="healthy">
+								{t("console.overview.cleared")}
+							</StatusPill>
 						)
 					}
 					action={
 						<Link to="/context/audit">
 							<Button variant="ghost" size="xs">
-								全部审计
+								{t("console.overview.allAudit")}
 								<ArrowRight className="size-3" />
 							</Button>
 						</Link>
@@ -269,7 +286,7 @@ function CockpitScreen() {
 				>
 					{pending.length === 0 ? (
 						<p className="text-muted-foreground py-6 text-center text-[12px]">
-							没有待审批动作，Agent 当前只能做只读或草稿操作。
+							{t("console.overview.noPending")}
 						</p>
 					) : (
 						<ul className="divide-border/50 divide-y">
@@ -297,7 +314,9 @@ function CockpitScreen() {
 												disabled={source !== "live" || deciding !== null}
 												onClick={() => void decide(action.id, "approved")}
 											>
-												{deciding === action.id ? "处理中…" : "批准"}
+												{deciding === action.id
+													? t("console.overview.approving")
+													: t("console.overview.approve")}
 											</Button>
 											<Button
 												variant="ghost"
@@ -305,7 +324,7 @@ function CockpitScreen() {
 												disabled={source !== "live" || deciding !== null}
 												onClick={() => void decide(action.id, "denied")}
 											>
-												拒绝
+												{t("console.overview.reject")}
 											</Button>
 										</div>
 									</li>
@@ -317,8 +336,8 @@ function CockpitScreen() {
 
 				<Panel
 					kicker="Runtime lease"
-					title="生效中的临时授权"
-					description="临时授权到期就失效，不会自动续。"
+					title={t("console.overview.leaseTitle")}
+					description={t("console.overview.leaseDescription")}
 				>
 					{lease ? (
 						<div className="space-y-3">
@@ -327,12 +346,16 @@ function CockpitScreen() {
 									{snapshot.agents.find((a) => a.id === lease.agentId)?.name ??
 										lease.agentId}
 								</div>
-								<StatusPill tone="healthy">有效</StatusPill>
+								<StatusPill tone="healthy">
+									{t("console.overview.leaseValid")}
+								</StatusPill>
 							</div>
 							<div className="text-muted-foreground text-[11px]">
-								任务包 ·{" "}
-								{snapshot.packs.find((p) => p.id === lease.packId)?.task ??
-									lease.packId}
+								{t("console.overview.leasePack", {
+									name:
+										snapshot.packs.find((p) => p.id === lease.packId)?.task ??
+										lease.packId,
+								})}
 							</div>
 							<div className="flex flex-wrap gap-1.5">
 								{lease.scopes.map((scope) => (
@@ -340,13 +363,21 @@ function CockpitScreen() {
 								))}
 							</div>
 							<div className="text-muted-foreground border-border/50 flex justify-between border-t pt-2 text-[11px] tabular-nums">
-								<span>最近使用 {shortTime(lease.usedAt)}</span>
-								<span>到期 {shortTime(lease.expiresAt)}</span>
+								<span>
+									{t("console.overview.leaseUsed", {
+										time: shortTime(lease.usedAt),
+									})}
+								</span>
+								<span>
+									{t("console.overview.leaseExpires", {
+										time: shortTime(lease.expiresAt),
+									})}
+								</span>
 							</div>
 						</div>
 					) : (
 						<p className="text-muted-foreground py-6 text-center text-[12px]">
-							当前没有生效中的临时授权。
+							{t("console.overview.noLease")}
 						</p>
 					)}
 				</Panel>
@@ -354,11 +385,11 @@ function CockpitScreen() {
 
 			<div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
 				<Panel
-					title="最近事件"
+					title={t("console.overview.recentEvents")}
 					action={
 						<Link to="/context/audit">
 							<Button variant="ghost" size="xs">
-								审计回放
+								{t("console.overview.auditReplay")}
 								<ArrowRight className="size-3" />
 							</Button>
 						</Link>
@@ -378,17 +409,32 @@ function CockpitScreen() {
 									<span className="min-w-0 flex-1 truncate font-mono text-[11px]">
 										{taskId}
 									</span>
-									<StatusPill tone="neutral">{events.length} 事件</StatusPill>
+									<StatusPill tone="neutral">
+										{t("console.overview.eventCount", {
+											count: events.length,
+										})}
+									</StatusPill>
 								</div>
 								<ul className="divide-border/50 divide-y">
 									{events.map((event) => {
 										const actor = actorLabel(snapshot, event.actor);
 										const result =
 											event.result === "denied"
-												? { tone: "risk" as const, label: "拒绝" }
+												? {
+														tone: "risk" as const,
+														label: t("console.viewModels.auditResult.denied"),
+													}
 												: event.result === "pending"
-													? { tone: "attention" as const, label: "待审批" }
-													: { tone: "healthy" as const, label: "放行" };
+													? {
+															tone: "attention" as const,
+															label: t(
+																"console.viewModels.auditResult.pending",
+															),
+														}
+													: {
+															tone: "healthy" as const,
+															label: t("console.viewModels.auditResult.ok"),
+														};
 										return (
 											<li
 												key={event.id}
@@ -416,11 +462,11 @@ function CockpitScreen() {
 				</Panel>
 
 				<Panel
-					title="生效中的任务包"
+					title={t("console.overview.activePacksTitle")}
 					action={
 						<Link to="/context/packs">
 							<Button variant="ghost" size="xs">
-								管理
+								{t("console.userMenu.manage")}
 								<ArrowRight className="size-3" />
 							</Button>
 						</Link>
@@ -428,7 +474,7 @@ function CockpitScreen() {
 				>
 					{activePacks.length === 0 ? (
 						<p className="text-muted-foreground py-6 text-center text-[12px]">
-							还没有生效中的任务包。
+							{t("console.overview.noActivePacks")}
 						</p>
 					) : (
 						<ul className="space-y-2.5">
@@ -437,7 +483,7 @@ function CockpitScreen() {
 									<div className="flex items-center justify-between gap-2">
 										<span className="truncate text-[12px]">{pack.task}</span>
 										<StatusPill tone={PACK_STATUS_TONE[pack.status]}>
-											{PACK_STATUS_LABEL[pack.status]}
+											{t(`console.packStatus.${pack.status}`)}
 										</StatusPill>
 									</div>
 									<div className="text-muted-foreground mt-1.5 flex flex-wrap gap-1">

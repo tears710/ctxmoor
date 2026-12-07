@@ -19,6 +19,7 @@ import { extractMarkdownClaims, isMarkdownDocument } from "./claim-extractors";
 import type { ContentCipher } from "./content-cipher";
 import { getDefaultCipher } from "./content-cipher";
 import { ContextError } from "./errors";
+import { parseAliasMatches } from "./ontology-service";
 
 type ClaimRow = typeof memoryClaims.$inferSelect;
 type EvidenceRow = typeof memoryClaimEvidence.$inferSelect;
@@ -935,8 +936,8 @@ export class ClaimService {
 		for (const entity of this.db.select().from(ontologyEntities).all()) {
 			const canonical = `${entity.type}:${normalizeText(entity.name).toLowerCase()}`;
 			index.set(normalizeText(entity.name).toLowerCase(), canonical);
-			for (const alias of parseStringArray(entity.aliasesJson)) {
-				const key = normalizeText(alias).toLowerCase();
+			for (const alias of parseAliasMatches(entity.aliasesJson)) {
+				const key = normalizeText(alias.name).toLowerCase();
 				if (key) {
 					index.set(key, canonical);
 				}

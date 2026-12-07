@@ -26,10 +26,16 @@ const neighborsInput = entityInput.extend({
 	depth: z.number().int().min(1).max(3).optional(),
 });
 
+const aliasMatchInput = z.object({
+	name: z.string().min(1).max(200),
+	matchType: z.enum(["exact", "close", "broad", "narrow"]),
+});
+
 const businessEntityInput = z.object({
 	type: z.string().min(1),
 	name: z.string().min(1).max(120),
 	aliases: z.array(z.string().min(1)).max(20).optional(),
+	aliasMatches: z.array(aliasMatchInput).max(20).optional(),
 	attributes: z.record(z.string(), z.unknown()).optional(),
 	scopes: scopesSchema.optional(),
 });

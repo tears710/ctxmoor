@@ -508,7 +508,22 @@ const actions: ActionRequest[] = [
 		agentId: AGENT_IDS.claude,
 		actionType: "message.send",
 		target: "客户 A",
-		payload: { channel: "wechat", draftLength: 186 },
+		payload: {
+			channel: "wechat",
+			draftLength: 186,
+			__answerability: {
+				question: "客户 A 上次沟通的续约报价是多少？",
+				coverage: 0.42,
+				verdict: "insufficient",
+				missing: ["续约", "报价"],
+				suggestion:
+					"已授权的资料没有覆盖：续约、报价。先接入相关来源，或请用户换个问法。",
+				basisSummary: {
+					terms: { total: 3, curated: 1, extracted: 2 },
+					claims: { approved: 1, candidate: 2 },
+				},
+			},
+		},
 		riskLevel: "g3",
 		status: "pending",
 		decidedBy: null,
@@ -519,7 +534,21 @@ const actions: ActionRequest[] = [
 		agentId: AGENT_IDS.codex,
 		actionType: "crm.opportunity.update",
 		target: "客户 A · 续约商机",
-		payload: { stage: "proposal" },
+		payload: {
+			stage: "proposal",
+			__answerability: {
+				question: "客户 A 续约商机现在到哪一步？",
+				coverage: 0.67,
+				verdict: "partial",
+				missing: ["折扣"],
+				suggestion:
+					"覆盖率 67%，这些概念没有找到证据：折扣。回答时请标注不确定，或先补充资料。",
+				basisSummary: {
+					terms: { total: 2, curated: 2, extracted: 0 },
+					claims: { approved: 3, candidate: 0 },
+				},
+			},
+		},
 		riskLevel: "g2",
 		status: "pending",
 		decidedBy: null,

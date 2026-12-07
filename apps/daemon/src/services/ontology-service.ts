@@ -37,6 +37,7 @@ export interface EntityDto {
 	type: string;
 	name: string;
 	aliases: string[];
+	aliasMatches: AliasMatch[];
 	attributes: Record<string, unknown>;
 	scopes: Scope[];
 	evidenceRef: string | null;
@@ -89,6 +90,91 @@ export interface EntityQuery {
 	type?: string;
 	query?: string;
 	limit?: number;
+}
+
+export type AliasMatchType = "exact" | "close" | "broad" | "narrow";
+
+export const ALIAS_MATCH_TYPES: readonly AliasMatchType[] = [
+	"exact",
+	"close",
+	"broad",
+	"narrow",
+];
+
+export interface AliasMatch {
+	name: string;
+	matchType: AliasMatchType;
+}
+
+const ALIAS_MATCH_SET = new Set<string>(ALIAS_MATCH_TYPES);
+
+/**
+ * Aliases live in one JSON array that may mix legacy strings (treated as exact)
+ * with `{name, matchType}` objects. Later entries win on a name collision.
+ */
+export function parseAliasMatches(
+	value: string | null | undefined,
+): AliasMatch[] {
+	if (!value) return [];
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(value);
+	} catch {
+		return [];
+	}
+	if (!Array.isArray(parsed)) return [];
+	const byName = new Map<string, AliasMatch>();
+	const put = (name: string, matchType: AliasMatchType) => {
+		const trimmed = name.trim();
+		if (!trimmed) return;
+		byName.set(trimmed.toLowerCase(), { name: trimmed, matchType });
+	};
+	for (const item of parsed) {
+		if (typeof item === "string") {
+			put(item, "exact");
+			continue;
+		}
+		if (!item || typeof item !== "object") continue;
+		const name = (item as { name?: unknown }).name;
+		const matchType = (item as { matchType?: unknown }).matchType;
+		if (typeof name !== "string") continue;
+		put(
+			name,
+			typeof matchType === "string" && ALIAS_MATCH_SET.has(matchType)
+				? (matchType as AliasMatchType)
+				: "exact",
+		);
+	}
+	return [...byName.values()];
+}
+
+/** Explicit matches override existing ones; legacy strings default to exact. */
+export function mergeAliasMatches(
+	existingJson: string | null | undefined,
+	aliases: string[] = [],
+	aliasMatches: AliasMatch[] = [],
+): AliasMatch[] {
+	const merged = new Map(
+		parseAliasMatches(existingJson).map((match) => [
+			match.name.toLowerCase(),
+			match,
+		]),
+	);
+	for (const alias of aliases) {
+		const name = alias.trim();
+		if (name && !merged.has(name.toLowerCase())) {
+			merged.set(name.toLowerCase(), { name, matchType: "exact" });
+		}
+	}
+	for (const match of aliasMatches) {
+		const name = match.name.trim();
+		if (!name) continue;
+		const matchType = ALIAS_MATCH_SET.has(match.matchType)
+			? match.matchType
+			: "exact";
+		merged.set(name.toLowerCase(), { name, matchType });
+	}
+	return [...merged.values()];
 }
 
 /** Seed vocabulary: entity/relation types the platform understands by default. */
@@ -173,11 +259,13 @@ const SEED_TERMS: Array<{
 ];
 
 function toEntityDto(row: EntityRow): EntityDto {
+	const aliasMatches = parseAliasMatches(row.aliasesJson);
 	return {
 		id: row.id,
 		type: row.type,
 		name: row.name,
-		aliases: parseStringArray(row.aliasesJson),
+		aliases: aliasMatches.map((match) => match.name),
+		aliasMatches,
 		attributes: parseObject(row.attributesJson),
 		scopes: parseStringArray(row.scopesJson) as Scope[],
 		evidenceRef: row.evidenceRef,
@@ -254,6 +342,7 @@ export class OntologyService {
 			type: string;
 			name: string;
 			aliases?: string[];
+			aliasMatches?: AliasMatch[];
 			attributes?: Record<string, unknown>;
 			scopes?: Scope[];
 			sourceId?: string | null;
@@ -268,12 +357,13 @@ export class OntologyService {
 			if (existing) {
 				const merged: EntityRow = {
 					...existing,
-					aliasesJson: JSON.stringify([
-						...new Set([
-							...parseStringArray(existing.aliasesJson),
-							...(input.aliases ?? []),
-						]),
-					]),
+					aliasesJson: JSON.stringify(
+						mergeAliasMatches(
+							existing.aliasesJson,
+							input.aliases,
+							input.aliasMatches,
+						),
+					),
 					attributesJson: JSON.stringify({
 						...parseObject(existing.attributesJson),
 						...(input.attributes ?? {}),
@@ -303,7 +393,9 @@ export class OntologyService {
 				id: createId("ent"),
 				type: input.type,
 				name: input.name,
-				aliasesJson: JSON.stringify(input.aliases ?? []),
+				aliasesJson: JSON.stringify(
+					mergeAliasMatches(null, input.aliases, input.aliasMatches),
+				),
 				attributesJson: JSON.stringify(input.attributes ?? {}),
 				scopesJson: JSON.stringify(input.scopes ?? []),
 				sourceId: input.sourceId ?? null,
@@ -485,6 +577,7 @@ export class OntologyService {
 			type: string;
 			name: string;
 			aliases?: string[];
+			aliasMatches?: AliasMatch[];
 			attributes?: Record<string, unknown>;
 			scopes?: Scope[];
 			sourceId?: string | null;
@@ -546,10 +639,8 @@ export class OntologyService {
 				const row = upsert({
 					type,
 					name,
-					aliases: Array.isArray(aliasesRaw)
-						? aliasesRaw.filter(
-								(alias): alias is string => typeof alias === "string",
-							)
+					aliasMatches: Array.isArray(aliasesRaw)
+						? parseAliasMatches(JSON.stringify(aliasesRaw))
 						: [],
 					attributes:
 						attributesRaw &&
@@ -696,6 +787,7 @@ export class OntologyService {
 		type: string;
 		name: string;
 		aliases?: string[];
+		aliasMatches?: AliasMatch[];
 		attributes?: Record<string, unknown>;
 		scopes?: Scope[];
 	}): EntityDto {
@@ -708,11 +800,6 @@ export class OntologyService {
 			throw new DomainError("INVALID_INPUT");
 		}
 		const at = this.now();
-		const aliases = [
-			...new Set(
-				(input.aliases ?? []).map((alias) => alias.trim()).filter(Boolean),
-			),
-		];
 		const scopes = [...new Set(input.scopes ?? [])];
 		const existing = this.db
 			.select()
@@ -724,12 +811,15 @@ export class OntologyService {
 				),
 			)
 			.get();
+		const aliasMatches = mergeAliasMatches(
+			existing?.aliasesJson ?? null,
+			input.aliases,
+			input.aliasMatches,
+		);
 		if (existing) {
 			const merged: EntityRow = {
 				...existing,
-				aliasesJson: JSON.stringify([
-					...new Set([...parseStringArray(existing.aliasesJson), ...aliases]),
-				]),
+				aliasesJson: JSON.stringify(aliasMatches),
 				attributesJson: JSON.stringify({
 					...parseObject(existing.attributesJson),
 					...(input.attributes ?? {}),
@@ -763,7 +853,7 @@ export class OntologyService {
 			id: createId("ent"),
 			type: type.type,
 			name,
-			aliasesJson: JSON.stringify(aliases),
+			aliasesJson: JSON.stringify(aliasMatches),
 			attributesJson: JSON.stringify(input.attributes ?? {}),
 			scopesJson: JSON.stringify(scopes),
 			sourceId: null,
@@ -1114,22 +1204,27 @@ export class OntologyService {
 				ctx: "urn:ctxmoor:",
 				name: "ctx:name",
 				aliases: "ctx:aliases",
+				aliasMatches: "ctx:aliasMatches",
 				scopes: "ctx:scopes",
 				attributes: "ctx:attributes",
 				from: { "@type": "@id", "@id": "ctx:from" },
 				to: { "@type": "@id", "@id": "ctx:to" },
 			},
 			"@graph": [
-				...rows.map((row) => ({
-					"@id": `urn:ctxmoor:entity:${row.id}`,
-					"@type": `urn:ctxmoor:type:${row.type}`,
-					name: row.name,
-					aliases: parseStringArray(row.aliasesJson),
-					scopes: parseStringArray(row.scopesJson),
-					attributes: parseObject(row.attributesJson),
-					evidence: row.evidenceRef,
-					origin: row.origin,
-				})),
+				...rows.map((row) => {
+					const aliasMatches = parseAliasMatches(row.aliasesJson);
+					return {
+						"@id": `urn:ctxmoor:entity:${row.id}`,
+						"@type": `urn:ctxmoor:type:${row.type}`,
+						name: row.name,
+						aliases: aliasMatches.map((match) => match.name),
+						aliasMatches,
+						scopes: parseStringArray(row.scopesJson),
+						attributes: parseObject(row.attributesJson),
+						evidence: row.evidenceRef,
+						origin: row.origin,
+					};
+				}),
 				...relations.map((row) => ({
 					"@id": `urn:ctxmoor:relation:${row.id}`,
 					"@type": `urn:ctxmoor:relation:${row.type}`,
