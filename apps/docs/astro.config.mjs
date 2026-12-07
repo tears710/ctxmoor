@@ -7,28 +7,30 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: "Ctxmoor Docs",
-			social: [
-				{
-					icon: "github",
-					label: "GitHub",
-					href: "https://github.com/withastro/starlight",
-				},
-			],
 			sidebar: [
+				{
+					label: "Start here",
+					items: [
+						{ label: "Installation", slug: "guides/installation" },
+						{ label: "Concepts", slug: "guides/concepts" },
+					],
+				},
 				{
 					label: "Guides",
 					items: [
-						// Each item here is one entry in the navigation menu.
-						{ label: "Example Guide", slug: "guides/example" },
+						{ label: "Running the daemon", slug: "guides/daemon" },
 						{
-							label: "Polar 支付与 PostHog 分析",
+							label: "Billing and analytics (Polar / PostHog)",
 							slug: "guides/billing-analytics",
 						},
 					],
 				},
 				{
 					label: "Reference",
-					items: [{ autogenerate: { directory: "reference" } }],
+					items: [
+						{ label: "MCP tools", slug: "reference/mcp-tools" },
+						{ label: "Security model", slug: "reference/security" },
+					],
 				},
 			],
 		}),

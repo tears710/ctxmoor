@@ -1,39 +1,74 @@
 ---
-title: Welcome to Starlight
-description: Get started building your docs site with Starlight.
-template: splash # Remove or comment out this line to display the site sidebar on this page.
+title: ctxmoor documentation
+description: Install and operate ctxmoor, a local-first context and capability control plane for AI agents.
+template: splash
 hero:
-  tagline: Congrats on setting up a new Starlight project!
-  image:
-    file: ../../assets/houston.webp
+  tagline: A local daemon that registers capabilities at fixed versions, grants them per agent and per tool, and records every load, call, refusal and write-back as replayable evidence.
   actions:
-    - text: Example Guide
-      link: /guides/example/
+    - text: Install
+      link: /guides/installation/
       icon: right-arrow
-    - text: Read the Starlight docs
-      link: https://starlight.astro.build
-      icon: external
+    - text: Read the concepts
+      link: /guides/concepts/
+      icon: open-book
       variant: minimal
 ---
 
 import { Card, CardGrid } from "@astrojs/starlight/components";
 
-## Next steps
+ctxmoor runs beside the agents you already use — Claude Code, Codex, Qoder — on
+your own machine. It does not run them, train models or replace your editor. It
+owns the authorization and evidence layer underneath them: what an agent may
+read, which tools it may call, and what actually happened.
 
-<CardGrid stagger>
-  <Card title="Update content" icon="pencil">
-    Edit `src/content/docs/index.mdx` to see this page change.
+## Find your way
+
+<CardGrid>
+  <Card title="Installation" icon="rocket">
+    Requirements, environment files, and the commands that start the daemon and
+    the console. [Install →](/guides/installation/)
   </Card>
-  <Card title="Change page layout" icon="document">
-    Delete `template: splash` in `src/content/docs/index.mdx` to display a sidebar on this page.
+  <Card title="Concepts" icon="open-book">
+    Capabilities, grants, packs, leases, sources, claims and evidence — the
+    vocabulary the rest of the site uses. [Concepts →](/guides/concepts/)
   </Card>
-  <Card title="Add new content" icon="add-document">
-    Add Markdown or MDX files to `src/content/docs` to create new pages.
+  <Card title="Running the daemon" icon="setting">
+    Environment variables, the HTTP surface, owner binding, data layout,
+    retention and the CLI. [Daemon guide →](/guides/daemon/)
   </Card>
-  <Card title="Configure your site" icon="setting">
-    Edit your `sidebar` and other config in `astro.config.mjs`.
+  <Card title="MCP tools" icon="pencil">
+    The 14 agent tools, the read-only personal-token surface, lease flow and
+    error codes. [Tool reference →](/reference/mcp-tools/)
   </Card>
-  <Card title="Read the docs" icon="open-book">
-    Learn more in [the Starlight Docs](https://starlight.astro.build/).
+  <Card title="Security model" icon="approve-check">
+    Loopback binding, authorization intersection, Keychain locators, encryption
+    at rest, action sandboxes and fail-closed audit. [Security →](/reference/security/)
+  </Card>
+  <Card title="Specification" icon="document">
+    The Chinese-language design documents and acceptance ledgers live in
+    `design/ow-context-platform/` in the repository. They are the source of
+    truth for behaviour this site summarises.
   </Card>
 </CardGrid>
+
+## Current state
+
+This is pre-release software. Read the `Known limitations` table in the root
+`README.md` before relying on it. In particular:
+
+- No license has been chosen yet. Until a `LICENSE` file is added, all rights
+  are reserved.
+- The credential broker and the browser cookie bridge use the macOS Keychain
+  and are macOS-only. Everything else runs on Linux.
+- The daemon keeps its own SQLite database. There is no sync between it and the
+  cloud Postgres data plane; the cloud provides auth, billing and an AI proxy.
+- The automated gate covers unit tests, type checks and migration checks. There
+  are no browser or end-to-end tests.
+
+## How this site is organised
+
+Pages under `guides/` walk through a task. Pages under `reference/` describe
+contracts — tool inputs, error codes, security boundaries — and are meant to be
+looked up rather than read start to finish. Both are written against the code in
+`apps/daemon` and `packages/core`; when a page and the code disagree, the code
+wins and the page is a bug.

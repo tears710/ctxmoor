@@ -1,49 +1,54 @@
-# Starlight Starter Kit: Basics
+# docs
 
-[![Built with Starlight](https://astro.badg.es/v2/built-with-starlight/tiny.svg)](https://starlight.astro.build)
+The ctxmoor documentation site: [Astro](https://astro.build) +
+[Starlight](https://starlight.astro.build). It is a workspace app, so
+dependencies are installed by `bun install` at the repository root.
 
-```
-npm create astro@latest -- --template starlight
-```
+## Commands
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+Run from the repository root:
 
-## 🚀 Project Structure
-
-Inside of your Astro + Starlight project, you'll see the following folders and files:
-
-```
-.
-├── public/
-├── src/
-│   ├── assets/
-│   ├── content/
-│   │   └── docs/
-│   └── content.config.ts
-├── astro.config.mjs
-├── package.json
-└── tsconfig.json
+```bash
+bun run --cwd apps/docs dev       # dev server at http://localhost:4321
+bun run --cwd apps/docs build     # static output in apps/docs/dist/
+bun run --cwd apps/docs preview   # serve the built output
 ```
 
-Starlight looks for `.md` or `.mdx` files in the `src/content/docs/` directory. Each file is exposed as a route based on its file name.
+The docs app is not part of `bun run verify`. Build it separately when you change
+pages, config or frontmatter.
 
-Images can be added to `src/assets/` and embedded in Markdown with a relative link.
+## Layout
 
-Static assets, like favicons, can be placed in the `public/` directory.
+```
+astro.config.mjs                  site title and sidebar
+src/content.config.ts             Starlight content collection
+src/content/docs/
+  index.mdx                       landing page
+  guides/                         task-oriented pages
+  reference/                      contract pages (tools, security)
+public/                           static assets
+```
 
-## 🧞 Commands
+Every `.md` / `.mdx` file under `src/content/docs/` becomes a route based on its
+path. `guides/installation.md` is served at `/guides/installation/`.
 
-All commands are run from the root of the project, from a terminal:
+## Adding a page
 
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
+1. Create the file with `title` and `description` frontmatter.
+2. Add it to the `sidebar` in `astro.config.mjs` — pages are not listed
+   automatically unless you use `autogenerate`.
+3. Link with a trailing slash (`/guides/daemon/`).
+4. Run `bun run --cwd apps/docs build` to check frontmatter, links and components.
 
-## 👀 Want to learn more?
+Starlight's built-in components (`Card`, `CardGrid`, `Tabs`, `Steps`, asides) are
+available in `.mdx` files. Icon names must come from Starlight's built-in set.
 
-Check out [Starlight’s docs](https://starlight.astro.build/), read [the Astro documentation](https://docs.astro.build), or jump into the [Astro Discord server](https://astro.build/chat).
+## Writing conventions
+
+- Contributor-facing pages are written in English. The Chinese-language product
+  specification lives in `design/ow-context-platform/` and is not duplicated here.
+- Describe what the code does, not what a design document once proposed. Read the
+  implementation in `apps/daemon` and `packages/core` before writing a contract
+  page, and name the file that owns the behaviour.
+- State limitations plainly. No marketing copy, no invented benchmark numbers.
+- When a page and the code disagree, the code wins and the page is a bug.
