@@ -14,6 +14,7 @@ import { createId } from "../ids";
 import type { AuditWriter } from "./audit";
 import { type ClaimService, claimScopeKey } from "./claim-service";
 import { type ContentCipher, getDefaultCipher } from "./content-cipher";
+import { evaluationGate } from "./pack-evaluation";
 import { ContextError } from "./errors";
 import { type GeneratedDocument, SourceService } from "./source-service";
 
@@ -751,6 +752,12 @@ export class MemoryPackService {
 			throw new ContextError(
 				"INVALID_STATE",
 				"publish a version before enabling follow",
+			);
+		}
+		if (evaluationGate(this.db, current.id).hardBlocked) {
+			throw new ContextError(
+				"INVALID_STATE",
+				"current version is blocked by its quality evaluation",
 			);
 		}
 		let docs: GeneratedDocument[];
