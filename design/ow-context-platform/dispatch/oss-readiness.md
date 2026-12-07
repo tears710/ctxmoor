@@ -24,7 +24,7 @@
 | 1 | CI + 社区健康文件 + Biome 范围收敛 | ✅ 已提交 | `7e9e32e`；verify 506/0；biome ci 0 error / 381 文件 |
 | 2 | 重写根 README：去掉 Better-T-Stack 样板，补真实产品说明与 quickstart | ✅ 已提交 | `49eb279`；verify 506/0；biome ci 0 error / 381 文件 |
 | 3 | 文档站去 Starlight 脚手架：安装、daemon、MCP 工具、安全模型、概念 | ✅ 已提交 | `17104a1`；verify 506 pass / 0 fail（5111 expect，50 文件）；biome ci 0 error / 384 文件（58 warning、8 info）；`apps/docs` build 8 页 |
-| 4 | 本地一键起栈：compose 补 postgres/auth/daemon/web（保留现有 server） | ⚪ 待做 | |
+| 4 | 本地一键起栈：compose 补 postgres/auth/web（server 保留转 cloud profile；daemon 容器化受阻，见遗留项） | ✅ 已提交 | `92c4a9b`；verify 506 pass / 0 fail（5111 expect，50 文件）；biome ci 0 error / 384 文件（58 warning、8 info）；compose 端到端已验证；docs build 8 页 |
 | 5 | 补未测模块测试：citation-feedback、console-snapshot、im-discovery、claim-extractors | ⚪ 待做 | |
 | 6 | backlog 补 status/evidence 字段；修正 design/README.md §6 过期状态 | ⚪ 待做 | |
 
@@ -40,6 +40,18 @@
 - 文档已如实记录两处代码/配置漂移，修正留给后续批次：`.env.schema` 声明 `CTXMOOR_DAEMON_HOST` / `CTXMOOR_DAEMON_DATABASE_PATH`，但 `loadEnv()` 只读 `CTXMOOR_DAEMON_DB_PATH` 且 host 是常量；`CTXMOOR_CONSOLE_TOKEN` 被解析但无路由消费。
 - 根 README「Every non-NOT_FOUND domain error maps to PRECONDITION_FAILED」只对 `DomainError` 成立，`ContextError` 另有映射表（`apps/daemon/src/routers/errors.ts`）→ 并入批次 6 修正。
 
+### 批次 4（本地 Compose 栈）
+
+- 变更文件：`docker-compose.yml`、`.dockerignore`、新增 `apps/auth/Dockerfile`、`apps/web/Dockerfile`、`apps/web/vite.config.ts`、`README.md`、`apps/docs/src/content/docs/guides/installation.md`。无接口/Schema 变化；新增服务端变量 `CTXMOOR_DAEMON_PROXY_URL`，只加进 `vite.config.ts` 的 `loadEnv` 前缀表，不进 `apps/web/.env.schema`（不暴露给浏览器）。
+- **daemon 未容器化**，与批次原标题有出入，证据如下：`DAEMON_HOST` 是常量 `127.0.0.1`（`apps/daemon/src/daemon-env.ts:6`），bridge 网络下容器只绑自己的 loopback，宿主端口转发不可达；实测本机 Docker Desktop 29.8.0 的 `--network host` 也不通宿主 loopback（容器内监听 `127.0.0.1:18999`，宿主 curl 无响应）。反向可达：bridge 容器经 `host.docker.internal` 能访问宿主 loopback 服务（实测返回 200）。故 compose 只起 postgres/migrate/auth/web，daemon 留宿主，已列入待裁决。
+- 容器化 console 必须给 daemon 设 `CTXMOOR_DAEMON_ALLOWED_HOSTS=host.docker.internal`：vite 代理 `changeOrigin` 会改写 Host，否则被 `apps/daemon/src/app.ts` 的 loopback Host 门禁 403。
+- web 镜像必须 `bun install --linker=hoisted`：`vite.config.ts` 把 react alias 到根 `node_modules/react`，干净的 isolated 安装不产生该路径，rolldown 报 `UNLOADABLE_DEPENDENCY` 起不来。
+- `server` 服务保留但转 `profiles: ["cloud"]`：`apps/server/src/index.ts` 只 `export default app`，不 listen，原 `CMD bun dist/index.mjs` 起不来也过不了 3000 健康检查。默认 `docker compose up` 不再带它。
+- **冷缓存构建受阻（既有问题，非本批引入）**：`bun.lock` 锁死 `https://registry.npmmirror.com/@polar-sh/adapter-utils/-/adapter-utils-1.1.1.tgz`，镜像 CDN 返回 404（宿主 curl 跟随重定向后同样 404，公共 npmjs.org 为 200）。`BUN_CONFIG_REGISTRY` 覆盖无效，bun 仍用锁文件里的绝对 URL。本批验证是把宿主缓存中该包按 bun 1.4.5 的命名（`adapter-utils@1.1.1@@@1`，无 registry 段）播进 BuildKit cache mount 后构建成功的；**提交的 Dockerfile 不含任何本地 workaround**，陌生人冷构建仍会失败。
+- 端到端验证记录（macOS / Docker Desktop 29.8.0）：postgres healthy；migrate 输出 `Migrations applied successfully`；auth `/api/health` 返回 `ok:true db:ok`；console `/` 返回 200；`/context-api/healthz` 经容器代理拿到宿主 daemon JSON；`/api/auth/providers` 返回 `{"providers":[]}`；三个发布端口均绑 `127.0.0.1`。验证用 daemon 跑在 8797（8787 被既有 tears-workbench 容器占用），`CTXMOOR_DATA_DIR` 为临时目录，未碰真实库。
+- `.dockerignore` 新增排除 `.qoder`/`.archify`/`.codex`/`.agents`/`.qwen`/`design`，避免把他人在制品与设计材料打进镜像。
+- 未验证项：Linux 宿主上的 compose 行为、`--profile cloud` 的 server 构建、冷缓存（无宿主 bun 缓存）构建。
+
 ## 待用户裁决（不自动执行）
 
 | 项 | 为什么不能自动做 |
@@ -50,6 +62,8 @@
 | git 历史与公司邮箱 | 涉及职务作品权属，须先确认再在隔离克隆重写 |
 | 云 auth 是否改为可选 | 决定陌生人能否 10 分钟上手，属产品边界决策 |
 | 遥测默认改为显式同意 | 会改变现有线上数据采集口径 |
+| 重新锁定 `bun.lock` 到公共 registry | 冷缓存安装与所有 Docker 构建当前必失败（见批次 4 遗留项）；`bun.lock` 是共享文件，且会改变国内贡献者的下载源 |
+| daemon 是否容器化 | 需放开 `DAEMON_HOST` 常量或加转发 shim，两者都动 spec §4/§11 的 loopback 不变量；容器内也拿不到宿主 Keychain 与文件系统 |
 
 ## 每批交付要求
 
