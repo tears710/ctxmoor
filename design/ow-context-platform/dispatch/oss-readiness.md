@@ -26,7 +26,7 @@
 | 3 | 文档站去 Starlight 脚手架：安装、daemon、MCP 工具、安全模型、概念 | ✅ 已提交 | `17104a1`；verify 506 pass / 0 fail（5111 expect，50 文件）；biome ci 0 error / 384 文件（58 warning、8 info）；`apps/docs` build 8 页 |
 | 4 | 本地一键起栈：compose 补 postgres/auth/web（server 保留转 cloud profile；daemon 容器化受阻，见遗留项） | ✅ 已提交 | `92c4a9b`；verify 506 pass / 0 fail（5111 expect，50 文件）；biome ci 0 error / 384 文件（58 warning、8 info）；compose 端到端已验证；docs build 8 页 |
 | 5 | 补未测模块测试：citation-feedback、console-snapshot、im-discovery、claim-extractors | ✅ 已提交 | `5532ef4`；verify 566 pass / 0 fail（5296 expect，54 文件）；biome ci 0 error / 388 文件（58 warning、8 info） |
-| 6 | backlog 补 status/evidence 字段；修正 design/README.md §6 过期状态 | ⚪ 待做 | |
+| 6 | backlog 补 status/evidence 字段；修正 design/README.md §6 过期状态 | ✅ 已提交 | `cb37ba3`；verify 566 pass / 0 fail（5296 expect，54 文件）；biome ci 0 error / 388 文件（58 warning、8 info） |
 
 ## 批次遗留项
 
@@ -38,7 +38,7 @@
 - `astro.config.mjs` 未设 `site`，sitemap 集成跳过（公开域名属待裁决项，不擅自填）。
 - 文档站不在 `bun run verify` 内，改页面需另跑 `bun run --cwd apps/docs build`。
 - 文档已如实记录两处代码/配置漂移，修正留给后续批次：`.env.schema` 声明 `CTXMOOR_DAEMON_HOST` / `CTXMOOR_DAEMON_DATABASE_PATH`，但 `loadEnv()` 只读 `CTXMOOR_DAEMON_DB_PATH` 且 host 是常量；`CTXMOOR_CONSOLE_TOKEN` 被解析但无路由消费。
-- 根 README「Every non-NOT_FOUND domain error maps to PRECONDITION_FAILED」只对 `DomainError` 成立，`ContextError` 另有映射表（`apps/daemon/src/routers/errors.ts`）→ 并入批次 6 修正。
+- 根 README「Every non-NOT_FOUND domain error maps to PRECONDITION_FAILED」只对 `DomainError` 成立，`ContextError` 另有映射表（`apps/daemon/src/routers/errors.ts`）→ 已在批次 6（`cb37ba3`）修正。
 
 ### 批次 4（本地 Compose 栈）
 
@@ -60,6 +60,26 @@
 - `/Applications` 无法重定向，桌面客户端部分只断言与宿主无关的结构不变量（provider 顺序、feishu 去重、`installed ⇔ path !== null`、login 恒 unknown）。三个 bundle 用例带 `test.skipIf`，宿主已装同名应用时跳过；本机 `/Applications` 有 DingTalk.app、WeChat.app，无 Feishu/Lark/WXWork，故本批三个用例均实际执行。
 - 测试固化的既有行为（本批不改代码，仅记录以免后续误判为缺陷）：claim-extractors 中 statement 短于 2 字符或谓词长于 40 字符会退化为 `note`，两列表格第二列为「谓词/关系/predicate」时整行按表头跳过；console-snapshot 的 `credentialScope` 取第一个 allowed tool 的 scopes、与 capability 类型无关，stats 分母只含当日 `ok`/`denied` 审计（`error` 不计入）；citation-feedback 的 path/query/note 空串落 null，`agent_id`/`pack_id` 外键由 SQLite 强制，fixture 必须建真实行。
 - 未验证项：无新增未执行验证；上述 `skipIf` 用例在已装 Feishu/Lark/WXWork 的宿主上会跳过。
+
+### 批次 6（backlog 状态字段与过期文档修正）
+
+- 变更文件：`design/ow-context-platform/product-backlog.json`、`design/ow-context-platform/README.md`、`README.md`。无源码、接口、Schema 变化，无新依赖。`design/` 在 `biome.json` 的 `files.includes` 里被 `!design` 排除，故只对根 `README.md` 跑了 `biome check --write`（无 fix）。
+- 45 个故事各加 `status` + `evidence`，顶层加 `statusAsOf`（2026-12-07）与 `statusLegend`。分布：39 `implemented`、4 `partial`（S11/S23/S28/S34）、2 `not_started`（S25/S26）。`status` 只描述代码实现，不描述验收；真机/H1 与浏览器实测仍单独记录。
+- 核对方式：逐故事读源码与测试，不照抄旧 `scopeNotes`。`evidence` 写到文件与行号（行号以 2026-12-07 工作树为准，会随后续改动漂移）。
+- 本批查实并写进 evidence 的代码/文档漂移（**只记录，未改代码**）：
+  - `action_requests` 表（`apps/daemon/src/db/schema.ts:243`）没有 `expires_at` 与内容哈希列，`routers/actions.ts` 只有 `list`/`decide`/`execute`。故 S11/S34 原文的「期限」「内容哈希绑定」「过期拒绝」「actions.get/revoke」未实现 → 两者标 `partial`。
+  - 动作幂等靠状态机守卫（`action-executor.ts:477-494`：`executed` 返回原回执，`unknown`/`failed`/`cancelled`/`executing` 拒绝再派发），不是故事原文的「稳定幂等键」。
+  - `routers/agents.ts` 无 `rotateKey`/`revokeKey`，轮换由 `issueKey` 覆盖 `apiKeyHash` 完成；`agentStatusSchema` 只有 `active`/`paused`（`packages/core/src/schema/agent.ts:12`），无 `revoked` 态。S12A 的 demoBoundary 仍成立，故标 `implemented` 并写明 API 差异。
+  - `GATEWAY_TOOL_NAMES`（`apps/daemon/src/mcp/tools.ts:252`）是 14 个工具，不是 S35A 原文的 9 个；`entity.get`/`timeline.query`/`memory.claim` 未按该命名落地，由 `ontology.*` 与 `context.memory` 承担。
+  - 全仓无 Recipe 实现（`apps/daemon/src`、`packages/core/src` 无 `recipe` 标识符），来源接入走固定适配器 → S25/S26 `not_started`。
+  - 无实体级身份合并/拆分（无 `splitEntity`/`unmerge`/`mergeEntities`）；已有的是 Claim 级 `claims.similar/conflicts/merge`（`claim-service.ts:509`）。`identity.tsx` 实际接 `ontology.*`，不是身份裁决工作流 → S28 `partial`。
+  - `governance.tsx` 的队列读 `console.snapshot.actions` 投影而非 `actions.list`，新鲜度受 snapshot 轮询约束。
+- 控制台接线核实：`apps/web/src/routes/context/` 页面均走 `features/context/daemon-client.ts` 的手写 fetch 封装（`trpcRequest`，非 `@trpc/client`），默认数据源是 live 的 `console.snapshot`；mock 仅在显式 `?mock=` 开关下可达。故 design/README.md 的「六主屏已接真实 tRPC」与「M2/M3 待实施」均已过期，本批改为不写死页面数量的表述（`cookie-bridge.tsx` 属他会话在制品，未纳入断言）。
+- design/README.md §6 修正：步骤 3 改「自动化已验证（m1-smoke.json 12 步全 pass、433 checks / 0 fail），真机 H1 未执行」；步骤 4 改「页面与 C0 已落地，C1 Recipe 未开工」；步骤 5 改「已完成，真机 Keychain 属 H1」；步骤 6 保持「待启动」——`dispatch/` 下确实没有对比度或键盘焦点证据。§1 的「全仓 488 测试通过」改为 566。
+- 根 README 修正批次 3 遗留的错误映射断言：`DomainError` 的十个 `*_NOT_FOUND` → `NOT_FOUND`、`SOURCE_NAME_EXISTS` → `CONFLICT`、其余 → `PRECONDITION_FAILED`（`apps/daemon/src/errors.ts:58`）；`ContextError` 另有映射表（`apps/daemon/src/routers/errors.ts:4`）。`apps/docs` 的 `guides/daemon.md` 与 `reference/security.md` 原本已写对，未改，故本批不需要重跑 docs build。
+- **未做（属待裁决）**：`product-backlog.json` 的 `codebase` 字段仍是 `.`——既过期又含公司用户名，改动属身份脱敏，留给「git 历史与公司邮箱」裁决项一并处理。
+- 未验证项：`dispatch/m1-acceptance.json` 是 2026-12-06 快照（`testsPassed: 406`），本批未重写历史证据，只在 S23 的 evidence 里注明数字未随后续批次更新；H1 真机项、键盘焦点与对比度验证仍未执行。
+- 批次 3 遗留的 env 漂移（`.env.schema` 声明 `CTXMOOR_DAEMON_HOST`/`CTXMOOR_DAEMON_DATABASE_PATH` 但 `loadEnv()` 只读 `CTXMOOR_DAEMON_DB_PATH`、host 是常量；`CTXMOOR_CONSOLE_TOKEN` 被解析但无路由消费）**本批未修**：改 env schema 会触发 varlock codegen 并影响他会话，超出本批「文档状态」范围，仍开放。
 
 ## 待用户裁决（不自动执行）
 
