@@ -24,10 +24,12 @@ import {
 	deleteMemoryPack,
 	deleteSource,
 	deriveClaims,
+	type EvaluationGate,
 	enableMemoryPackFollow,
 	fetchAgents,
 	fetchClaimConflicts,
 	fetchClaims,
+	fetchEvaluationGate,
 	fetchMemoryPacks,
 	fetchMemoryPackVersions,
 	fetchSimilarClaims,
@@ -201,6 +203,8 @@ const LOCAL_ZH = {
 	currentVersion: "当前 v{version}",
 	notPublished: "还没有发布",
 	followEnabled: "自动跟随已启用",
+	gateBlocked: "质量阻断",
+	gateUnverified: "未验证",
 	scopeLabel: "范围：{scopes}",
 	publishNew: "发布新版本",
 	packGrantAria: "授权 {name} 给 Agent",
@@ -378,6 +382,8 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	currentVersion: "Current v{version}",
 	notPublished: "Not published yet",
 	followEnabled: "Auto-follow enabled",
+	gateBlocked: "Quality blocked",
+	gateUnverified: "Unverified",
 	scopeLabel: "Scopes: {scopes}",
 	publishNew: "Publish new version",
 	packGrantAria: "Authorize {name} to an Agent",
@@ -455,6 +461,9 @@ function MemoryKnowledgeScreen() {
 	const [packVersions, setPackVersions] = useState<
 		Record<string, MemoryPackVersionDto[]>
 	>({});
+	const [packGates, setPackGates] = useState<
+		Record<string, EvaluationGate | null>
+	>({});
 	const [claimView, setClaimView] = useState<
 		"candidate" | "approved" | "rejected"
 	>("candidate");
@@ -493,10 +502,23 @@ function MemoryKnowledgeScreen() {
 				const versions = await fetchMemoryPackVersions(pack.id).catch(
 					() => [] as MemoryPackVersionDto[],
 				);
-				return [pack.id, versions] as const;
+				const current = versions.find(
+					(version) => version.id === pack.currentVersionId,
+				);
+				const gate = current
+					? await fetchEvaluationGate(current.id).catch(() => null)
+					: null;
+				return { packId: pack.id, versions, gate };
 			}),
 		);
-		setPackVersions(Object.fromEntries(entries));
+		setPackVersions(
+			Object.fromEntries(
+				entries.map((entry) => [entry.packId, entry.versions]),
+			),
+		);
+		setPackGates(
+			Object.fromEntries(entries.map((entry) => [entry.packId, entry.gate])),
+		);
 	}, []);
 
 	useEffect(refreshSources, [refreshSources]);
@@ -1639,6 +1661,16 @@ function MemoryKnowledgeScreen() {
 														{t("followEnabled")}
 													</StatusPill>
 												) : null}
+												{packGates[pack.id]?.hardBlocked ? (
+													<StatusPill tone="risk">
+														{t("gateBlocked")}
+													</StatusPill>
+												) : packGates[pack.id] &&
+													!packGates[pack.id]?.allowed ? (
+													<StatusPill tone="attention">
+														{t("gateUnverified")}
+													</StatusPill>
+												) : null}
 											</div>
 											<div className="text-muted-foreground text-[11px]">
 												{t("scopeLabel", { scopes: pack.scopes.join(", ") })}
@@ -1683,7 +1715,12 @@ function MemoryKnowledgeScreen() {
 										<Button
 											variant="outline"
 											size="sm"
-											disabled={busy || !packAgent[pack.id] || !current}
+											disabled={
+												busy ||
+												!packAgent[pack.id] ||
+												!current ||
+												packGates[pack.id]?.hardBlocked === true
+											}
 											onClick={() => grantFollowPack(pack)}
 										>
 											{t("grantFollow")}

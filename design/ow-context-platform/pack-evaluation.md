@@ -42,7 +42,7 @@
 
 - `evaluations.gate` 返回 `verdict / allowed / hardBlocked / reasons`。
 - 门禁以**最新一次评测**为准；补跑一次 `pass` 可解除硬阻断。
-- 质量页展示「分发门禁」状态与原因。
+- 质量页展示「分发门禁」状态与原因；任务包列表对 blocked 版本显示「质量阻断」并禁用自动跟随。
 - 启用任务包自动跟随时，当前版本若为 `blocked` 直接拒绝；补跑 `pass` 后放行。
 
 ## 4. 基线对比
