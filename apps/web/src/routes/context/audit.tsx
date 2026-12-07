@@ -21,6 +21,12 @@ import {
 	StatCard,
 } from "@/features/context/ui";
 import { AUDIT_RESULT_META, actorLabel } from "@/features/context/view-models";
+import { type TranslateFn, useT } from "@/lib/i18n";
+
+function auditResultLabel(t: TranslateFn, result: string): string {
+	const meta = AUDIT_RESULT_META[result];
+	return meta ? t(meta.labelKey) : result;
+}
 
 export const Route = createFileRoute("/context/audit")({
 	component: AuditScreen,
@@ -41,6 +47,7 @@ function policySummary(policy: Record<string, unknown>): string {
 }
 
 function AuditScreen() {
+	const t = useT();
 	const { status, snapshot, error, retry } = useSnapshot();
 	const [filter, setFilter] = useState<AuditFilter>("all");
 	const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -223,7 +230,9 @@ function AuditScreen() {
 											<span className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-[10.5px]">
 												{policySummary(event.policy)}
 											</span>
-											<StatusPill tone={result.tone}>{result.label}</StatusPill>
+											<StatusPill tone={result.tone}>
+												{t(result.labelKey)}
+											</StatusPill>
 										</button>
 									</li>
 								);
@@ -250,11 +259,7 @@ function AuditScreen() {
 										["事件", selected.id],
 										["Trace", selected.traceId],
 										["Actor", actorLabel(snapshot, selected.actor).label],
-										[
-											"结果",
-											AUDIT_RESULT_META[selected.result]?.label ??
-												selected.result,
-										],
+										["结果", auditResultLabel(t, selected.result)],
 									].map(([label, value]) => (
 										<div
 											key={label}
@@ -355,7 +360,9 @@ function AuditScreen() {
 											<span className="text-muted-foreground min-w-0 flex-1 truncate font-mono">
 												{policySummary(event.policy)}
 											</span>
-											<StatusPill tone={result.tone}>{result.label}</StatusPill>
+											<StatusPill tone={result.tone}>
+												{t(result.labelKey)}
+											</StatusPill>
 										</div>
 									);
 								})}

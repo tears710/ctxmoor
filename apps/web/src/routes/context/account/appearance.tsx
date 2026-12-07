@@ -17,15 +17,20 @@ import {
 	writeUiPreferences,
 } from "@/features/context/preferences";
 import { PageHeader, Switch } from "@/features/context/ui";
+import { type Locale, useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/account/appearance")({
 	component: AppearanceScreen,
 });
 
 const THEME_OPTIONS = [
-	{ id: "system", label: "跟随系统", swatch: "split" },
-	{ id: "light", label: "浅色", swatch: "light" },
-	{ id: "dark", label: "深色", swatch: "dark" },
+	{
+		id: "system",
+		labelKey: "console.userMenu.themeSystem",
+		swatch: "split",
+	},
+	{ id: "light", labelKey: "console.userMenu.themeLight", swatch: "light" },
+	{ id: "dark", labelKey: "console.userMenu.themeDark", swatch: "dark" },
 ] as const;
 
 const DATE_FORMAT_KEY = "ctxmoor.ui.date-format";
@@ -36,13 +41,19 @@ const DATE_FORMATS = [
 	{ id: "en", label: "Dec 5, 2026" },
 ];
 
-const THEME_LABEL: Record<string, string> = {
-	system: "跟随系统",
-	light: "浅色",
-	dark: "深色",
+const THEME_LABEL: Record<
+	string,
+	| "console.userMenu.themeSystem"
+	| "console.userMenu.themeLight"
+	| "console.userMenu.themeDark"
+> = {
+	system: "console.userMenu.themeSystem",
+	light: "console.userMenu.themeLight",
+	dark: "console.userMenu.themeDark",
 };
 
 function AppearanceScreen() {
+	const { t, locale, setLocale } = useI18n();
 	const { theme, setTheme } = useTheme();
 	const [prefs, setPrefs] = useState(() => readUiPreferences());
 	const [dateFormat, setDateFormat] = useState("iso");
@@ -63,11 +74,11 @@ function AppearanceScreen() {
 		toast.success(
 			key === "compact"
 				? value
-					? "已开启紧凑列表"
-					: "已关闭紧凑列表"
+					? t("console.appearance.toast.compactOn")
+					: t("console.appearance.toast.compactOff")
 				: value
-					? "已开启减少动效"
-					: "已关闭减少动效",
+					? t("console.appearance.toast.motionOn")
+					: t("console.appearance.toast.motionOff"),
 		);
 	};
 
@@ -78,26 +89,28 @@ function AppearanceScreen() {
 		} catch {
 			// Non-persistent browsers still get the toast confirmation.
 		}
-		toast.success("日期格式已保存到本机");
+		toast.success(t("console.appearance.toast.dateSaved"));
 	};
 
 	return (
 		<div className="space-y-4">
 			<PageHeader
-				eyebrow="个人中心 · 偏好"
-				title="外观与语言"
-				description="主题与语言只影响当前账号的界面，不改变团队默认配置。跟随系统会实时响应 macOS / Windows 外观切换。"
+				eyebrow={t("console.appearance.eyebrow")}
+				title={t("console.appearance.title")}
+				description={t("console.appearance.description")}
 				actions={
 					<StatusPill tone="neutral" dot={false}>
-						{THEME_LABEL[theme ?? "system"] ?? "跟随系统"}
+						{t(
+							THEME_LABEL[theme ?? "system"] ?? "console.userMenu.themeSystem",
+						)}
 					</StatusPill>
 				}
 			/>
 
 			<AccountBody>
 				<AccountCard
-					title="主题"
-					description="深色适合长时间审阅；跟随系统会随设备外观自动切换。"
+					title={t("console.appearance.themeTitle")}
+					description={t("console.appearance.themeDescription")}
 				>
 					<div className="theme-options">
 						{THEME_OPTIONS.map((option) => {
@@ -110,7 +123,11 @@ function AppearanceScreen() {
 									data-active={active}
 									onClick={() => {
 										setTheme(option.id);
-										toast.success(`已切换到${option.label}`);
+										toast.success(
+											t("console.appearance.themeSwitched", {
+												theme: t(option.labelKey),
+											}),
+										);
 									}}
 								>
 									<span
@@ -118,7 +135,7 @@ function AppearanceScreen() {
 										aria-hidden="true"
 									/>
 									<span className="theme-label">
-										{option.label}
+										{t(option.labelKey)}
 										<Check className="theme-check size-3.5" />
 									</span>
 								</button>
@@ -128,24 +145,31 @@ function AppearanceScreen() {
 				</AccountCard>
 
 				<AccountCard
-					title="语言与区域"
-					description="界面语言当前仅提供简体中文；English 正在制作中。"
+					title={t("console.appearance.languageTitle")}
+					description={t("console.appearance.languageDescription")}
 				>
 					<div className="acct-grid">
 						<div className="space-y-1.5">
-							<div className="text-muted-foreground text-[11px]">界面语言</div>
+							<div className="text-muted-foreground text-[11px]">
+								{t("console.appearance.languageLabel")}
+							</div>
 							<select
-								defaultValue="zh-CN"
+								value={locale}
+								onChange={(event) => setLocale(event.target.value as Locale)}
 								className="border-input bg-background h-8 w-full rounded-lg border px-2 text-[12px]"
 							>
-								<option value="zh-CN">简体中文</option>
-								<option value="en" disabled>
-									English（规划）
+								<option value="zh-CN">
+									{t("console.appearance.languageChinese")}
+								</option>
+								<option value="en">
+									{t("console.appearance.languageEnglish")}
 								</option>
 							</select>
 						</div>
 						<div className="space-y-1.5">
-							<div className="text-muted-foreground text-[11px]">日期格式</div>
+							<div className="text-muted-foreground text-[11px]">
+								{t("console.appearance.dateLabel")}
+							</div>
 							<select
 								value={dateFormat}
 								onChange={(event) => changeDateFormat(event.target.value)}
@@ -162,26 +186,26 @@ function AppearanceScreen() {
 				</AccountCard>
 
 				<AccountCard
-					title="界面偏好"
-					description="仅保存在本机浏览器，不同步到其他设备。"
+					title={t("console.appearance.prefsTitle")}
+					description={t("console.appearance.prefsDescription")}
 				>
 					<AccountRow
-						title="紧凑列表"
-						subtitle="减少表格与列表的行高，一屏显示更多记录"
+						title={t("console.appearance.compactTitle")}
+						subtitle={t("console.appearance.compactSubtitle")}
 						action={
 							<Switch
-								label="紧凑列表"
+								label={t("console.appearance.compactTitle")}
 								checked={prefs.compact}
 								onChange={(value) => togglePref("compact", value)}
 							/>
 						}
 					/>
 					<AccountRow
-						title="减少动效"
-						subtitle="关闭页面切换与浮层的过渡动画"
+						title={t("console.appearance.reduceTitle")}
+						subtitle={t("console.appearance.reduceSubtitle")}
 						action={
 							<Switch
-								label="减少动效"
+								label={t("console.appearance.reduceTitle")}
 								checked={prefs.reduceMotion}
 								onChange={(value) => togglePref("reduceMotion", value)}
 							/>
@@ -189,18 +213,27 @@ function AppearanceScreen() {
 					/>
 				</AccountCard>
 
-				<AccountCard title="键盘快捷键">
+				<AccountCard title={t("console.appearance.shortcutsTitle")}>
 					<div className="space-y-1">
 						{[
-							{ label: "打开命令面板", keys: ["⌘", "K"] },
-							{ label: "关闭当前浮层", keys: ["Esc"] },
-							{ label: "快捷键帮助", keys: ["⇧", "?"] },
+							{
+								labelKey: "console.appearance.openPalette" as const,
+								keys: ["⌘", "K"],
+							},
+							{
+								labelKey: "console.appearance.closeLayer" as const,
+								keys: ["Esc"],
+							},
+							{
+								labelKey: "console.appearance.shortcutHelp" as const,
+								keys: ["⇧", "?"],
+							},
 						].map((row) => (
 							<div
-								key={row.label}
+								key={row.labelKey}
 								className="border-border flex items-center justify-between border-b py-2 text-[12.5px] last:border-b-0"
 							>
-								<span>{row.label}</span>
+								<span>{t(row.labelKey)}</span>
 								<span className="text-muted-foreground flex items-center gap-1 font-mono text-[11px]">
 									{row.keys.map((key) => (
 										<kbd
@@ -217,15 +250,15 @@ function AppearanceScreen() {
 					<div className="mt-3 flex flex-wrap items-center justify-between gap-2">
 						<span className="text-muted-foreground flex items-center gap-1.5 text-[11.5px]">
 							<Keyboard className="size-3.5" />
-							ctxmoor 控制台 · M1 · 本机 daemon
+							{t("console.appearance.shortcutsFooter")}
 						</span>
 						<Button
 							variant="ghost"
 							size="sm"
-							onClick={() => toast.info("更新日志将在 M2 随部署包发布")}
+							onClick={() => toast.info(t("console.appearance.changelogNote"))}
 						>
 							<History className="size-3.5" />
-							查看更新日志
+							{t("console.appearance.viewChangelog")}
 						</Button>
 					</div>
 				</AccountCard>

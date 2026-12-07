@@ -27,6 +27,7 @@ import {
 import { FormError, Modal } from "@/features/context/dialog";
 import { PageHeader, ScreenSkeleton } from "@/features/context/ui";
 import { authClient } from "@/lib/auth-client";
+import { useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/account/security")({
 	component: SecurityScreen,
@@ -81,6 +82,7 @@ function SessionIcon({ userAgent }: { userAgent?: string | null }) {
 }
 
 function SecurityScreen() {
+	const t = useT();
 	const { data, isPending } = authClient.useSession();
 	const user = data?.user;
 	const currentToken = data?.session.token;
@@ -451,6 +453,7 @@ function SecurityScreen() {
 									icon={<SessionIcon userAgent={row.userAgent} />}
 									title={describeAgent(row.userAgent)}
 									subtitle={`${row.ipAddress || "本机"} · 活跃于 ${relativeTime(
+										t,
 										new Date(row.updatedAt).getTime(),
 									)} · 创建于 ${formatDay(row.createdAt)}`}
 									badge={

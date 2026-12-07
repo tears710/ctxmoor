@@ -32,6 +32,7 @@ import {
 	PACK_STATUS_TONE,
 	RISK_META,
 } from "@/features/context/view-models";
+import { useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/")({
 	component: CockpitScreen,
@@ -82,6 +83,7 @@ function taskGroupKey(policy: Record<string, unknown>): string {
 }
 
 function CockpitScreen() {
+	const t = useT();
 	const { status, snapshot, error, retry } = useSnapshot();
 	const { source } = useSnapshotSource();
 	const [scanning, setScanning] = useState(false);
@@ -279,7 +281,7 @@ function CockpitScreen() {
 										key={action.id}
 										className="flex flex-wrap items-center gap-3 py-2.5 first:pt-0 last:pb-0"
 									>
-										<StatusPill tone={risk.tone}>{risk.label}</StatusPill>
+										<StatusPill tone={risk.tone}>{t(risk.labelKey)}</StatusPill>
 										<div className="min-w-0 flex-1">
 											<div className="font-mono text-[11.5px]">
 												{action.actionType}

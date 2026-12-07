@@ -4,6 +4,8 @@ import { cn } from "@ctxmoor/ui/lib/utils";
 import { AlertTriangle, Inbox, RefreshCw } from "lucide-react";
 import type * as React from "react";
 
+import { useT } from "@/lib/i18n";
+
 const TONE_DOT: Record<string, string> = {
 	violet: "bg-violet-500",
 	cyan: "bg-cyan-500",
@@ -206,6 +208,7 @@ export function ScreenError({
 	onRetry?: () => void;
 	className?: string;
 }) {
+	const t = useT();
 	return (
 		<div
 			className={cn(
@@ -216,18 +219,20 @@ export function ScreenError({
 			<div className="flex size-10 items-center justify-center rounded-lg border border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400">
 				<AlertTriangle className="size-5" />
 			</div>
-			<h2 className="text-[15px] font-medium">本地服务暂时不可用</h2>
+			<h2 className="text-[15px] font-medium">
+				{t("console.ui.serviceUnavailable")}
+			</h2>
 			<p className="text-muted-foreground max-w-md text-[13px] leading-5">
 				{error.message}
 			</p>
 			{onRetry ? (
 				<Button variant="outline" size="sm" onClick={onRetry}>
 					<RefreshCw className="size-3.5" />
-					重试
+					{t("common.retry")}
 				</Button>
 			) : null}
 			<p className="text-muted-foreground mt-1 text-[11px]">
-				控制台只连接本机 daemon，错误详情不会上传。
+				{t("console.ui.errorNote")}
 			</p>
 		</div>
 	);

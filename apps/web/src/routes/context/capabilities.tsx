@@ -44,6 +44,7 @@ import {
 	MODE_META,
 	primaryPackId,
 } from "@/features/context/view-models";
+import { useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/capabilities")({
 	component: CapabilitiesScreen,
@@ -110,6 +111,7 @@ interface GrantDialogState {
 }
 
 function CapabilitiesScreen() {
+	const t = useT();
 	const { status, snapshot, error, retry } = useSnapshot();
 	const [selectedId, setSelectedId] = useState<string>("");
 	const [capabilityQuery, setCapabilityQuery] = useState("");
@@ -339,7 +341,7 @@ function CapabilitiesScreen() {
 		);
 	}
 
-	const items = buildRegistryItems(snapshot);
+	const items = buildRegistryItems(snapshot, t);
 	if (items.length === 0) {
 		return (
 			<div className="space-y-6">
@@ -382,8 +384,8 @@ function CapabilitiesScreen() {
 		filteredItems[0] ??
 		null;
 	const meta = selected ? snapshot.capabilityMeta[selected.id] : undefined;
-	const matrix = buildMatrix(snapshot);
-	const brokerCredentials = buildBrokerCredentials(snapshot);
+	const matrix = buildMatrix(snapshot, t);
+	const brokerCredentials = buildBrokerCredentials(snapshot, t);
 	const selectedGrants = snapshot.grants.filter(
 		(grant) => grant.capabilityId === selected?.id && grant.mode !== "deny",
 	);
@@ -392,7 +394,7 @@ function CapabilitiesScreen() {
 	];
 	const meetingPreview = snapshot.packPreviews[primaryPackId(snapshot)];
 	const activeGrantView = meetingPreview
-		? computeEffectiveGrantView(meetingPreview.grantInput)
+		? computeEffectiveGrantView(meetingPreview.grantInput, t)
 		: null;
 	const recentAudit = snapshot.audit
 		.filter(
@@ -531,7 +533,9 @@ function CapabilitiesScreen() {
 													.map(([key, value]) => `${key}=${String(value)}`)
 													.join(" ")}
 											</code>
-											<StatusPill tone={result.tone}>{result.label}</StatusPill>
+											<StatusPill tone={result.tone}>
+												{t(result.labelKey)}
+											</StatusPill>
 										</li>
 									);
 								})
@@ -609,7 +613,7 @@ function CapabilitiesScreen() {
 												return (
 													<StatusPill key={grant.id} tone={mode.tone}>
 														{agent ? agentInitial(agent.name) : "?"} ·{" "}
-														{mode.label}
+														{t(mode.labelKey)}
 													</StatusPill>
 												);
 											})
@@ -671,7 +675,7 @@ function CapabilitiesScreen() {
 										<span className="text-muted-foreground w-20 shrink-0 truncate text-[10.5px]">
 											{agent?.name ?? grant.agentId}
 										</span>
-										<StatusPill tone={mode.tone}>{mode.label}</StatusPill>
+										<StatusPill tone={mode.tone}>{t(mode.labelKey)}</StatusPill>
 										<StatusPill tone={expired ? "attention" : "neutral"}>
 											{grant.expiresAt ? shortTime(grant.expiresAt) : "永久"}
 										</StatusPill>
@@ -821,7 +825,7 @@ function CapabilitiesScreen() {
 													: "text-muted-foreground hover:text-foreground border-border/50 rounded-lg border px-2.5 py-1 text-[11px]"
 											}
 										>
-											{MODE_META[option.value].label}
+											{t(MODE_META[option.value].labelKey)}
 										</button>
 									);
 								})}

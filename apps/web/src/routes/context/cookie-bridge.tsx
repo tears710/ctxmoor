@@ -10,6 +10,7 @@ import {
 } from "@/features/context/daemon-client";
 import { SourceBrowser, splitScopes } from "@/features/context/source-browser";
 import { PageHeader, Panel } from "@/features/context/ui";
+import { useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/cookie-bridge")({
 	component: CookieBridgeScreen,
@@ -26,6 +27,7 @@ function slugScope(host: string): string {
 }
 
 function CookieBridgeScreen() {
+	const t = useT();
 	const [name, setName] = useState("");
 	const [url, setUrl] = useState("");
 	const [scopes, setScopes] = useState("source:http:crm");
@@ -50,11 +52,11 @@ function CookieBridgeScreen() {
 	const addCookie = async () => {
 		const scopeList = splitScopes(scopes);
 		if (!name.trim() || !url.trim() || !cookieText.trim()) {
-			setActionError("Cookie 来源需要名称、URL 和 Cookie 内容。");
+			setActionError(t("console.cookieBridge.errors.fields"));
 			return;
 		}
 		if (scopeList.length === 0) {
-			setActionError("至少需要一个 scope。");
+			setActionError(t("console.cookieBridge.errors.scope"));
 			return;
 		}
 		setBusy(true);
@@ -82,9 +84,9 @@ function CookieBridgeScreen() {
 		<div className="space-y-5">
 			<PageHeader
 				tone="amber"
-				eyebrow="接入 · Cookie 桥接"
-				title="Cookie 桥接"
-				description="用浏览器导出的 Cookie 读取没有 API 的外部系统。Cookie 只写入系统钥匙串；URL 先经 daemon 校验，不允许指向内网或文件协议。"
+				eyebrow={t("console.cookieBridge.eyebrow")}
+				title={t("console.cookieBridge.title")}
+				description={t("console.cookieBridge.description")}
 				actions={
 					<Button
 						variant="outline"
@@ -93,7 +95,7 @@ function CookieBridgeScreen() {
 						onClick={() => setVersion((current) => current + 1)}
 					>
 						<RefreshCw className="size-3.5" />
-						刷新
+						{t("common.refresh")}
 					</Button>
 				}
 			/>
@@ -101,22 +103,26 @@ function CookieBridgeScreen() {
 			<div className="glass-panel text-muted-foreground flex items-start gap-2 rounded-lg p-3 text-[12px] leading-5">
 				<ShieldCheck className="mt-0.5 size-4 shrink-0 text-amber-500" />
 				<span>
-					粘贴 URL 后自动生成来源名与 scope，只需再粘贴一次浏览器导出的
-					Cookie。支持 JSON、Netscape 与 <code>a=b; c=d</code> 三种格式；Cookie
-					值不落库、不回显、不进日志。浏览器登录态不会被自动解密。
+					{t("console.cookieBridge.introBefore")}
+					<code>a=b; c=d</code>
+					{t("console.cookieBridge.introAfter")}
 				</span>
 			</div>
 
 			<Panel
 				kicker="Cookie bridge"
-				title="接入 Cookie 外部系统"
-				description="填写目标 URL、scope 与 Cookie；daemon 会用该 Cookie 发起一次同步验证。"
-				badge={<StatusPill tone="attention">需 Cookie</StatusPill>}
+				title={t("console.cookieBridge.panelTitle")}
+				description={t("console.cookieBridge.panelDescription")}
+				badge={
+					<StatusPill tone="attention">
+						{t("console.cookieBridge.badge")}
+					</StatusPill>
+				}
 			>
 				<div className="grid gap-2.5 md:grid-cols-3">
 					<input
 						className="glass-row w-full rounded-lg px-3 py-2 text-[12px]"
-						placeholder="来源名称，例如 crm-portal"
+						placeholder={t("console.cookieBridge.namePlaceholder")}
 						value={name}
 						onChange={(event) => setName(event.target.value)}
 					/>
@@ -128,7 +134,7 @@ function CookieBridgeScreen() {
 					/>
 					<input
 						className="glass-row w-full rounded-lg px-3 py-2 font-mono text-[11.5px]"
-						placeholder="scope：source:http:crm"
+						placeholder={t("console.cookieBridge.scopePlaceholder")}
 						value={scopes}
 						onChange={(event) => {
 							setScopesTouched(true);
@@ -145,10 +151,12 @@ function CookieBridgeScreen() {
 				<div className="mt-2.5 flex flex-wrap items-center gap-2">
 					<Button size="sm" disabled={busy} onClick={() => void addCookie()}>
 						<Globe className="size-3.5" />
-						{busy ? "接入并同步中…" : "接入并同步"}
+						{busy
+							? t("console.cookieBridge.connecting")
+							: t("console.cookieBridge.connect")}
 					</Button>
 					<span className="text-muted-foreground text-[11px]">
-						Cookie 越权访问请确保目标系统已授权
+						{t("console.cookieBridge.connectNote")}
 					</span>
 				</div>
 				{actionError ? (
@@ -158,36 +166,56 @@ function CookieBridgeScreen() {
 
 			<Panel
 				kicker="Boundary"
-				title="抓取边界"
-				description="Cookie 桥接不是浏览器自动化；只做受控的文本抓取，默认拒绝越界目标。"
-				badge={<StatusPill tone="risk">默认拒绝</StatusPill>}
+				title={t("console.cookieBridge.boundaryTitle")}
+				description={t("console.cookieBridge.boundaryDescription")}
+				badge={
+					<StatusPill tone="risk">
+						{t("console.cookieBridge.boundaryBadge")}
+					</StatusPill>
+				}
 			>
 				<div className="grid gap-1.5 text-[11.5px] sm:grid-cols-2">
 					<div className="flex items-center justify-between gap-2">
-						<span className="text-muted-foreground">URL 校验</span>
-						<span className="font-mono text-[10.5px]">拒绝内网 / file: / 跨域重定向</span>
+						<span className="text-muted-foreground">
+							{t("console.cookieBridge.urlCheck")}
+						</span>
+						<span className="font-mono text-[10.5px]">
+							{t("console.cookieBridge.urlCheckValue")}
+						</span>
 					</div>
 					<div className="flex items-center justify-between gap-2">
-						<span className="text-muted-foreground">内容类型</span>
-						<span className="font-mono text-[10.5px]">仅文本 · 不执行 JS</span>
+						<span className="text-muted-foreground">
+							{t("console.cookieBridge.contentType")}
+						</span>
+						<span className="font-mono text-[10.5px]">
+							{t("console.cookieBridge.contentTypeValue")}
+						</span>
 					</div>
 					<div className="flex items-center justify-between gap-2">
-						<span className="text-muted-foreground">大小上限</span>
-						<span className="font-mono text-[10.5px]">单篇截断 200k</span>
+						<span className="text-muted-foreground">
+							{t("console.cookieBridge.sizeLimit")}
+						</span>
+						<span className="font-mono text-[10.5px]">
+							{t("console.cookieBridge.sizeLimitValue")}
+						</span>
 					</div>
 					<div className="flex items-center justify-between gap-2">
-						<span className="text-muted-foreground">凭据存储</span>
-						<span className="font-mono text-[10.5px]">Keychain · 代号入 daemon</span>
+						<span className="text-muted-foreground">
+							{t("console.cookieBridge.credentialStore")}
+						</span>
+						<span className="font-mono text-[10.5px]">
+							{t("console.cookieBridge.credentialStoreValue")}
+						</span>
 					</div>
 				</div>
 			</Panel>
 
 			<SourceBrowser
 				kind="cookie_http"
-				title="已接入的 Cookie 外部系统"
-				description="同步受网址校验和登录态有效期限制；暂停后临时授权不会再拿到这个来源的新文件。"
-				emptyTitle="还没有 Cookie 桥接"
-				emptyDescription="在上方填入目标 URL、scope 与浏览器导出的 Cookie 后接入。"
+				title={t("console.cookieBridge.sourceTitle")}
+				description={t("console.cookieBridge.sourceDescription")}
+				emptyTitle={t("console.cookieBridge.sourceEmptyTitle")}
+				emptyDescription={t("console.cookieBridge.sourceEmptyDescription")}
 				refreshToken={version}
 			/>
 		</div>

@@ -23,6 +23,7 @@ import {
 	ScreenError,
 	ScreenSkeleton,
 } from "@/features/context/ui";
+import { type TranslationKey, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/knowledge-bases")({
 	component: KnowledgeBasesScreen,
@@ -37,13 +38,22 @@ const PROVIDER_ORDER: KnowledgeProvider[] = [
 	"ima",
 ];
 
-const PROVIDER_HINT: Record<KnowledgeProvider, string> = {
-	obsidian: "选择本地 vault 目录，读取 .md / .txt",
-	dingtalk_doc: "输入钉钉知识库 workspaceId；正文走本机 dws 登录态",
-	feishu_doc: "输入飞书 wiki spaceId；正文走本机 lark-cli 登录态",
-	qmind: "配置 QMind MCP 桥后可读取笔记本来源",
-	bailian: "按查询词拉取已发布检索服务的知识切片",
-	ima: "选择 ima 导出目录，读取 Markdown / 文本",
+const PROVIDER_LABEL_KEY: Record<KnowledgeProvider, TranslationKey> = {
+	obsidian: "console.knowledgeBases.providers.obsidian",
+	dingtalk_doc: "console.knowledgeBases.providers.dingtalk",
+	feishu_doc: "console.knowledgeBases.providers.feishu",
+	qmind: "console.knowledgeBases.providers.qmind",
+	bailian: "console.knowledgeBases.providers.bailian",
+	ima: "console.knowledgeBases.providers.ima",
+};
+
+const PROVIDER_HINT: Record<KnowledgeProvider, TranslationKey> = {
+	obsidian: "console.knowledgeBases.hints.obsidian",
+	dingtalk_doc: "console.knowledgeBases.hints.dingtalk",
+	feishu_doc: "console.knowledgeBases.hints.feishu",
+	qmind: "console.knowledgeBases.hints.qmind",
+	bailian: "console.knowledgeBases.hints.bailian",
+	ima: "console.knowledgeBases.hints.ima",
 };
 
 function slug(value: string): string {
@@ -55,6 +65,7 @@ function slug(value: string): string {
 }
 
 function KnowledgeBasesScreen() {
+	const t = useT();
 	const [providers, setProviders] = useState<KnowledgeProviderStatus[] | null>(
 		null,
 	);
@@ -138,7 +149,11 @@ function KnowledgeBasesScreen() {
 			});
 			const report = await syncSource(created.id);
 			setMessage(
-				`已接入「${created.name}」，收录 ${report.documents} 个文件，错过多余 ${report.removed} 个。`,
+				t("console.knowledgeBases.created", {
+					name: created.name,
+					docs: report.documents,
+					removed: report.removed,
+				}),
 			);
 			await load();
 		} catch (cause) {
@@ -172,22 +187,26 @@ function KnowledgeBasesScreen() {
 		<div className="space-y-5">
 			<PageHeader
 				tone="violet"
-				eyebrow="接入 · 知识库"
-				title="知识库接入"
-				description="一次性接好六类知识库：本地目录、钉钉/飞书文档、QMind、百炼与 ima。正文仍先加密再入库，只读取你授权的范围。"
+				eyebrow={t("console.knowledgeBases.eyebrow")}
+				title={t("console.knowledgeBases.title")}
+				description={t("console.knowledgeBases.description")}
 				actions={
 					<Button variant="outline" size="sm" onClick={() => void load()}>
 						<RefreshCw className="size-3.5" />
-						重新检测
+						{t("console.knowledgeBases.redetect")}
 					</Button>
 				}
 			/>
 
 			<Panel
 				kicker="Providers"
-				title="选择知识库来源"
-				description="状态来自本机真实检测；未就绪的项会在卡片上给出下一步。"
-				badge={<StatusPill tone="healthy">本地优先</StatusPill>}
+				title={t("console.knowledgeBases.providersTitle")}
+				description={t("console.knowledgeBases.providersDescription")}
+				badge={
+					<StatusPill tone="healthy">
+						{t("console.knowledgeBases.localFirst")}
+					</StatusPill>
+				}
 			>
 				<div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
 					{PROVIDER_ORDER.map((provider) => {
@@ -212,14 +231,16 @@ function KnowledgeBasesScreen() {
 								<div className="flex items-center justify-between gap-2">
 									<span className="flex items-center gap-2 text-[13px] font-medium">
 										<BookOpen className="size-4" />
-										{entry.label}
+										{t(PROVIDER_LABEL_KEY[provider])}
 									</span>
 									<StatusPill tone={entry.ready ? "healthy" : "attention"}>
-										{entry.ready ? "就绪" : "待配置"}
+										{entry.ready
+											? t("console.knowledgeBases.ready")
+											: t("console.knowledgeBases.needsSetup")}
 									</StatusPill>
 								</div>
 								<p className="text-muted-foreground mt-1 text-[11.5px]">
-									{PROVIDER_HINT[provider]}
+									{t(PROVIDER_HINT[provider])}
 								</p>
 								<p className="text-muted-foreground mt-1 text-[11px]">
 									{entry.detail}
@@ -232,29 +253,39 @@ function KnowledgeBasesScreen() {
 
 			<Panel
 				kicker="Configure"
-				title={`接入 ${status?.label ?? selected}`}
+				title={t("console.knowledgeBases.configureTitle", {
+					name: t(PROVIDER_LABEL_KEY[selected]),
+				})}
 				description={
 					status?.ready
-						? "填写范围后保存并同步；正文只读，不会修改源端内容。"
-						: `当前未就绪：${status?.detail ?? ""}`
+						? t("console.knowledgeBases.configureReady")
+						: t("console.knowledgeBases.configureBlocked", {
+								detail: status?.detail ?? "",
+							})
 				}
 				badge={
 					<StatusPill tone={status?.ready ? "healthy" : "attention"}>
-						{status?.ready ? "可以接入" : "先完成准备"}
+						{status?.ready
+							? t("console.knowledgeBases.canConnect")
+							: t("console.knowledgeBases.prepareFirst")}
 					</StatusPill>
 				}
 			>
 				<div className="grid gap-3 sm:grid-cols-2">
 					<div className="space-y-1 text-[12px]">
-						<span className="text-muted-foreground">接入名称</span>
+						<span className="text-muted-foreground">
+							{t("console.knowledgeBases.name")}
+						</span>
 						<Input
 							value={name}
 							onChange={(event) => setName(event.target.value)}
-							placeholder="例如：Obsidian 工作笔记"
+							placeholder={t("console.knowledgeBases.namePlaceholder")}
 						/>
 					</div>
 					<div className="space-y-1 text-[12px]">
-						<span className="text-muted-foreground">最多收录文件数</span>
+						<span className="text-muted-foreground">
+							{t("console.knowledgeBases.maxDocs")}
+						</span>
 						<Input
 							value={maxDocs}
 							onChange={(event) => setMaxDocs(event.target.value)}
@@ -265,7 +296,9 @@ function KnowledgeBasesScreen() {
 					{needsPath ? (
 						<div className="space-y-1 text-[12px] sm:col-span-2">
 							<span className="text-muted-foreground">
-								{selected === "obsidian" ? "Vault 目录" : "ima 导出目录"}
+								{selected === "obsidian"
+									? t("console.knowledgeBases.vaultPath")
+									: t("console.knowledgeBases.imaPath")}
 							</span>
 							<Input
 								value={path}
@@ -277,19 +310,21 @@ function KnowledgeBasesScreen() {
 					{needsSpace ? (
 						<div className="space-y-1 text-[12px]">
 							<span className="text-muted-foreground">
-								{isBailian ? "业务空间 workspaceId" : "知识库 workspaceId"}
+								{isBailian
+									? t("console.knowledgeBases.bailianWorkspace")
+									: t("console.knowledgeBases.workspaceId")}
 							</span>
 							<Input
 								value={workspaceId}
 								onChange={(event) => setWorkspaceId(event.target.value)}
-								placeholder="workspace id"
+								placeholder={t("console.knowledgeBases.workspaceIdHint")}
 							/>
 						</div>
 					) : null}
 					{needsSpace ? (
 						<div className="space-y-1 text-[12px]">
 							<span className="text-muted-foreground">
-								目录 / 父节点（可选）
+								{t("console.knowledgeBases.folder")}
 							</span>
 							<Input
 								value={folderId}
@@ -301,7 +336,9 @@ function KnowledgeBasesScreen() {
 					{isBailian ? (
 						<>
 							<div className="space-y-1 text-[12px]">
-								<span className="text-muted-foreground">检索服务 agentId</span>
+								<span className="text-muted-foreground">
+									{t("console.knowledgeBases.agentId")}
+								</span>
 								<Input
 									value={agentId}
 									onChange={(event) => setAgentId(event.target.value)}
@@ -310,7 +347,7 @@ function KnowledgeBasesScreen() {
 							</div>
 							<div className="space-y-1 text-[12px]">
 								<span className="text-muted-foreground">
-									API Key 环境变量名
+									{t("console.knowledgeBases.apiKeyEnv")}
 								</span>
 								<Input
 									value={apiKeyEnv}
@@ -320,17 +357,19 @@ function KnowledgeBasesScreen() {
 							</div>
 							<div className="space-y-1 text-[12px] sm:col-span-2">
 								<span className="text-muted-foreground">
-									检索查询词（每行一个，最多 20 个）
+									{t("console.knowledgeBases.queries")}
 								</span>
 								<textarea
 									value={queries}
 									onChange={(event) => setQueries(event.target.value)}
 									className="border-input bg-background min-h-20 w-full rounded-md border px-3 py-2 text-[12px]"
-									placeholder={"部署方式\n权限边界"}
+									placeholder={t("console.knowledgeBases.queriesPlaceholder")}
 								/>
 							</div>
 							<div className="space-y-1 text-[12px] sm:col-span-2">
-								<span className="text-muted-foreground">Endpoint（可选）</span>
+								<span className="text-muted-foreground">
+									{t("console.knowledgeBases.endpoint")}
+								</span>
 								<Input
 									value={endpoint}
 									onChange={(event) => setEndpoint(event.target.value)}
@@ -342,15 +381,21 @@ function KnowledgeBasesScreen() {
 					{isQmind ? (
 						<>
 							<div className="space-y-1 text-[12px]">
-								<span className="text-muted-foreground">MCP 可执行文件</span>
+								<span className="text-muted-foreground">
+									{t("console.knowledgeBases.mcpCommand")}
+								</span>
 								<Input
 									value={command}
 									onChange={(event) => setCommand(event.target.value)}
-									placeholder="留空读取 CTXMOOR_QMIND_MCP"
+									placeholder={t(
+										"console.knowledgeBases.mcpCommandPlaceholder",
+									)}
 								/>
 							</div>
 							<div className="space-y-1 text-[12px]">
-								<span className="text-muted-foreground">笔记本 ID（可选）</span>
+								<span className="text-muted-foreground">
+									{t("console.knowledgeBases.notebookId")}
+								</span>
 								<Input
 									value={notebookId}
 									onChange={(event) => setNotebookId(event.target.value)}
@@ -373,7 +418,9 @@ function KnowledgeBasesScreen() {
 						onClick={() => void create()}
 					>
 						<Database className="size-3.5" />
-						{busy ? "接入并同步中…" : "保存并同步"}
+						{busy
+							? t("console.knowledgeBases.saving")
+							: t("console.knowledgeBases.saveSync")}
 					</Button>
 					{message ? (
 						<span className="text-[12px] text-emerald-600 dark:text-emerald-300">
@@ -390,13 +437,13 @@ function KnowledgeBasesScreen() {
 
 			<Panel
 				kicker="Sources"
-				title="已接入的知识库"
-				description="同步会为每个文件生成加密版本；再次同步只追加变化。"
+				title={t("console.knowledgeBases.listTitle")}
+				description={t("console.knowledgeBases.listDescription")}
 				badge={<StatusPill tone="neutral">{sources.length} 个</StatusPill>}
 			>
 				{sources.length === 0 ? (
 					<p className="text-muted-foreground text-[12px]">
-						还没有知识库来源。选择上方任一平台接入。
+						{t("console.knowledgeBases.empty")}
 					</p>
 				) : (
 					<div className="divide-border divide-y">
@@ -408,8 +455,12 @@ function KnowledgeBasesScreen() {
 								<div className="min-w-0">
 									<p className="truncate font-medium">{source.name}</p>
 									<p className="text-muted-foreground truncate">
-										{String(source.configSummary.provider ?? source.kind)} ·{" "}
-										{source.documentCount} 个文件
+										{t("console.knowledgeBases.sourceMeta", {
+											provider: String(
+												source.configSummary.provider ?? source.kind,
+											),
+											count: source.documentCount,
+										})}
 									</p>
 								</div>
 								<div className="flex shrink-0 items-center gap-1.5">
@@ -432,7 +483,7 @@ function KnowledgeBasesScreen() {
 											void runRow(source.id, () => syncSource(source.id))
 										}
 									>
-										重新同步
+										{t("console.knowledgeBases.resync")}
 									</Button>
 									<Button
 										variant="ghost"
@@ -446,7 +497,9 @@ function KnowledgeBasesScreen() {
 											)
 										}
 									>
-										{source.status === "paused" ? "恢复" : "暂停"}
+										{source.status === "paused"
+											? t("console.knowledgeBases.resume")
+											: t("console.knowledgeBases.pause")}
 									</Button>
 									<Button
 										variant="ghost"
@@ -455,7 +508,9 @@ function KnowledgeBasesScreen() {
 										onClick={() => {
 											if (
 												!window.confirm(
-													`移除「${source.name}」？会进入隔离区。`,
+													t("console.knowledgeBases.confirmRemove", {
+														name: source.name,
+													}),
 												)
 											) {
 												return;
@@ -463,7 +518,7 @@ function KnowledgeBasesScreen() {
 											void runRow(source.id, () => deleteSource(source.id));
 										}}
 									>
-										移除
+										{t("console.knowledgeBases.remove")}
 									</Button>
 								</div>
 							</div>

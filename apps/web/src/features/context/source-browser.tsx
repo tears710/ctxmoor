@@ -3,6 +3,8 @@ import { StatusPill } from "@ctxmoor/ui/components/status-pill";
 import { FileText, Pause, Play, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import { useT } from "@/lib/i18n";
+
 import {
 	fetchSourceDocuments,
 	fetchSources,
@@ -71,6 +73,7 @@ export function SourceBrowser({
 	emptyDescription: string;
 	refreshToken?: number;
 }) {
+	const t = useT();
 	const [sources, setSources] = useState<SourceDto[] | null>(null);
 	const [error, setError] = useState<Error | null>(null);
 	const [busy, setBusy] = useState<string | null>(null);
@@ -137,7 +140,7 @@ export function SourceBrowser({
 				description={description}
 				badge={
 					<StatusPill tone={list.length > 0 ? "healthy" : "neutral"}>
-						{list.length} 个来源
+						{t("console.sourceBrowser.count", { count: list.length })}
 					</StatusPill>
 				}
 				action={
@@ -148,7 +151,7 @@ export function SourceBrowser({
 						onClick={() => void load()}
 					>
 						<RefreshCw className="size-3" />
-						刷新
+						{t("common.refresh")}
 					</Button>
 				}
 			>
@@ -163,12 +166,22 @@ export function SourceBrowser({
 						<table className="w-full border-collapse text-left text-[11.5px]">
 							<thead>
 								<tr className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
-									<th className="pb-2 font-medium">来源</th>
+									<th className="pb-2 font-medium">
+										{t("console.sourceBrowser.columns.source")}
+									</th>
 									<th className="pb-2 font-medium">Scope</th>
-									<th className="pb-2 font-medium">文档</th>
-									<th className="pb-2 font-medium">最近同步</th>
-									<th className="pb-2 font-medium">状态</th>
-									<th className="pb-2 text-right font-medium">操作</th>
+									<th className="pb-2 font-medium">
+										{t("console.sourceBrowser.columns.documents")}
+									</th>
+									<th className="pb-2 font-medium">
+										{t("console.sourceBrowser.columns.lastSync")}
+									</th>
+									<th className="pb-2 font-medium">
+										{t("console.sourceBrowser.columns.status")}
+									</th>
+									<th className="pb-2 text-right font-medium">
+										{t("console.sourceBrowser.columns.actions")}
+									</th>
 								</tr>
 							</thead>
 							<tbody className="divide-border/50 divide-y">
@@ -214,10 +227,10 @@ export function SourceBrowser({
 												}
 											>
 												{source.status === "active"
-													? "同步中"
+													? t("console.sourceBrowser.status.active")
 													: source.status === "error"
-														? "同步失败"
-														: "已暂停"}
+														? t("console.sourceBrowser.status.error")
+														: t("console.sourceBrowser.status.paused")}
 											</StatusPill>
 										</td>
 										<td className="py-2 text-right">
@@ -233,7 +246,9 @@ export function SourceBrowser({
 													}
 												>
 													<RefreshCw className="size-3" />
-													{busy === `sync-${source.id}` ? "同步中…" : "同步"}
+													{busy === `sync-${source.id}`
+															? t("common.syncing")
+															: t("console.sourceBrowser.sync")}
 												</Button>
 												<Button
 													variant="ghost"
@@ -252,7 +267,9 @@ export function SourceBrowser({
 													) : (
 														<Play className="size-3" />
 													)}
-													{source.status === "active" ? "暂停" : "恢复"}
+													{source.status === "active"
+															? t("common.pause")
+															: t("common.resume")}
 												</Button>
 											</div>
 										</td>
@@ -267,10 +284,14 @@ export function SourceBrowser({
 			{selected ? (
 				<Panel
 					kicker="Documents"
-					title="来源文档"
-					description="正文仅在控制台本地展开；MCP 侧只按 lease scope 返回实体与证据引用。"
+					title={t("console.sourceBrowser.documentsTitle")}
+					description={t("console.sourceBrowser.documentsDescription")}
 					badge={
-						<StatusPill tone="violet">{documents?.length ?? 0} 篇</StatusPill>
+						<StatusPill tone="violet">
+							{t("console.sourceBrowser.documentCount", {
+								count: documents?.length ?? 0,
+							})}
+						</StatusPill>
 					}
 					action={
 						<Button
@@ -281,15 +302,17 @@ export function SourceBrowser({
 								setDocuments(null);
 							}}
 						>
-							收起
+							{t("console.sourceBrowser.collapse")}
 						</Button>
 					}
 				>
 					{documents === null ? (
-						<p className="text-muted-foreground text-[12px]">加载中…</p>
+						<p className="text-muted-foreground text-[12px]">
+							{t("common.loading")}
+						</p>
 					) : documents.length === 0 ? (
 						<p className="text-muted-foreground text-[12px]">
-							该来源还没有文档；先执行同步。
+							{t("console.sourceBrowser.emptyDocuments")}
 						</p>
 					) : (
 						<ul className="divide-border/50 divide-y">
@@ -306,7 +329,8 @@ export function SourceBrowser({
 											</span>
 										</summary>
 										<pre className="glass-row mt-2 max-h-56 overflow-auto rounded-lg p-2.5 font-mono text-[10.5px] leading-relaxed whitespace-pre-wrap">
-											{document.content || "（空内容）"}
+											{document.content ||
+												t("console.sourceBrowser.emptyContent")}
 										</pre>
 									</details>
 								</li>

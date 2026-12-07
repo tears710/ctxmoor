@@ -47,6 +47,7 @@ import {
 	MODE_META,
 	PACK_STATUS_TONE,
 } from "@/features/context/view-models";
+import { useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/packs")({
 	validateSearch: (search: Record<string, unknown>): { new?: boolean } => {
@@ -165,6 +166,7 @@ function blankPackForm(): PackFormState {
 }
 
 function PacksScreen() {
+	const t = useT();
 	const { status, snapshot, error, retry } = useSnapshot();
 	const search = Route.useSearch();
 	const [selectedId, setSelectedId] = useState<string>("");
@@ -606,7 +608,7 @@ function PacksScreen() {
 	}
 	const preview = snapshot.packPreviews[selected.id];
 	const grantView = preview
-		? computeEffectiveGrantView(preview.grantInput)
+		? computeEffectiveGrantView(preview.grantInput, t)
 		: null;
 	const activeCount = snapshot.packs.filter(
 		(p) => p.status === "active",
@@ -759,7 +761,9 @@ function PacksScreen() {
 								</div>
 								<div className="text-muted-foreground border-border/50 flex flex-wrap gap-x-4 gap-y-1 border-t pt-2 text-[10.5px] tabular-nums">
 									<span>Token 预算 {formatNumber(selected.tokenBudget)}</span>
-									<span>临时授权 {Math.round(selected.ttlSeconds / 60)} 分钟</span>
+									<span>
+										临时授权 {Math.round(selected.ttlSeconds / 60)} 分钟
+									</span>
 									<span>证据 {preview.evidenceCount} 条</span>
 								</div>
 							</div>
@@ -917,7 +921,9 @@ function PacksScreen() {
 												{capabilityName(snapshot, grant.capabilityId)}
 											</td>
 											<td className="py-2 pr-2">
-												<StatusPill tone={mode.tone}>{mode.label}</StatusPill>
+												<StatusPill tone={mode.tone}>
+													{t(mode.labelKey)}
+												</StatusPill>
 											</td>
 											<td className="py-2 pr-2">
 												<div className="flex flex-wrap gap-1">
@@ -938,7 +944,9 @@ function PacksScreen() {
 													: `${Math.round(ttlSeconds / 60)} 分钟`}
 											</td>
 											<td className="py-2 pr-2">
-												<StatusPill tone={risk.tone}>{risk.label}</StatusPill>
+												<StatusPill tone={risk.tone}>
+													{t(risk.labelKey)}
+												</StatusPill>
 											</td>
 											<td className="py-2 text-right">
 												<Button

@@ -39,6 +39,7 @@ import {
 	MODE_META,
 	PACK_STATUS_TONE,
 } from "@/features/context/view-models";
+import { useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/onboarding")({
 	component: OnboardingScreen,
@@ -79,6 +80,7 @@ function candidateState(
 }
 
 function OnboardingScreen() {
+	const t = useT();
 	const { status, snapshot, error, retry } = useSnapshot();
 	const [scanning, setScanning] = useState(false);
 	const [scanError, setScanError] = useState<string | null>(null);
@@ -426,7 +428,9 @@ function OnboardingScreen() {
 												</td>
 												<td className="py-2 pr-2">{row.capability}</td>
 												<td className="py-2 pr-2">
-													<StatusPill tone={mode.tone}>{mode.label}</StatusPill>
+													<StatusPill tone={mode.tone}>
+														{t(mode.labelKey)}
+													</StatusPill>
 												</td>
 												<td className="py-2 pr-2">
 													<div className="flex flex-wrap gap-1">
@@ -442,7 +446,9 @@ function OnboardingScreen() {
 													</div>
 												</td>
 												<td className="py-2 text-right">
-													<StatusPill tone={risk.tone}>{risk.label}</StatusPill>
+													<StatusPill tone={risk.tone}>
+														{t(risk.labelKey)}
+													</StatusPill>
 												</td>
 											</tr>
 										);
