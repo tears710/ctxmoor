@@ -1,0 +1,4 @@
+# Contact links are added once the public repository URL is decided.
+# Until then, security reports go through GitHub private vulnerability
+# reporting as described in SECURITY.md.
+blank_issues_enabled: true

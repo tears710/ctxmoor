@@ -1,15 +1,7 @@
 {
 	"extends": "@ctxmoor/config/tsconfig.base.json",
 	"compilerOptions": {
-		"types": [
-			"bun"
-		]
+		"types": ["bun"]
 	},
-	"include": [
-		"src",
-		"test",
-		"scripts",
-		"bin",
-		"drizzle.config.ts"
-	]
+	"include": ["src", "test", "scripts", "bin", "drizzle.config.ts"]
 }

@@ -12,10 +12,7 @@ export type CreateDbOptions = {
 	neonDnsFix?: boolean;
 };
 
-export function createDb(
-	env: DatabaseConfig,
-	options: CreateDbOptions = {},
-) {
+export function createDb(env: DatabaseConfig, options: CreateDbOptions = {}) {
 	const poolConfig: PoolConfig = {
 		connectionString: getDatabaseUrl(env),
 	};

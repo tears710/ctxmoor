@@ -8,8 +8,7 @@
  */
 
 .ctx-shell {
-	--font-ui:
-		"Inter Variable", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+	--font-ui: "Inter Variable", "DM Sans", ui-sans-serif, system-ui, sans-serif;
 
 	--app-shell: oklch(0.9644 0.0013 286.4);
 	--page-canvas: oklch(0.9881 0 0);
@@ -425,7 +424,9 @@
 }
 
 .ctx-rail-avatar[data-active="true"] {
-	box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ring);
+	box-shadow:
+		0 0 0 2px var(--surface),
+		0 0 0 4px var(--ring);
 }
 
 .ctx-user-chip {
@@ -953,11 +954,7 @@
 
 .theme-swatch.split::after {
 	border-color: rgb(120 120 130 / 0.28);
-	background: linear-gradient(
-		90deg,
-		#fff 50%,
-		oklch(0.235 0.007 285.9) 50%
-	);
+	background: linear-gradient(90deg, #fff 50%, oklch(0.235 0.007 285.9) 50%);
 }
 
 .theme-label {

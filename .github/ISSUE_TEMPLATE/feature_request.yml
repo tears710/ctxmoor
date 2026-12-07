@@ -1,0 +1,49 @@
+name: Feature request
+description: Propose a capability, source adapter or contract change
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This project has an explicit scope gate. A proposal is much more likely to be
+        accepted if it answers the five questions below — see
+        design/ow-context-platform/personal-context-roadmap.md §12.1.
+  - type: textarea
+    id: loop
+    attributes:
+      label: Which part of the personal-context loop does this improve?
+      description: select → retain → understand → assemble → consume → feedback → correct/delete → improve
+    validations:
+      required: true
+  - type: textarea
+    id: contract
+    attributes:
+      label: Which existing contract does it reuse?
+      description: Name the core schema, service or tool. New parallel semantics need a justification.
+    validations:
+      required: true
+  - type: textarea
+    id: boundary
+    attributes:
+      label: What new privacy or authorization boundary does it introduce?
+    validations:
+      required: true
+  - type: textarea
+    id: removable
+    attributes:
+      label: If this dependency is removed, does the core loop still work?
+      description: No host, agent, model or connector may become a core runtime dependency.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: What real evidence would show it works?
+      description: Storage size, connector count and raw call volume are operational metrics, not value evidence.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Including an existing library or standard component, and why it does not fit.

@@ -9,6 +9,7 @@ import type * as React from "react";
 
 function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
 	return (
+		// biome-ignore lint/a11y/useSemanticElements: fieldset would break the flex/border layout this primitive relies on
 		<div
 			data-slot="input-group"
 			role="group"
@@ -53,6 +54,8 @@ function InputGroupAddon({
 	...props
 }: React.ComponentProps<"div"> & VariantProps<typeof inputGroupAddonVariants>) {
 	return (
+		// biome-ignore lint/a11y/useSemanticElements: fieldset would break the addon alignment variants
+		// biome-ignore lint/a11y/useKeyWithClickEvents: click-to-focus affordance; keyboard users tab straight to the input
 		<div
 			role="group"
 			data-slot="input-group-addon"

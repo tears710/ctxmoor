@@ -77,6 +77,8 @@ app.get("/api/health", async (c) => {
 
 app.get("/", (c) => c.text("OK"));
 
-app.get("/api/auth/providers", (c) => c.json({ providers: Object.keys(auth.options.socialProviders ?? {}) }));
+app.get("/api/auth/providers", (c) =>
+	c.json({ providers: Object.keys(auth.options.socialProviders ?? {}) }),
+);
 
 app.on(["POST", "GET"], "/api/auth/*", (c) => auth.handler(c.req.raw));

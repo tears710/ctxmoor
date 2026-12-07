@@ -24,10 +24,10 @@ curl http://localhost:3003/api/auth/ok
 
 Set the provider credentials on the auth service. A provider is enabled only when both its ID and secret are present.
 
-| Provider | Environment variables | Callback URL |
-| --- | --- | --- |
-| GitHub | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | `${OAUTH_CALLBACK_BASE_URL}/api/auth/callback/github` |
-| Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `${OAUTH_CALLBACK_BASE_URL}/api/auth/callback/google` |
+| Provider | Environment variables                      | Callback URL                                          |
+| -------- | ------------------------------------------ | ----------------------------------------------------- |
+| GitHub   | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | `${OAUTH_CALLBACK_BASE_URL}/api/auth/callback/github` |
+| Google   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `${OAUTH_CALLBACK_BASE_URL}/api/auth/callback/google` |
 
 `OAUTH_CALLBACK_BASE_URL` defaults to `BETTER_AUTH_URL`. When the web app proxies `/api/auth/*` to this service (the Vercel setup in `apps/web/vercel.json`), set it to the **web** origin so the OAuth callback lands on the same host that stores the session cookie:
 

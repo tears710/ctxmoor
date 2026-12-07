@@ -1,0 +1,65 @@
+name: Bug report
+description: Something behaves incorrectly in the daemon, console, gateway or cloud layer
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not report security vulnerabilities here — follow SECURITY.md instead.
+        Never paste real credentials, tokens, personal source content or absolute paths from your machine.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - apps/daemon (local daemon, SQLite, services)
+        - MCP gateway (agent-facing tools)
+        - apps/web (console UI)
+        - apps/auth (Better Auth)
+        - apps/server (cloud API)
+        - packages/core (contracts)
+        - Tauri desktop shell
+        - docs / tooling
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Include the domain error message, not just the HTTP status. Non-NOT_FOUND domain errors all map to PRECONDITION_FAILED (412).
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Prefer a throwaway CTXMOOR_DATA_DIR. Note whether the daemon was bound to a real owner.
+      placeholder: |
+        1. CTXMOOR_DATA_DIR=$(mktemp -d) bun run dev:daemon
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: trace
+    attributes:
+      label: traceId (if the call reached the daemon)
+      description: Found in the audit view or the tool response envelope.
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: OS, Bun version, product version from GET /version, and whether you ran the desktop shell or the browser console.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant output
+      description: Redact secrets. Paste raw output rather than a paraphrase.
+      render: shell

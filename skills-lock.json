@@ -1,145 +1,145 @@
 {
-  "version": 2,
-  "skills": {
-    "ai-sdk": {
-      "source": "vercel/ai",
-      "commit": "0ebc3a9c35d6c5855c9fe271a59263a23997ff47",
-      "sourceType": "github",
-      "skillPath": "skills/ai-sdk/SKILL.md",
-      "computedHash": "59cd2dc82c5458f2819992fc3d27204ed16edfc9170870c6f8f04c44bac17772"
-    },
-    "analyze-logs": {
-      "source": "evlog.dev",
-      "sourceUrl": "https://www.evlog.dev",
-      "sourceType": "well-known",
-      "computedHash": "7eb0c4aa4c517767bec18b858523c9021485d054b7ecae0d4f9fb6e428b0c8ff",
-      "wellKnownDigest": "sha256:9e26882ed5233c01cae6d530b7b3b3c3a8c187ec53e269448d823e0065b06d09"
-    },
-    "better-auth-best-practices": {
-      "source": "better-auth/skills",
-      "commit": "20c9e88a5c007461a703f1c213572b073196113e",
-      "sourceType": "github",
-      "skillPath": "better-auth/best-practices/SKILL.md",
-      "computedHash": "2773c3687f2cf96d659049ebf2d8c86058a33541b09360712df0dc6b1404c403"
-    },
-    "better-auth-security-best-practices": {
-      "source": "better-auth/skills",
-      "commit": "20c9e88a5c007461a703f1c213572b073196113e",
-      "sourceType": "github",
-      "skillPath": "security/SKILL.md",
-      "computedHash": "36e9710eaa13c61c00bec00a4902fdc6ed829e6de13127238ae57494e93c1d9d"
-    },
-    "build-audit-logs": {
-      "source": "evlog.dev",
-      "sourceUrl": "https://www.evlog.dev",
-      "sourceType": "well-known",
-      "computedHash": "8bbbb575aa15977228e7246bb702537bc3d0304cf8b88bfd52909738fce636fa",
-      "wellKnownDigest": "sha256:b23d47912c43ca0ef77c001186fcefe57133d5872124c368881e1424ae4b9836"
-    },
-    "email-and-password-best-practices": {
-      "source": "better-auth/skills",
-      "commit": "20c9e88a5c007461a703f1c213572b073196113e",
-      "sourceType": "github",
-      "skillPath": "better-auth/emailAndPassword/SKILL.md",
-      "computedHash": "407c1244202876daa748818ed41dc55afde1b3f7aec48ae3a1f1c8a7ee40465e"
-    },
-    "hono": {
-      "source": "honojs/skills",
-      "commit": "e54ce51f6effaeb574ebd2629e89e086e14a2db3",
-      "sourceType": "github",
-      "skillPath": "skills/hono/SKILL.md",
-      "computedHash": "b9aa6ed86fce02216f2f43c4b5c651ba0055f0785a568d84fc446721fc832172"
-    },
-    "neon": {
-      "source": "neondatabase/agent-skills",
-      "commit": "a41ede6bd5f3d90b7dfd963283675d386558bee7",
-      "sourceType": "github",
-      "skillPath": "skills/neon/SKILL.md",
-      "computedHash": "457382e7b5cdb73241958c801a5aeb1fc7b82709bd287340b66b1fa29f47ca9c"
-    },
-    "neon-ai-gateway": {
-      "source": "neondatabase/agent-skills",
-      "commit": "a41ede6bd5f3d90b7dfd963283675d386558bee7",
-      "sourceType": "github",
-      "skillPath": "skills/neon-ai-gateway/SKILL.md",
-      "computedHash": "5124cb9f0ca1417f1b185504f854360570ce2e75ad38a29615a06e66884d6dd1"
-    },
-    "neon-auth": {
-      "source": "neondatabase/agent-skills",
-      "commit": "a41ede6bd5f3d90b7dfd963283675d386558bee7",
-      "sourceType": "github",
-      "skillPath": "skills/neon-auth/SKILL.md",
-      "computedHash": "81c1fdecc6bca04edc77d85379ceb21f9da5b6315217d19d83cab2fb2f068adf"
-    },
-    "neon-functions": {
-      "source": "neondatabase/agent-skills",
-      "commit": "a41ede6bd5f3d90b7dfd963283675d386558bee7",
-      "sourceType": "github",
-      "skillPath": "skills/neon-functions/SKILL.md",
-      "computedHash": "6ec12cc01706f8062dfe90dc7d1d13e30089d00efe5b7cccbd8dcd80bcb20ff5"
-    },
-    "neon-object-storage": {
-      "source": "neondatabase/agent-skills",
-      "commit": "a41ede6bd5f3d90b7dfd963283675d386558bee7",
-      "sourceType": "github",
-      "skillPath": "skills/neon-object-storage/SKILL.md",
-      "computedHash": "257069dffd0080b5265b9d3d2162d3e45d6581bd26d25449d8de05bb7a2ac687"
-    },
-    "neon-postgres": {
-      "source": "neondatabase/agent-skills",
-      "commit": "a41ede6bd5f3d90b7dfd963283675d386558bee7",
-      "sourceType": "github",
-      "skillPath": "skills/neon-postgres/SKILL.md",
-      "computedHash": "0e1db49f25e9208cb24fa2084a542d52d60a85c09271b915acc3dad6901de6a0"
-    },
-    "neon-realtime": {
-      "source": "neondatabase/agent-skills",
-      "commit": "a41ede6bd5f3d90b7dfd963283675d386558bee7",
-      "sourceType": "github",
-      "skillPath": "skills/neon-realtime/SKILL.md",
-      "computedHash": "7c055573fbfa784959800d81485819e51dd11f20e788a0258b84a6ab39d3cd0f"
-    },
-    "review-logging-patterns": {
-      "source": "evlog.dev",
-      "sourceUrl": "https://www.evlog.dev",
-      "sourceType": "well-known",
-      "computedHash": "86b4874393b7d083654fb761583a3beab54fb0e27deb6308831800e07b77c27e",
-      "wellKnownDigest": "sha256:9d7119e8b77c8503e1f17be763e00afd6aecdbc1112cefa2853a5731e7e47730"
-    },
-    "shadcn": {
-      "source": "shadcn-ui/ui",
-      "commit": "0e5b2e621a9ee4cf6a604bbe6c5c0d5b70561eb4",
-      "sourceType": "github",
-      "skillPath": "skills/shadcn/SKILL.md",
-      "computedHash": "388962d16c7a4f13aaeee0d8f128e50a87df8553d42ef7988c39c0e1c74a40e8"
-    },
-    "turborepo": {
-      "source": "vercel/turborepo",
-      "commit": "a014c81584144e330419fcae6c7298a3e795ae46",
-      "sourceType": "github",
-      "skillPath": "skills/turborepo/SKILL.md",
-      "computedHash": "49bb6427015253ce5d93f15dfa6c9ade3f8528f0fbe54769b6da1e1458f058d4"
-    },
-    "vercel-composition-patterns": {
-      "source": "vercel-labs/agent-skills",
-      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
-      "sourceType": "github",
-      "skillPath": "skills/composition-patterns/SKILL.md",
-      "computedHash": "f711ed8b16162eaa712abbcdbbae6c926f86c57e60127735fecc3ad0dd85b3fa"
-    },
-    "vercel-react-best-practices": {
-      "source": "vercel-labs/agent-skills",
-      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
-      "sourceType": "github",
-      "skillPath": "skills/react-best-practices/SKILL.md",
-      "computedHash": "7991ed4fbecdac23f47c1a40c243e00a212a9e7f3604db93959b3ae11dffe299"
-    },
-    "web-design-guidelines": {
-      "source": "vercel-labs/agent-skills",
-      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
-      "sourceType": "github",
-      "skillPath": "skills/web-design-guidelines/SKILL.md",
-      "computedHash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71"
-    }
-  }
+	"version": 2,
+	"skills": {
+		"ai-sdk": {
+			"source": "vercel/ai",
+			"commit": "0ebc3a9c35d6c5855c9fe271a59263a23997ff47",
+			"sourceType": "github",
+			"skillPath": "skills/ai-sdk/SKILL.md",
+			"computedHash": "59cd2dc82c5458f2819992fc3d27204ed16edfc9170870c6f8f04c44bac17772"
+		},
+		"analyze-logs": {
+			"source": "evlog.dev",
+			"sourceUrl": "https://www.evlog.dev",
+			"sourceType": "well-known",
+			"computedHash": "7eb0c4aa4c517767bec18b858523c9021485d054b7ecae0d4f9fb6e428b0c8ff",
+			"wellKnownDigest": "sha256:9e26882ed5233c01cae6d530b7b3b3c3a8c187ec53e269448d823e0065b06d09"
+		},
+		"better-auth-best-practices": {
+			"source": "better-auth/skills",
+			"commit": "20c9e88a5c007461a703f1c213572b073196113e",
+			"sourceType": "github",
+			"skillPath": "better-auth/best-practices/SKILL.md",
+			"computedHash": "2773c3687f2cf96d659049ebf2d8c86058a33541b09360712df0dc6b1404c403"
+		},
+		"better-auth-security-best-practices": {
+			"source": "better-auth/skills",
+			"commit": "20c9e88a5c007461a703f1c213572b073196113e",
+			"sourceType": "github",
+			"skillPath": "security/SKILL.md",
+			"computedHash": "36e9710eaa13c61c00bec00a4902fdc6ed829e6de13127238ae57494e93c1d9d"
+		},
+		"build-audit-logs": {
+			"source": "evlog.dev",
+			"sourceUrl": "https://www.evlog.dev",
+			"sourceType": "well-known",
+			"computedHash": "8bbbb575aa15977228e7246bb702537bc3d0304cf8b88bfd52909738fce636fa",
+			"wellKnownDigest": "sha256:b23d47912c43ca0ef77c001186fcefe57133d5872124c368881e1424ae4b9836"
+		},
+		"email-and-password-best-practices": {
+			"source": "better-auth/skills",
+			"commit": "20c9e88a5c007461a703f1c213572b073196113e",
+			"sourceType": "github",
+			"skillPath": "better-auth/emailAndPassword/SKILL.md",
+			"computedHash": "407c1244202876daa748818ed41dc55afde1b3f7aec48ae3a1f1c8a7ee40465e"
+		},
+		"hono": {
+			"source": "honojs/skills",
+			"commit": "e54ce51f6effaeb574ebd2629e89e086e14a2db3",
+			"sourceType": "github",
+			"skillPath": "skills/hono/SKILL.md",
+			"computedHash": "b9aa6ed86fce02216f2f43c4b5c651ba0055f0785a568d84fc446721fc832172"
+		},
+		"neon": {
+			"source": "neondatabase/agent-skills",
+			"commit": "a41ede6bd5f3d90b7dfd963283675d386558bee7",
+			"sourceType": "github",
+			"skillPath": "skills/neon/SKILL.md",
+			"computedHash": "457382e7b5cdb73241958c801a5aeb1fc7b82709bd287340b66b1fa29f47ca9c"
+		},
+		"neon-ai-gateway": {
+			"source": "neondatabase/agent-skills",
+			"commit": "a41ede6bd5f3d90b7dfd963283675d386558bee7",
+			"sourceType": "github",
+			"skillPath": "skills/neon-ai-gateway/SKILL.md",
+			"computedHash": "5124cb9f0ca1417f1b185504f854360570ce2e75ad38a29615a06e66884d6dd1"
+		},
+		"neon-auth": {
+			"source": "neondatabase/agent-skills",
+			"commit": "a41ede6bd5f3d90b7dfd963283675d386558bee7",
+			"sourceType": "github",
+			"skillPath": "skills/neon-auth/SKILL.md",
+			"computedHash": "81c1fdecc6bca04edc77d85379ceb21f9da5b6315217d19d83cab2fb2f068adf"
+		},
+		"neon-functions": {
+			"source": "neondatabase/agent-skills",
+			"commit": "a41ede6bd5f3d90b7dfd963283675d386558bee7",
+			"sourceType": "github",
+			"skillPath": "skills/neon-functions/SKILL.md",
+			"computedHash": "6ec12cc01706f8062dfe90dc7d1d13e30089d00efe5b7cccbd8dcd80bcb20ff5"
+		},
+		"neon-object-storage": {
+			"source": "neondatabase/agent-skills",
+			"commit": "a41ede6bd5f3d90b7dfd963283675d386558bee7",
+			"sourceType": "github",
+			"skillPath": "skills/neon-object-storage/SKILL.md",
+			"computedHash": "257069dffd0080b5265b9d3d2162d3e45d6581bd26d25449d8de05bb7a2ac687"
+		},
+		"neon-postgres": {
+			"source": "neondatabase/agent-skills",
+			"commit": "a41ede6bd5f3d90b7dfd963283675d386558bee7",
+			"sourceType": "github",
+			"skillPath": "skills/neon-postgres/SKILL.md",
+			"computedHash": "0e1db49f25e9208cb24fa2084a542d52d60a85c09271b915acc3dad6901de6a0"
+		},
+		"neon-realtime": {
+			"source": "neondatabase/agent-skills",
+			"commit": "a41ede6bd5f3d90b7dfd963283675d386558bee7",
+			"sourceType": "github",
+			"skillPath": "skills/neon-realtime/SKILL.md",
+			"computedHash": "7c055573fbfa784959800d81485819e51dd11f20e788a0258b84a6ab39d3cd0f"
+		},
+		"review-logging-patterns": {
+			"source": "evlog.dev",
+			"sourceUrl": "https://www.evlog.dev",
+			"sourceType": "well-known",
+			"computedHash": "86b4874393b7d083654fb761583a3beab54fb0e27deb6308831800e07b77c27e",
+			"wellKnownDigest": "sha256:9d7119e8b77c8503e1f17be763e00afd6aecdbc1112cefa2853a5731e7e47730"
+		},
+		"shadcn": {
+			"source": "shadcn-ui/ui",
+			"commit": "0e5b2e621a9ee4cf6a604bbe6c5c0d5b70561eb4",
+			"sourceType": "github",
+			"skillPath": "skills/shadcn/SKILL.md",
+			"computedHash": "388962d16c7a4f13aaeee0d8f128e50a87df8553d42ef7988c39c0e1c74a40e8"
+		},
+		"turborepo": {
+			"source": "vercel/turborepo",
+			"commit": "a014c81584144e330419fcae6c7298a3e795ae46",
+			"sourceType": "github",
+			"skillPath": "skills/turborepo/SKILL.md",
+			"computedHash": "49bb6427015253ce5d93f15dfa6c9ade3f8528f0fbe54769b6da1e1458f058d4"
+		},
+		"vercel-composition-patterns": {
+			"source": "vercel-labs/agent-skills",
+			"commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+			"sourceType": "github",
+			"skillPath": "skills/composition-patterns/SKILL.md",
+			"computedHash": "f711ed8b16162eaa712abbcdbbae6c926f86c57e60127735fecc3ad0dd85b3fa"
+		},
+		"vercel-react-best-practices": {
+			"source": "vercel-labs/agent-skills",
+			"commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+			"sourceType": "github",
+			"skillPath": "skills/react-best-practices/SKILL.md",
+			"computedHash": "7991ed4fbecdac23f47c1a40c243e00a212a9e7f3604db93959b3ae11dffe299"
+		},
+		"web-design-guidelines": {
+			"source": "vercel-labs/agent-skills",
+			"commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+			"sourceType": "github",
+			"skillPath": "skills/web-design-guidelines/SKILL.md",
+			"computedHash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71"
+		}
+	}
 }

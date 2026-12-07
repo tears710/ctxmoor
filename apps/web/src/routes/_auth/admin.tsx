@@ -119,7 +119,12 @@ function AdminPage() {
 	const debouncedSearch = useDebouncedValue(search, 300);
 
 	const usersQuery = useQuery({
-		queryKey: [...adminUsersQueryKey(currentUserId), debouncedSearch, searchField, page],
+		queryKey: [
+			...adminUsersQueryKey(currentUserId),
+			debouncedSearch,
+			searchField,
+			page,
+		],
 		enabled: Boolean(currentUserId && isAdmin(currentSession?.user.role)),
 		queryFn: async () => {
 			const { data, error } = await authClient.admin.listUsers({
@@ -237,8 +242,12 @@ function AdminPage() {
 		onSuccess: async (message) => {
 			toast.success(message);
 			await Promise.all([
-				queryClient.invalidateQueries({ queryKey: adminUsersQueryKey(currentUserId) }),
-				queryClient.invalidateQueries({ queryKey: adminStatsQueryKey(currentUserId) }),
+				queryClient.invalidateQueries({
+					queryKey: adminUsersQueryKey(currentUserId),
+				}),
+				queryClient.invalidateQueries({
+					queryKey: adminStatsQueryKey(currentUserId),
+				}),
 			]);
 		},
 		onError: (error) => {
@@ -263,8 +272,12 @@ function AdminPage() {
 			setCreateUserForm(emptyCreateUserForm);
 			setShowCreateUser(false);
 			await Promise.all([
-				queryClient.invalidateQueries({ queryKey: adminUsersQueryKey(currentUserId) }),
-				queryClient.invalidateQueries({ queryKey: adminStatsQueryKey(currentUserId) }),
+				queryClient.invalidateQueries({
+					queryKey: adminUsersQueryKey(currentUserId),
+				}),
+				queryClient.invalidateQueries({
+					queryKey: adminStatsQueryKey(currentUserId),
+				}),
 			]);
 		},
 		onError: (error) => {

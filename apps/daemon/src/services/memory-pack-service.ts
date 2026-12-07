@@ -14,8 +14,8 @@ import { createId } from "../ids";
 import type { AuditWriter } from "./audit";
 import { type ClaimService, claimScopeKey } from "./claim-service";
 import { type ContentCipher, getDefaultCipher } from "./content-cipher";
-import { evaluationGate } from "./pack-evaluation";
 import { ContextError } from "./errors";
+import { evaluationGate } from "./pack-evaluation";
 import { type GeneratedDocument, SourceService } from "./source-service";
 
 type PackRow = typeof memoryPacks.$inferSelect;

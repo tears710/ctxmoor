@@ -62,17 +62,32 @@ describe("persona versions", () => {
 
 		const proposed = proposePersonaVersion(
 			h.db,
-			{ twinId, content: "sharp and direct", note: "try sharper", proposedBy: "owner" },
+			{
+				twinId,
+				content: "sharp and direct",
+				note: "try sharper",
+				proposedBy: "owner",
+			},
 			h.clock.now,
 		);
 		expect(proposed.status).toBe("proposed");
 		expect(twinPersona(h, twinId)).toBe("calm and concise");
 
-		const trial = approvePersonaVersion(h.db, proposed.id, "owner", h.clock.now);
+		const trial = approvePersonaVersion(
+			h.db,
+			proposed.id,
+			"owner",
+			h.clock.now,
+		);
 		expect(trial.status).toBe("trial");
 		expect(twinPersona(h, twinId)).toBe("sharp and direct");
 
-		const active = acceptPersonaVersion(h.db, proposed.id, "owner", h.clock.now);
+		const active = acceptPersonaVersion(
+			h.db,
+			proposed.id,
+			"owner",
+			h.clock.now,
+		);
 		expect(active.status).toBe("active");
 		const after = listPersonaVersions(h.db, twinId, h.clock.now);
 		expect(after.find((entry) => entry.version === 1)?.status).toBe("archived");
@@ -91,7 +106,12 @@ describe("persona versions", () => {
 		);
 		approvePersonaVersion(h.db, proposed.id, "owner", h.clock.now);
 		expect(twinPersona(h, twinId)).toBe("wild");
-		const rejected = rejectPersonaVersion(h.db, proposed.id, "owner", h.clock.now);
+		const rejected = rejectPersonaVersion(
+			h.db,
+			proposed.id,
+			"owner",
+			h.clock.now,
+		);
 		expect(rejected.status).toBe("rejected");
 		expect(twinPersona(h, twinId)).toBe("calm and concise");
 	});
@@ -113,7 +133,9 @@ describe("persona versions", () => {
 		expect(rolled.note).toContain("rollback");
 		expect(twinPersona(h, twinId)).toBe("calm and concise");
 		const versions = listPersonaVersions(h.db, twinId, h.clock.now);
-		expect(versions.filter((entry) => entry.status === "active")).toHaveLength(1);
+		expect(versions.filter((entry) => entry.status === "active")).toHaveLength(
+			1,
+		);
 	});
 
 	test("allows only one proposal in flight", async () => {
