@@ -25,7 +25,7 @@
 | 2 | 重写根 README：去掉 Better-T-Stack 样板，补真实产品说明与 quickstart | ✅ 已提交 | `49eb279`；verify 506/0；biome ci 0 error / 381 文件 |
 | 3 | 文档站去 Starlight 脚手架：安装、daemon、MCP 工具、安全模型、概念 | ✅ 已提交 | `17104a1`；verify 506 pass / 0 fail（5111 expect，50 文件）；biome ci 0 error / 384 文件（58 warning、8 info）；`apps/docs` build 8 页 |
 | 4 | 本地一键起栈：compose 补 postgres/auth/web（server 保留转 cloud profile；daemon 容器化受阻，见遗留项） | ✅ 已提交 | `92c4a9b`；verify 506 pass / 0 fail（5111 expect，50 文件）；biome ci 0 error / 384 文件（58 warning、8 info）；compose 端到端已验证；docs build 8 页 |
-| 5 | 补未测模块测试：citation-feedback、console-snapshot、im-discovery、claim-extractors | ⚪ 待做 | |
+| 5 | 补未测模块测试：citation-feedback、console-snapshot、im-discovery、claim-extractors | ✅ 已提交 | `5532ef4`；verify 566 pass / 0 fail（5296 expect，54 文件）；biome ci 0 error / 388 文件（58 warning、8 info） |
 | 6 | backlog 补 status/evidence 字段；修正 design/README.md §6 过期状态 | ⚪ 待做 | |
 
 ## 批次遗留项
@@ -51,6 +51,15 @@
 - 端到端验证记录（macOS / Docker Desktop 29.8.0）：postgres healthy；migrate 输出 `Migrations applied successfully`；auth `/api/health` 返回 `ok:true db:ok`；console `/` 返回 200；`/context-api/healthz` 经容器代理拿到宿主 daemon JSON；`/api/auth/providers` 返回 `{"providers":[]}`；三个发布端口均绑 `127.0.0.1`。验证用 daemon 跑在 8797（8787 被既有 tears-workbench 容器占用），`CTXMOOR_DATA_DIR` 为临时目录，未碰真实库。
 - `.dockerignore` 新增排除 `.qoder`/`.archify`/`.codex`/`.agents`/`.qwen`/`design`，避免把他人在制品与设计材料打进镜像。
 - 未验证项：Linux 宿主上的 compose 行为、`--profile cloud` 的 server 构建、冷缓存（无宿主 bun 缓存）构建。
+
+### 批次 5（未测模块补测）
+
+- 变更文件：新增 `apps/daemon/test/citation-feedback.test.ts`、`console-snapshot.test.ts`、`im-discovery.test.ts`、`claim-extractors.test.ts`，共 60 个用例（9 / 16 / 19 / 16）。无源码、接口、Schema 变化，无新依赖；复用既有 `test/fixtures/ctx5.ts` harness。
+- 覆盖要点：citation-feedback 的 redact 落库、三引用键任一即可、单次裁决状态机与过滤/排序/默认 100 条上限；console-snapshot 的 apiKeyHash 不外泄、capabilityMeta 文案、grantDiff 名称回退与 risk 映射、当日 stats 与 passRate 取整、packPreviews 挂载与 grantInput 三级回退、扫描候选在 running/重启驱逐/未接服务时为空；im-discovery 的 PATH 优先级、DWS JSON 版本解析、Qoder 插件缓存数字序回退、docker 容器名/镜像匹配、login 恒为 unknown；claim-extractors 的标题/bullet/表格三种形态、围栏与 front matter 跳过、200 条上限、CRLF 与内联标记清洗。
+- **Bun 的 `os.homedir()` 在进程启动时固定**，运行期改 `process.env.HOME` 不生效（实测：改后仍返回真实家目录），而 `process.env.PATH` 是运行期读取的。故 im-discovery 中依赖家目录的分支（Qoder 插件缓存、`~/Applications`）改用子进程在启动时注入 `HOME`/`PATH` 验证，不触碰真实家目录。
+- `/Applications` 无法重定向，桌面客户端部分只断言与宿主无关的结构不变量（provider 顺序、feishu 去重、`installed ⇔ path !== null`、login 恒 unknown）。三个 bundle 用例带 `test.skipIf`，宿主已装同名应用时跳过；本机 `/Applications` 有 DingTalk.app、WeChat.app，无 Feishu/Lark/WXWork，故本批三个用例均实际执行。
+- 测试固化的既有行为（本批不改代码，仅记录以免后续误判为缺陷）：claim-extractors 中 statement 短于 2 字符或谓词长于 40 字符会退化为 `note`，两列表格第二列为「谓词/关系/predicate」时整行按表头跳过；console-snapshot 的 `credentialScope` 取第一个 allowed tool 的 scopes、与 capability 类型无关，stats 分母只含当日 `ok`/`denied` 审计（`error` 不计入）；citation-feedback 的 path/query/note 空串落 null，`agent_id`/`pack_id` 外键由 SQLite 强制，fixture 必须建真实行。
+- 未验证项：无新增未执行验证；上述 `skipIf` 用例在已装 Feishu/Lark/WXWork 的宿主上会跳过。
 
 ## 待用户裁决（不自动执行）
 
