@@ -1,191 +1,216 @@
 # ctxmoor
 
-This project was created with [Better-T-Stack](https://github.com/AmanVarshney01/create-better-t-stack), a modern TypeScript stack that combines React, TanStack Router, Hono, TRPC, and more.
+A local-first context and capability control plane for AI agents.
 
-## Features
+You already run agents — Claude Code, Codex, Qoder, Cursor. Each one keeps its own
+skills, MCP servers, credentials and memory, and none of them can tell you what
+they were actually allowed to read. ctxmoor sits beside them on your own machine
+and answers that question: it registers capabilities at fixed versions, grants
+them per agent and per tool, assembles a minimal context pack for a task, and
+records every load, call, refusal and write-back as replayable evidence.
 
-- **TypeScript** - For type safety and improved developer experience
-- **TanStack Router** - File-based routing with full type safety
-- **TailwindCSS** - Utility-first CSS for rapid UI development
-- **Shared UI package** - shadcn/ui primitives live in `packages/ui`
-- **Hono** - Lightweight, performant server framework
-- **tRPC** - End-to-end type-safe APIs
-- **Bun** - Runtime environment
-- **Drizzle** - TypeScript-first ORM
-- **Neon (Lakebase Postgres)** - Database engine
-- **Authentication** - Better-Auth
-- **Turborepo** - Optimized monorepo build system
-- **Biome** - Linting and formatting
-- **Tauri** - Build native desktop applications
-- **Starlight** - Documentation site with Astro
-- **In-app feedback** - Lightweight form with `requestId` idempotency, automatic runtime diagnostics, and an offline retry queue scoped to the signed-in account
-- **Searchable settings** - Keyword search (English and Chinese) that filters and jumps to account, appearance, version and feedback sections
+It does not run your agents, train models, or replace your editor. It owns the
+authorization and evidence layer underneath them.
 
-## Getting Started
+> **Status: pre-release.** The local daemon and console are implemented and
+> covered by an automated gate (506 tests). There is no release artifact, no
+> chosen license yet, and several capabilities are macOS-only. Read
+> [Known limitations](#known-limitations) before relying on it.
 
-First, install the dependencies:
+## What it does
+
+The product loop, end to end:
+
+1. **Select** — you pick a source and an explicit scope. Nothing is selected by default.
+2. **Retain** — raw content is encrypted before it touches disk, versioned as an
+   immutable snapshot with a hash, source version and retention policy.
+3. **Understand** — entities, events and claims are normalized. Facts, inferences
+   and pending-review claims stay separate; an agent's self-report never becomes a fact.
+4. **Assemble** — a context pack is compiled for one `taskId` with a token budget,
+   evidence references and a preview fingerprint.
+5. **Consume** — an agent calls the MCP gateway inside a short-lived lease. Every
+   call re-checks the intersection of context scope, capability grant, tool grant,
+   credential scope and action policy. If any layer is empty, the call is refused.
+6. **Feedback** — adoption, conflict and correction are recorded separately from
+   the agent's own claims.
+7. **Revoke / delete** — revocation takes effect on the next call. Deletion removes
+   raw and derived content while keeping a non-content audit explanation.
+
+## Repository layout
+
+```
+apps/
+  daemon/    Local daemon: loopback HTTP, tRPC control plane, MCP gateway, SQLite
+  web/       React console (TanStack Router) and Tauri desktop shell
+  auth/      Better Auth server (human login, sessions)
+  server/    Cloud API: AI proxy and version endpoint (Vercel entry)
+  docs/      Documentation site (Astro Starlight)
+packages/
+  core/      Shared contracts: permissions, risk, packs, leases, audit, redaction
+  db/        Cloud Postgres schema and migrations (Drizzle)
+  api/       Cloud tRPC routers
+  auth/      Auth configuration shared by cloud surfaces
+  ui/        Shared shadcn/ui primitives and design tokens
+  config/    Shared TypeScript and tooling configuration
+design/      Product specification, architecture and acceptance ledgers
+```
+
+The daemon owns a **separate SQLite database** and never reuses the cloud Postgres
+data plane. There is currently no sync between them.
+
+## Requirements
+
+- [Bun](https://bun.sh) 1.3.14 (pinned in `packageManager`)
+- macOS for the credential broker and the browser cookie bridge — both use the
+  macOS Keychain. Everything else runs on Linux.
+- A Postgres database and a Better Auth instance if you want to sign in to the
+  console. The daemon itself does not need them to start.
+- Rust 1.92+ and Xcode command line tools only for the Tauri desktop build.
+
+## Quickstart
 
 ```bash
-bun install
+bun install            # postinstall generates env accessors via varlock
+bun run env:generate   # re-run after editing any .env.schema
 ```
 
-## Database Setup
+Each app owns its environment schema in `.env.schema`; varlock generates
+`src/env.ts` from it. Commit schemas, never commit `.env` files. Bun's automatic
+env loading is disabled in `bunfig.toml`, so run standalone tools from the owning
+app directory.
 
-This project uses Neon (Lakebase Postgres) with Drizzle ORM.
-
-1. The repo is linked to a Neon project via `.neon` and `neon.ts`. Pull the branch's connection strings with:
+### Daemon only
 
 ```bash
-neon env pull --file apps/server/.env
-neon env pull
+CTXMOOR_DATA_DIR=$(mktemp -d) bun run dev:daemon
 ```
 
-`DATABASE_URL` (pooled) is used by the app; `DATABASE_URL_UNPOOLED` (direct) is used for migrations.
+Defaults: binds `127.0.0.1:8787`, database at `$CTXMOOR_DATA_DIR/ctxmoor.db`
+(falls back to `~/.ctxmoor/ctxmoor.db`).
 
-2. Apply migrations to your database:
+- `GET /healthz` — minimal health metadata
+- `ALL /mcp` — MCP gateway (Streamable HTTP)
+- `/trpc/*` — control plane; closed unless a Better Auth owner is bound
+- `/api/auth/*` — same-origin auth proxy
+
+> **Use a throwaway data directory when experimenting.** Owner bindings are
+> immutable. Binding a test account to your real database will permanently lock
+> that database to the test account.
+
+### Full local stack
+
+The console requires a signed-in owner, so you also need `apps/auth` running
+against a Postgres database:
 
 ```bash
-bun run db:migrate
+bunx turbo run dev --filter=auth-server --filter=daemon --filter=web
 ```
 
-Note: on networks where local DNS intercepts `*.neon.tech`, `packages/db/src/dns-fix.ts` resolves Neon hosts via DNS-over-HTTPS so connections reach the real endpoints.
+`apps/auth` requires `DATABASE_URL`, `BETTER_AUTH_SECRET` (≥32 chars) and
+`CORS_ORIGIN`. `apps/web` requires `VITE_SERVER_URL`. The daemon needs
+`CTXMOOR_DAEMON_AUTH_URL` pointing at your auth instance.
 
-Then, run the development server:
+On first run the daemon prints a one-time owner confirmation code to stdout
+(valid 5 minutes). Paste it into the console to bind this machine.
+
+`apps/server` is a Vercel entry point: it exports a Hono app and does not listen
+on a local port. Running the root `bun run dev` includes it and will log env
+errors locally — use the filtered command above instead.
+
+## Connecting an agent
+
+Register an agent in the console, then point its MCP client at the gateway with
+the issued key:
+
+```json
+{
+	"mcpServers": {
+		"ctxmoor": {
+			"type": "http",
+			"url": "http://127.0.0.1:8787/mcp",
+			"headers": { "Authorization": "Bearer <agent-key>" }
+		}
+	}
+}
+```
+
+Codex uses TOML instead:
+
+```toml
+[mcp_servers.ctxmoor]
+url = "http://127.0.0.1:8787/mcp"
+
+[mcp_servers.ctxmoor.headers]
+Authorization = "Bearer <agent-key>"
+```
+
+The gateway exposes 14 tools: `capability.search`, `capability.request`,
+`context.pack`, `context.sources`, `context.memory`, `context.search`,
+`context.answerable`, `context.feedback`, `action.request`, `action.status`,
+`ontology.search`, `ontology.get`, `ontology.neighbors`, `ontology.stats`.
+
+Personal tokens currently expose a **read-only subset**; write and govern scopes
+are stored on the token but not yet served. Agent keys use the full lease-based
+surface.
+
+## Verification
 
 ```bash
-bun run dev
+bun run verify   # version:check + db:check + check-types + test
+bun run check    # Biome format + lint (writes)
+bunx biome ci .  # what CI runs
 ```
 
-Open [http://localhost:3001](http://localhost:3001) in your browser to see the web application.
-The API is running at [http://localhost:3000](http://localhost:3000).
+`check-types` for `apps/web` runs `vite build` first, so `VITE_SERVER_URL` must be
+set. CI supplies placeholder values for every required variable.
 
-## Payments & Analytics
+Migrations are **append-only**. Never edit an applied migration; add a new one and
+run `bun run version:sync` so generated version constants stay in step.
 
-Polar（sandbox）支付与 PostHog 分析均为可选配置：在 `apps/server/.env` 填入 `POLAR_ACCESS_TOKEN` / `POLAR_WEBHOOK_SECRET` / `POLAR_PRODUCT_PRO_ID`，在 `apps/web/.env` 填入 `VITE_POSTHOG_PROJECT_TOKEN`（server 端另有 `POSTHOG_PROJECT_TOKEN`）。登录后访问 `/billing` 使用 checkout 与 customer portal。详见 docs 站点「Polar 支付与 PostHog 分析」指南。
+This project distinguishes "implemented", "automatically tested",
+"browser-verified", "verified on a real machine" and "done". A screenshot or a
+mocked response is not evidence that a loop closed. See
+[CONTRIBUTING.md](./CONTRIBUTING.md).
 
-## UI Customization
+## Security model
 
-React web apps in this stack share shadcn/ui primitives through `packages/ui`.
+- The daemon binds loopback only. Remote access is an explicit opt-in through a
+  user-supplied tunnel plus a scoped personal token; no tunnel client is bundled.
+- Credentials are held as Keychain locators. Plaintext is never returned to the
+  UI, written to the database, or logged.
+- Audit writes are synchronous and fail closed: if the append fails, the call is
+  refused.
+- Actions execute only after approval. `file.write` is sandboxed with realpath
+  escape checks; `webhook.post` is https-only with DNS-rebind and private-IP
+  blocking. Ambiguous side effects are recorded as `unknown` and never retried.
+- Every non-`NOT_FOUND` domain error maps to `PRECONDITION_FAILED` (HTTP 412).
+  Read the domain message, not the status code.
 
-- Change design tokens and global styles in `packages/ui/src/styles/globals.css`
-- Update shared primitives in `packages/ui/src/components/*`
-- Adjust shadcn aliases or style config in `packages/ui/components.json` and `apps/web/components.json`
+Report vulnerabilities privately — see [SECURITY.md](./SECURITY.md).
 
-### Add more shared components
+## Known limitations
 
-Run this from the project root to add more primitives to the shared UI package:
+| Area              | Limitation                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------- |
+| Platform          | Credential broker and cookie bridge are macOS-only; the `file` secret backend is test-only              |
+| Desktop           | Tauri builds are unsigned and un-notarized; macOS `app`/`dmg` targets only                              |
+| Cloud             | No daemon↔cloud sync. The cloud provides auth, billing and an AI proxy only                             |
+| Knowledge sources | Obsidian and ima are self-contained; DingTalk, Feishu, QMind and Bailian need their own CLI or API key  |
+| Actions           | Three adapters (`file.write`, `webhook.post`, `email.send`); `email.send` needs an external mail bridge |
+| Sharing           | Export packages are preview-only; `exports.share` records an audit entry but does not deliver           |
+| Personal tokens   | MCP write/govern scopes are not served yet                                                              |
+| Tests             | No browser or end-to-end tests; the console UI has no component tests                                   |
+| Distribution      | The daemon is not published as a package; `docker-compose.yml` covers only the cloud server             |
+| Dependencies      | `bun.lock` resolves from a China npm mirror; re-locking against the public registry is an open task     |
 
-```bash
-npx shadcn@latest add accordion dialog popover sheet table -c packages/ui
-```
+## Contributing
 
-Import shared components like this:
+See [CONTRIBUTING.md](./CONTRIBUTING.md) and
+[CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md). The specification lives in
+`design/ow-context-platform/`.
 
-```tsx
-import { Button } from "@ctxmoor/ui/components/button";
-```
+## License
 
-### Add app-specific blocks
-
-If you want to add app-specific blocks instead of shared primitives, run the shadcn CLI from `apps/web`.
-
-## Environment Configuration
-
-Each app owns its environment schema in `.env.schema`. Varlock generates `src/env.ts` during installation; run `bun run env:generate` after changing a schema. Commit schemas, and keep secrets in ignored env files or your deployment platform.
-
-Import the generated `ENV` accessor in application code. Shared database and auth packages receive configuration or initialized clients from the application. See [Varlock's monorepo guide](https://varlock.dev/guides/monorepos/).
-
-Bun's automatic env loading is disabled in `bunfig.toml`; the framework integration or server bootstrap loads Varlock. Node deployments must include Varlock and its dependencies alongside the app schema.
-
-Run standalone Node/Bun tools that use Varlock from the owning app directory so they load that app's schema and env files. `env:generate` only generates TypeScript files; it does not initialize environment values in a subsequent command.
-
-## Deployment
-
-### Docker Compose
-
-- Target: server
-- Config: `docker-compose.yml` (app Dockerfiles live in `apps/*/Dockerfile`)
-- Build images: bun run docker:build
-- Start: bun run docker:up
-- Logs: bun run docker:logs
-- Stop: bun run docker:down
-
-Environment variables are read from each app's `.env` file (baked into web builds for public variables) and overridden in `docker-compose.yml` for container networking.
-
-Docker Compose uses the local `./.data/local.db` file. Run `bun run db:push` before starting the stack.
-
-For more details, see the guide on [Deploying with Docker Compose](https://www.better-t-stack.dev/docs/guides/docker).
-
-## Release & Updates
-
-The product version has a single source: `version` in the root `package.json`. Tauri reads it through `apps/web/src-tauri/tauri.conf.json`, and `bun run version:sync` regenerates `packages/core/src/version.generated.ts` (product, daemon and cloud schema versions) plus the app package versions. `bun run version:check` fails on any drift.
-
-- Compatibility: daemon exposes `GET /version` (`productVersion`, `protocolVersion`, `schemaVersion`, `dbSchemaVersion`, capabilities); server exposes `GET /version`; auth exposes the same fields on `/api/health`. Use `checkCompat` from `@ctxmoor/core` before enabling cross-surface features such as future context sync.
-- Desktop build: `TAURI_SIGNING_PRIVATE_KEY=<path-or-key> bun run --cwd apps/web desktop:build`. The updater pubkey lives in `tauri.conf.json`; the private key and password must never be committed. Requires Rust 1.92+ and the Xcode command line tools. Builds are currently unsigned by Apple (internal testing only) until a Developer ID certificate and notarization are available.
-- Desktop updater behavior: the app checks 30s after launch (jittered ±20%), then hourly; failed checks retry after 15 minutes, and window focus can trigger a check at most every 30 minutes. New versions download and verify in the background; installing asks for confirmation, warns when AI replies or writes are still in flight, and can be snoozed for 30 minutes or skipped (the last 16 skipped versions are remembered locally).
-- Release manifest: `bun run scripts/release-manifest.ts --version <version> --notes "<notes>" [--artifact <platform>=<path>]` writes `dist/release/latest.json` and copies signed artifacts. Upload with `OSS_RELEASE_BUCKET=<bucket> bun run scripts/release-publish.ts` to a dedicated public-read bucket/prefix (default `https://dl.example.com/ctxmoor/latest.json`). Do not put update artifacts behind the password gateway; Tauri cannot complete password prompts.
-- Cloud deploy order: apply expand-only migrations (`bun run db:migrate`) before deploying server/auth, then remove old structures in a later release. Migrations are forward-only; roll back with a Neon branch/PITR and the previous deployment instead of down SQL.
-- Daemon upgrades replace the installed binary. The daemon is not self-updating and refuses to start when its migration history does not match; clients should treat a schema/version mismatch as "upgrade required" instead of writing.
-
-## Git Hooks and Formatting
-
-- Run checks: `bun run check`
-
-## Project Structure
-
-```
-ctxmoor/
-├── apps/
-│   ├── web/         # Frontend application (React + TanStack Router)
-│   ├── docs/        # Documentation site (Astro Starlight)
-│   └── server/      # Backend API (Hono, TRPC)
-├── packages/
-│   ├── ui/          # Shared shadcn/ui components and styles
-│   ├── api/         # API layer / business logic
-│   ├── auth/        # Authentication configuration & logic
-│   └── db/          # Database schema & queries
-```
-
-## Available Scripts
-
-- `bun run dev`: Start all applications in development mode
-- `bun run build`: Build all applications
-- `bun run dev:web`: Start only the web application
-- `bun run dev:server`: Start only the server
-- `bun run dev:daemon`: Start the local M1 daemon on loopback (defaults to port 8787)
-- `bun test packages/core apps/daemon`: Verify M1 contracts, SQLite migrations and isolated HTTP/MCP probes
-- `bun run check-types`: Check TypeScript types across all apps
-- `bun run db:push`: Push schema changes to database
-- `bun run db:generate`: Generate database client/types
-- `bun run db:migrate`: Run database migrations
-- `bun run db:studio`: Open database studio UI
-- `bun run admin:create -- --email <email> --password <password>`: Create an initial admin user
-- `bun run check`: Run Biome formatting and linting
-- `cd apps/web && bun run desktop:dev`: Start Tauri desktop app in development
-- `cd apps/web && bun run desktop:build`: Build Tauri desktop app
-- `cd apps/docs && bun run dev`: Start documentation site
-- `cd apps/docs && bun run build`: Build documentation site
-- `bun run docker:build`: Build the Docker Compose images
-- `bun run docker:up`: Build and start the Docker Compose stack
-- `bun run docker:logs`: Tail logs from the Docker Compose stack
-- `bun run docker:down`: Stop the Docker Compose stack
-
-## Local M1 Foundation
-
-`packages/core` contains strict metadata contracts, permission intersection/narrowing, risk classification and log redaction. `apps/daemon` owns a separate twelve-table SQLite database and append-only audit migrations; it does not reuse the cloud Postgres data plane.
-
-For an isolated development run from the repo root:
-
-```bash
-CTXMOOR_DAEMON_DATABASE_PATH=:memory: bun run dev:daemon
-```
-
-The same-origin auth proxy defaults to a 30-second timeout. Set `CTXMOOR_DAEMON_AUTH_TIMEOUT_MS` (1,000–120,000) only when a local Better Auth deployment needs a different bound; timeout failures still return only a generic 503.
-
-`/healthz` reports minimal health metadata. Control tRPC calls and `/mcp` currently fail closed: Better Auth owner binding and the real Agent gateway are subsequent M1 tasks, not enabled by a local Owner token. The MCP SDK probe is test-only and does not expose a production tool.
-
-Without an explicit database path, the daemon uses `~/.ctxmoor/ctxmoor.db`. New files are private; existing unversioned or unrelated databases are refused rather than altered. Tests use memory or temporary directories, never real Keychain credentials. The current Hono CLI requires Node hooks unavailable in Bun 1.3.14; HTTP validation uses `app.request()` and real loopback lifecycle tests instead.
-
-## Better Auth Schema Generation
-
-After changing auth plugins or schema options, run `bun run auth:generate` from the project root. The script runs the Better Auth CLI through `varlock run` from the owning app directory, loading the auth instance from `src/services.ts`. Review the schema changes, then use your ORM's migration workflow to apply them.
+**Not yet chosen.** Until a license file is added, all rights are reserved and
+the code is not licensed for reuse. Do not treat this repository as open source
+yet.
