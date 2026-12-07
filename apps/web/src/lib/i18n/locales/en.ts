@@ -104,6 +104,7 @@ export const en: Dictionary = {
 			security: "Account security",
 			tokens: "Access tokens",
 			appearance: "Appearance & language",
+			remote: "Remote connection",
 		},
 		knowledgeBases: {
 			eyebrow: "Access · Knowledge bases",

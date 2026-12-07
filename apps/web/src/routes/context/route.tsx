@@ -265,6 +265,11 @@ const SPACES = [
 				labelKey: "console.items.appearance",
 				icon: Palette,
 			},
+			{
+				to: "/context/remote",
+				labelKey: "console.items.remote",
+				icon: Globe,
+			},
 		],
 	},
 ] as const;

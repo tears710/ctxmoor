@@ -109,6 +109,7 @@ export const zhCN = {
 			security: "账号安全",
 			tokens: "令牌管理",
 			appearance: "外观与语言",
+			remote: "远程连接",
 		},
 		knowledgeBases: {
 			eyebrow: "接入 · 知识库",

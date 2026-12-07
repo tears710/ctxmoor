@@ -130,7 +130,7 @@ export function createApp(deps: AppDependencies): Hono<{
 					? origin
 					: undefined,
 			allowMethods: ["GET", "POST", "OPTIONS"],
-			allowHeaders: ["content-type"],
+			allowHeaders: ["content-type", "authorization"],
 			credentials: true,
 			maxAge: 600,
 		}),

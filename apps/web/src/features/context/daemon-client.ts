@@ -7,8 +7,61 @@ import type { ContextSnapshot } from "./mock-data";
  * `VITE_CTXMOOR_DAEMON_URL` points at the loopback daemon.
  */
 export const DEFAULT_DAEMON_URL = "http://127.0.0.1:8787";
+const REMOTE_STORAGE_KEY = "ctxmoor-remote";
+
+export interface RemoteDaemonConfig {
+	url: string;
+	token: string;
+}
+
+function remoteUrlAllowed(url: URL): boolean {
+	if (url.protocol === "https:") return true;
+	return (
+		url.protocol === "http:" &&
+		(url.hostname === "127.0.0.1" ||
+			url.hostname === "::1" ||
+			url.hostname === "localhost")
+	);
+}
+
+export function readRemoteConfig(): RemoteDaemonConfig | null {
+	try {
+		const raw = window.localStorage.getItem(REMOTE_STORAGE_KEY);
+		if (!raw) return null;
+		const parsed = JSON.parse(raw) as Partial<RemoteDaemonConfig>;
+		if (typeof parsed.url !== "string" || typeof parsed.token !== "string") {
+			return null;
+		}
+		if (!parsed.url.trim() || !parsed.token.trim()) return null;
+		const url = new URL(parsed.url);
+		if (!remoteUrlAllowed(url)) return null;
+		return { url: url.toString().replace(/\/$/, ""), token: parsed.token };
+	} catch {
+		return null;
+	}
+}
+
+export function saveRemoteConfig(config: RemoteDaemonConfig): void {
+	const url = new URL(config.url);
+	if (!remoteUrlAllowed(url)) {
+		throw new Error("远程地址必须使用 https（本机回环调试可用 http）");
+	}
+	window.localStorage.setItem(
+		REMOTE_STORAGE_KEY,
+		JSON.stringify({
+			url: url.toString().replace(/\/$/, ""),
+			token: config.token,
+		}),
+	);
+}
+
+export function clearRemoteConfig(): void {
+	window.localStorage.removeItem(REMOTE_STORAGE_KEY);
+}
 
 export function daemonUrl(): string {
+	const remote = readRemoteConfig();
+	if (remote) return remote.url;
 	const configured = import.meta.env.VITE_CTXMOOR_DAEMON_URL as
 		| string
 		| undefined;
@@ -20,8 +73,10 @@ export function mcpEndpoint(): string {
 	return `${daemonUrl()}/mcp`;
 }
 
-/** Same-origin proxy in the browser; direct loopback inside the desktop app. */
+/** Remote mode talks straight to the tunnel URL; local mode uses the proxy. */
 function apiBase(): string {
+	const remote = readRemoteConfig();
+	if (remote) return remote.url;
 	return isTauri() ? daemonUrl() : "/context-api";
 }
 
@@ -77,15 +132,19 @@ async function trpcRequest<T>(
 	if (init.method === "GET") {
 		url.searchParams.set("input", JSON.stringify(init.input ?? {}));
 	}
+	const remote = readRemoteConfig();
 	const headers: Record<string, string> = {
 		"content-type": "application/json",
 	};
+	if (remote) {
+		headers.authorization = `Bearer ${remote.token}`;
+	}
 	let response: Response;
 	try {
 		response = await fetch(url, {
 			method: init.method,
 			headers,
-			credentials: "include",
+			credentials: remote ? "omit" : "include",
 			cache: "no-store",
 			body:
 				init.method === "POST" ? JSON.stringify(init.input ?? {}) : undefined,
@@ -99,6 +158,9 @@ async function trpcRequest<T>(
 		.json()
 		.catch(() => null)) as TrpcEnvelope<T> | null;
 	if (response.status === 401) {
+		if (remote) {
+			throw new Error("远程令牌无效或已过期，请到「令牌管理」重新创建。");
+		}
 		if (typeof window !== "undefined") {
 			window.location.assign(
 				`/login?next=${encodeURIComponent(window.location.pathname)}`,
