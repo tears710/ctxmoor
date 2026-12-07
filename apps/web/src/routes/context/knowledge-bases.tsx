@@ -7,10 +7,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
 	createKnowledgeBaseSource,
+	deleteSource,
 	fetchKnowledgeProviders,
 	fetchSources,
 	type KnowledgeProvider,
 	type KnowledgeProviderStatus,
+	pauseSource,
+	resumeSource,
 	type SourceDto,
 	syncSource,
 } from "@/features/context/daemon-client";
@@ -70,6 +73,7 @@ function KnowledgeBasesScreen() {
 	const [apiKeyEnv, setApiKeyEnv] = useState("");
 	const [maxDocs, setMaxDocs] = useState("50");
 	const [busy, setBusy] = useState(false);
+	const [rowBusy, setRowBusy] = useState<string | null>(null);
 	const [message, setMessage] = useState<string | null>(null);
 	const [actionError, setActionError] = useState<string | null>(null);
 
@@ -141,6 +145,19 @@ function KnowledgeBasesScreen() {
 			setActionError(cause instanceof Error ? cause.message : String(cause));
 		} finally {
 			setBusy(false);
+		}
+	};
+
+	const runRow = async (sourceId: string, action: () => Promise<unknown>) => {
+		setRowBusy(sourceId);
+		setActionError(null);
+		try {
+			await action();
+			await load();
+		} catch (cause) {
+			setActionError(cause instanceof Error ? cause.message : String(cause));
+		} finally {
+			setRowBusy(null);
 		}
 	};
 
@@ -395,17 +412,60 @@ function KnowledgeBasesScreen() {
 										{source.documentCount} 个文件
 									</p>
 								</div>
-								<StatusPill
-									tone={
-										source.status === "active"
-											? "healthy"
-											: source.status === "error"
-												? "risk"
-												: "neutral"
-									}
-								>
-									{source.status}
-								</StatusPill>
+								<div className="flex shrink-0 items-center gap-1.5">
+									<StatusPill
+										tone={
+											source.status === "active"
+												? "healthy"
+												: source.status === "error"
+													? "risk"
+													: "neutral"
+										}
+									>
+										{source.status}
+									</StatusPill>
+									<Button
+										variant="ghost"
+										size="sm"
+										disabled={rowBusy === source.id}
+										onClick={() =>
+											void runRow(source.id, () => syncSource(source.id))
+										}
+									>
+										重新同步
+									</Button>
+									<Button
+										variant="ghost"
+										size="sm"
+										disabled={rowBusy === source.id}
+										onClick={() =>
+											void runRow(source.id, () =>
+												source.status === "paused"
+													? resumeSource(source.id)
+													: pauseSource(source.id),
+											)
+										}
+									>
+										{source.status === "paused" ? "恢复" : "暂停"}
+									</Button>
+									<Button
+										variant="ghost"
+										size="sm"
+										disabled={rowBusy === source.id}
+										onClick={() => {
+											if (
+												!window.confirm(
+													`移除「${source.name}」？会进入隔离区。`,
+												)
+											) {
+												return;
+											}
+											void runRow(source.id, () => deleteSource(source.id));
+										}}
+									>
+										移除
+									</Button>
+								</div>
 							</div>
 						))}
 					</div>

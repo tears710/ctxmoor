@@ -141,6 +141,7 @@ describe("MCP gateway tools", () => {
 				"context.pack",
 				"context.sources",
 				"context.memory",
+				"context.search",
 				"ontology.get",
 				"ontology.neighbors",
 				"ontology.search",
@@ -706,6 +707,29 @@ describe("manifest sources through the gateway", () => {
 				...((second.body.files as Array<{ path: string }>) ?? []),
 			].map((file) => file.path);
 			expect(new Set(seen).size).toBe(3);
+
+			const search = await call(client, "context.search", {
+				leaseToken: lease.leaseToken,
+				query: "body",
+				limit: 2,
+			});
+			expect(search.body.total).toBe(3);
+			expect(search.body.returned).toBe(2);
+			expect(search.body.hasMore).toBe(true);
+			const snippet = (
+				search.body.matches as Array<{ snippet: string; offset: number }>
+			)[0];
+			expect(snippet?.snippet).toContain("body");
+			expect(snippet?.offset ?? -1).toBeGreaterThanOrEqual(0);
+
+			const rest = await call(client, "context.search", {
+				leaseToken: lease.leaseToken,
+				query: "body",
+				limit: 2,
+				cursor: search.body.nextCursor as string,
+			});
+			expect(rest.body.returned).toBe(1);
+			expect(rest.body.hasMore).toBe(false);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}

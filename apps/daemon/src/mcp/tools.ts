@@ -200,6 +200,7 @@ export const GATEWAY_TOOL_NAMES = [
 	"context.pack",
 	"context.sources",
 	"context.memory",
+	"context.search",
 	"action.request",
 	"action.status",
 	"ontology.search",
@@ -421,6 +422,108 @@ export function registerGatewayTools(
 					ref: `context.memory:${source.sourceId}:${files.length}`,
 					leaseId: usable.lease.id,
 					policy: { sourceId: source.sourceId, path: path ?? null },
+				};
+			}),
+	);
+
+	server.registerTool(
+		"context.search",
+		{
+			description:
+				"Search decrypted bodies inside the sources this lease authorizes and return cited snippets. Read-only; re-checks the lease and live grants on every call. Use nextCursor to page.",
+			inputSchema: {
+				leaseToken: z.string().min(1),
+				query: z.string().min(1),
+				sourceId: z.string().min(1).optional(),
+				limit: z.number().int().min(1).max(20).optional(),
+				cursor: z.string().min(1).max(512).optional(),
+			},
+		},
+		async ({ leaseToken, query, sourceId, limit, cursor }) =>
+			runTool(runtime, "cite", async (refs) => {
+				const usable = requireLease(runtime, leaseToken, refs);
+				const needle = query.toLowerCase();
+				const sources = usable.summary.sources
+					.filter((source) => source.allowed && source.contentIngested)
+					.filter((source) => !sourceId || source.sourceId === sourceId);
+				const service = new SourceService({
+					db: runtime.db,
+					cipher: runtime.cipher,
+				});
+				const matches: Array<{
+					sourceId: string;
+					name: string;
+					kind: string;
+					path: string;
+					hash: string;
+					versionId: string | null;
+					offset: number;
+					snippet: string;
+				}> = [];
+				for (const source of sources) {
+					const documents = service
+						.documents(source.sourceId)
+						.sort((left, right) => left.path.localeCompare(right.path));
+					for (const doc of documents) {
+						const haystack = doc.content.toLowerCase();
+						let index = haystack.indexOf(needle);
+						while (index >= 0) {
+							const start = Math.max(0, index - 80);
+							const end = Math.min(
+								doc.content.length,
+								index + needle.length + 120,
+							);
+							matches.push({
+								sourceId: source.sourceId,
+								name: source.name,
+								kind: source.kind,
+								path: doc.path,
+								hash: doc.hash,
+								versionId: doc.currentVersionId,
+								offset: index,
+								snippet: doc.content.slice(start, end),
+							});
+							index = haystack.indexOf(needle, index + needle.length);
+						}
+					}
+				}
+				const key = (match: (typeof matches)[number]) =>
+					`${match.sourceId}|${match.path}|${match.offset}`;
+				const total = matches.length;
+				let candidates = matches;
+				if (cursor) {
+					let after: string;
+					try {
+						after = Buffer.from(cursor, "base64url").toString("utf8");
+					} catch {
+						throw new ContextError("INVALID_INPUT", "invalid cursor");
+					}
+					if (!after) {
+						throw new ContextError("INVALID_INPUT", "invalid cursor");
+					}
+					candidates = matches.filter((match) => key(match) > after);
+				}
+				const page = candidates.slice(0, limit ?? 10);
+				const last = page.at(-1);
+				const nextCursor =
+					last && page.length < candidates.length
+						? Buffer.from(key(last), "utf8").toString("base64url")
+						: null;
+				return {
+					data: {
+						leaseId: usable.lease.id,
+						packId: usable.pack.id,
+						packTask: usable.pack.task,
+						query,
+						total,
+						returned: page.length,
+						hasMore: nextCursor !== null,
+						nextCursor,
+						matches: page,
+					},
+					ref: `context.search:${page.length}/${total}`,
+					leaseId: usable.lease.id,
+					policy: { query, sourceId: sourceId ?? null },
 				};
 			}),
 	);
