@@ -526,7 +526,13 @@ function KnowledgeBasesScreen() {
 													: "neutral"
 										}
 									>
-										{source.status}
+										{source.status === "active"
+											? t("console.knowledgeBases.statusActive")
+											: source.status === "error"
+												? t("console.knowledgeBases.statusError")
+												: source.status === "deleted"
+													? t("console.knowledgeBases.statusDeleted")
+													: t("console.knowledgeBases.statusPaused")}
 									</StatusPill>
 									<Button
 										variant="ghost"

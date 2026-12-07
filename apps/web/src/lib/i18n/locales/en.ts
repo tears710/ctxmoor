@@ -80,6 +80,12 @@ export const en: Dictionary = {
 		unitRows: "{count} rows",
 		unitGroups: "{count} groups",
 		unitScopes: "{count} scopes",
+		agent: "Agent",
+		scope: "Scope",
+		ttl: "TTL",
+		trace: "Trace",
+		skill: "Skill",
+		provider: "Provider",
 	},
 	console: {
 		breadcrumb: "Breadcrumb",
@@ -124,6 +130,7 @@ export const en: Dictionary = {
 			remote: "Remote connection",
 		},
 		overview: {
+			eyebrow: "Context OS · M1",
 			title: "Overview",
 			description:
 				"See what your AI assistants can use and what got blocked. Check, allow, package and keep records in four steps.",
@@ -231,6 +238,14 @@ export const en: Dictionary = {
 			colType: "Type",
 			colRef: "Reference",
 			colResult: "Result",
+			evidenceOk: "OK",
+			evidenceDenied: "Denied",
+			evidenceError: "Error",
+			kindLoad: "Load",
+			kindCite: "Cite",
+			kindCall: "Call",
+			kindDeny: "Deny",
+			kindWriteback: "Writeback",
 		},
 		packs: {
 			eyebrow: "Task packs",
@@ -359,6 +374,7 @@ export const en: Dictionary = {
 				"Generate an executive brief for the client business review",
 			providerDingtalk: "DingTalk OA",
 			providerSmtp: "SMTP email",
+			providerCrm: "CRM API",
 		},
 		capabilities: {
 			eyebrow: "Capabilities & permissions",
@@ -696,6 +712,10 @@ export const en: Dictionary = {
 			qmindEnvHint:
 				"Detected from CTXMOOR_QMIND_MCP; reads all notebooks by default",
 			countUnit: "{count}",
+			statusActive: "Active",
+			statusPaused: "Paused",
+			statusError: "Error",
+			statusDeleted: "Removed",
 		},
 		ui: {
 			serviceUnavailable: "Local service is unavailable",

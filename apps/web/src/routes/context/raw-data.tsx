@@ -56,6 +56,7 @@ const LOCAL_ZH = {
 	allSources: "全部来源",
 	allTypes: "全部类型",
 	localFile: "本地文件",
+	webSession: "网页登录态",
 	colSource: "来源",
 	colPath: "路径",
 	colType: "类型 / 大小",
@@ -103,6 +104,7 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	allSources: "All sources",
 	allTypes: "All types",
 	localFile: "Local file",
+	webSession: "Cookie",
 	colSource: "Source",
 	colPath: "Path",
 	colType: "Type / size",
@@ -316,7 +318,7 @@ function RawDataScreen() {
 					>
 						<option value="all">{t("allTypes")}</option>
 						<option value="local_file">{t("localFile")}</option>
-						<option value="cookie_http">Cookie</option>
+						<option value="cookie_http">{t("webSession")}</option>
 					</select>
 				</div>
 

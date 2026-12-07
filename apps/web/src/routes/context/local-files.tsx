@@ -60,7 +60,7 @@ const LOCAL_ZH = {
 	filesIngestable: "{count} 个可接入文件",
 	dirsScanned: "{count} 个目录 · 扫描于 {time}",
 	byFolder: "按目录加入",
-	scopeAuto: "scope 自动生成，不手填路径",
+	scopeAuto: "范围自动生成，不手填路径",
 	sensitiveSkipped: "{count} 个敏感项已跳过",
 	sensitiveHint: "密钥 / 隐藏文件 / 系统目录",
 	truncated: "结果已截断",

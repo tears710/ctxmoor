@@ -56,8 +56,8 @@ const LOCAL_ZH = {
 	step1Sub: "{count} 个来源已发现",
 	step2Title: "确认允许范围",
 	step2Sub: "由你勾选目录",
-	step3Title: "把 MCP 接给已有 Agent",
-	step3Sub: "{count} 个 Agent 已接入",
+	step3Title: "把 MCP 接给已有助手",
+	step3Sub: "{count} 个助手已接入",
 	step4Title: "助手开始使用任务包",
 	step4Sub: "首次调用 ≤ 10 分钟",
 	sourcesTitle: "来源连接",
@@ -104,9 +104,10 @@ const LOCAL_ZH = {
 	docCountInline: "{name} · {count} 个文档",
 	done: "完成",
 	paused: "暂停",
-	statAgent: "Agent",
+	statAgent: "助手",
 	unitAgents: "个",
 	unitItems: "项",
+	skillMcp: "技能 / MCP",
 	hintOnline: "{count} 个在线",
 	hintScan: "来自本机扫描",
 	credentials: "凭据代号",
@@ -184,6 +185,7 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	statAgent: "Agent",
 	unitAgents: "agents",
 	unitItems: "items",
+	skillMcp: "Skill / MCP",
 	hintOnline: "{count} online",
 	hintScan: "From local scan",
 	credentials: "Credential aliases",
@@ -689,7 +691,7 @@ function ConnectScreen() {
 					})}
 				/>
 				<StatCard
-					label="Skill / MCP"
+					label={t("skillMcp")}
 					value={snapshot.skills.length + snapshot.mcpServers.length}
 					unit={t("unitItems")}
 					hint={t("hintScan")}

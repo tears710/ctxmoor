@@ -57,7 +57,7 @@ const LOCAL_ZH = {
 	checkMachine: "检查本机",
 	lastScan: "最近扫描 {time}",
 	scanStarted: "扫描已启动，结果约 1 秒后刷新。",
-	statSkill: "Skill 发现",
+	statSkill: "技能发现",
 	statMcp: "MCP 发现",
 	statPending: "待加入",
 	statConflict: "同名冲突",
@@ -65,7 +65,7 @@ const LOCAL_ZH = {
 	unitRows: "项",
 	hintJoined: "{count} 个已加入",
 	hintPending: "未注册、未禁用且无冲突",
-	hintConflict: "跨 Agent 同名但内容不一致",
+	hintConflict: "跨助手同名但内容不一致",
 	pendingBadge: "待处理",
 	cleared: "已清空",
 	conflictBadge: "需裁决",
@@ -77,7 +77,7 @@ const LOCAL_ZH = {
 	addCount: "加入管理 ({count})",
 	searchPlaceholder: "搜索名称、描述或路径",
 	filterAll: "全部",
-	filterSkill: "Skill",
+	filterSkill: "技能",
 	filterMcp: "MCP",
 	allSources: "全部来源",
 	emptyTitle: "还没检查到技能或工具服务",
@@ -107,12 +107,12 @@ const LOCAL_ZH = {
 	fieldVersion: "版本",
 	fieldSkillPath: "技能路径",
 	fieldTransport: "传输",
-	fieldEndpoint: "Endpoint",
+	fieldEndpoint: "接口地址",
 	fieldStartCommand: "启动命令",
 	namePlaceholder: "例如 deal-room…",
 	skillPathPlaceholder: "/path/to/skill 或 SKILL.md…",
 	manualJoin: "手动加入",
-	manualJoined: "已手动加入 {name}（不属于任何 Agent 扫描）。",
+	manualJoined: "已手动加入 {name}（不属于任何助手扫描）。",
 	errName: "请填写能力名称。",
 	errSkillPath: "请填写技能目录或 SKILL.md 路径。",
 	errMcpEndpoint: "请填写 MCP endpoint 或启动命令。",
@@ -133,7 +133,7 @@ const LOCAL_ZH = {
 	conflictDesc:
 		"不同助手里有同名但内容不同的技能时，这里只提醒，不自动合并；加入管理前由你选留哪一份。",
 	conflictGroups: "{count} 组冲突",
-	noConflictFound: "未发现跨 Agent 同名但内容不一致的能力。",
+	noConflictFound: "未发现跨助手同名但内容不一致的能力。",
 	copies: "{count} 份副本 · 建议先确认版本与内容再加入",
 	registryTitle: "已加入的能力",
 	registryDesc:
@@ -976,8 +976,8 @@ function SkillsMcpScreen() {
 								setManualType(event.target.value as "skill" | "mcp")
 							}
 						>
-							<option value="skill">Skill</option>
-							<option value="mcp">MCP</option>
+							<option value="skill">{t("filterSkill")}</option>
+							<option value="mcp">{t("filterMcp")}</option>
 						</select>
 					</div>
 					<div className="space-y-1 text-[12px]">
@@ -1158,7 +1158,7 @@ function SkillsMcpScreen() {
 											{skill.name}
 										</td>
 										<td className="py-2 pr-2">
-											<StatusPill tone="violet">Skill</StatusPill>
+											<StatusPill tone="violet">{t("filterSkill")}</StatusPill>
 										</td>
 										<td className="text-muted-foreground py-2 pr-2">
 											{skill.version}
@@ -1222,7 +1222,7 @@ function SkillsMcpScreen() {
 											{server.name}
 										</td>
 										<td className="py-2 pr-2">
-											<StatusPill tone="neutral">MCP</StatusPill>
+											<StatusPill tone="neutral">{t("filterMcp")}</StatusPill>
 										</td>
 										<td className="text-muted-foreground py-2 pr-2">
 											{server.version}

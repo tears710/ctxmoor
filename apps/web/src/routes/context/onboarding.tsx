@@ -1,6 +1,7 @@
 import type { ScanCandidate } from "@ctxmoor/core";
 import { Button } from "@ctxmoor/ui/components/button";
 import { StatusPill } from "@ctxmoor/ui/components/status-pill";
+import { cn } from "@ctxmoor/ui/lib/utils";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
 	ArrowRight,
@@ -26,6 +27,7 @@ import {
 import { shortTime } from "@/features/context/mock-data";
 import { useSnapshot } from "@/features/context/mock-state";
 import {
+	capsClass,
 	formatNumber,
 	PageHeader,
 	Panel,
@@ -39,17 +41,11 @@ import {
 	MODE_META,
 	PACK_STATUS_TONE,
 } from "@/features/context/view-models";
-import { type TranslateFn, useT } from "@/lib/i18n";
+import { type TranslateFn, useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/onboarding")({
 	component: OnboardingScreen,
 });
-
-const KIND_LABEL: Record<string, string> = {
-	agent: "Agent",
-	skill: "Skill",
-	mcp: "MCP",
-};
 
 function candidateState(
 	candidate: ScanCandidate,
@@ -81,7 +77,7 @@ function candidateState(
 }
 
 function OnboardingScreen() {
-	const t = useT();
+	const { t, locale } = useI18n();
 	const { status, snapshot, error, retry } = useSnapshot();
 	const [scanning, setScanning] = useState(false);
 	const [scanError, setScanError] = useState<string | null>(null);
@@ -416,8 +412,19 @@ function OnboardingScreen() {
 										key={`${candidate.kind}-${candidate.name}-${candidate.configPath}`}
 										className="flex flex-wrap items-center gap-2 py-2 first:pt-0 last:pb-0"
 									>
-										<span className="text-muted-foreground w-12 shrink-0 text-[10px] tracking-[0.12em] uppercase">
-											{KIND_LABEL[candidate.kind] ?? candidate.kind}
+										<span
+											className={cn(
+												"text-muted-foreground w-12 shrink-0 text-[10px]",
+												capsClass(locale),
+											)}
+										>
+											{candidate.kind === "agent"
+												? t("common.agent")
+												: candidate.kind === "skill"
+													? t("common.skill")
+													: candidate.kind === "mcp"
+														? "MCP"
+														: candidate.kind}
 										</span>
 										<span className="min-w-0 flex-1 truncate text-[12px]">
 											{candidate.name}
@@ -440,15 +447,20 @@ function OnboardingScreen() {
 						<div className="overflow-x-auto">
 							<table className="w-full border-collapse text-left text-[11.5px]">
 								<thead>
-									<tr className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
-										<th className="pb-2 font-medium">Agent</th>
+									<tr
+										className={cn(
+											"text-muted-foreground text-[10px]",
+											capsClass(locale),
+										)}
+									>
+										<th className="pb-2 font-medium">{t("common.agent")}</th>
 										<th className="pb-2 font-medium">
 											{t("console.onboarding.colCapability")}
 										</th>
 										<th className="pb-2 font-medium">
 											{t("console.onboarding.colMode")}
 										</th>
-										<th className="pb-2 font-medium">Scope</th>
+										<th className="pb-2 font-medium">{t("common.scope")}</th>
 										<th className="pb-2 text-right font-medium">
 											{t("console.onboarding.colRisk")}
 										</th>

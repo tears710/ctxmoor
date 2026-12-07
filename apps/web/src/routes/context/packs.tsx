@@ -3,6 +3,7 @@ import { Checkbox } from "@ctxmoor/ui/components/checkbox";
 import { EffectiveGrant } from "@ctxmoor/ui/components/effective-grant";
 import { Input } from "@ctxmoor/ui/components/input";
 import { StatusPill } from "@ctxmoor/ui/components/status-pill";
+import { cn } from "@ctxmoor/ui/lib/utils";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
 	ArrowRight,
@@ -30,6 +31,7 @@ import { computeEffectiveGrantView } from "@/features/context/grants";
 import type { ContextSnapshot } from "@/features/context/mock-data";
 import { useSnapshot } from "@/features/context/mock-state";
 import {
+	capsClass,
 	formatNumber,
 	PageHeader,
 	Panel,
@@ -44,7 +46,7 @@ import {
 	MODE_META,
 	PACK_STATUS_TONE,
 } from "@/features/context/view-models";
-import { type TranslateFn, useT } from "@/lib/i18n";
+import { type TranslateFn, useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/packs")({
 	validateSearch: (search: Record<string, unknown>): { new?: boolean } => {
@@ -76,10 +78,13 @@ const MOUNT_ICON = {
 
 const PROVIDER_KEY: Record<
 	string,
-	"console.packs.providerDingtalk" | "console.packs.providerSmtp"
+	| "console.packs.providerDingtalk"
+	| "console.packs.providerSmtp"
+	| "console.packs.providerCrm"
 > = {
 	dingtalk: "console.packs.providerDingtalk",
 	smtp: "console.packs.providerSmtp",
+	crm: "console.packs.providerCrm",
 };
 
 const RISK_BY_MODE = {
@@ -172,7 +177,7 @@ function blankPackForm(): PackFormState {
 }
 
 function PacksScreen() {
-	const t = useT();
+	const { t, locale } = useI18n();
 	const { status, snapshot, error, retry } = useSnapshot();
 	const search = Route.useSearch();
 	const [selectedId, setSelectedId] = useState<string>("");
@@ -893,7 +898,12 @@ function PacksScreen() {
 					<Panel kicker="Lease" title={t("console.packs.leaseTitle")}>
 						<div className="grid grid-cols-2 gap-2 text-[11px]">
 							<div className="glass-row rounded-lg px-3 py-2">
-								<div className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
+								<div
+									className={cn(
+										"text-muted-foreground text-[10px]",
+										capsClass(locale),
+									)}
+								>
 									{t("console.packs.capRefs")}
 								</div>
 								<div className="font-heading mt-0.5 text-sm tabular-nums">
@@ -901,7 +911,12 @@ function PacksScreen() {
 								</div>
 							</div>
 							<div className="glass-row rounded-lg px-3 py-2">
-								<div className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
+								<div
+									className={cn(
+										"text-muted-foreground text-[10px]",
+										capsClass(locale),
+									)}
+								>
 									{t("console.packs.grantEntries")}
 								</div>
 								<div className="font-heading mt-0.5 text-sm tabular-nums">
@@ -947,16 +962,21 @@ function PacksScreen() {
 					<div className="overflow-x-auto">
 						<table className="w-full min-w-[720px] border-collapse text-left text-[11.5px]">
 							<thead>
-								<tr className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
-									<th className="pb-2 font-medium">Agent</th>
+								<tr
+									className={cn(
+										"text-muted-foreground text-[10px]",
+										capsClass(locale),
+									)}
+								>
+									<th className="pb-2 font-medium">{t("common.agent")}</th>
 									<th className="pb-2 font-medium">
 										{t("console.packs.colCapability")}
 									</th>
 									<th className="pb-2 font-medium">
 										{t("console.packs.colMode")}
 									</th>
-									<th className="pb-2 font-medium">Scope</th>
-									<th className="pb-2 font-medium">TTL</th>
+									<th className="pb-2 font-medium">{t("common.scope")}</th>
+									<th className="pb-2 font-medium">{t("common.ttl")}</th>
 									<th className="pb-2 font-medium">
 										{t("console.packs.colRisk")}
 									</th>

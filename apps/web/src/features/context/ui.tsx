@@ -4,7 +4,7 @@ import { cn } from "@ctxmoor/ui/lib/utils";
 import { AlertTriangle, Inbox, RefreshCw } from "lucide-react";
 import type * as React from "react";
 
-import { useT } from "@/lib/i18n";
+import { type Locale, useT } from "@/lib/i18n";
 
 const TONE_DOT: Record<string, string> = {
 	violet: "bg-violet-500",
@@ -286,7 +286,11 @@ export function ScanStrip({
 	items,
 	className,
 }: {
-	items: Array<{ tone: ScanTone; title: React.ReactNode; sub?: React.ReactNode }>;
+	items: Array<{
+		tone: ScanTone;
+		title: React.ReactNode;
+		sub?: React.ReactNode;
+	}>;
 	className?: string;
 }) {
 	return (
@@ -353,6 +357,11 @@ export function Switch({
 			/>
 		</button>
 	);
+}
+
+/** Letter-spaced uppercase suits Latin labels; CJK keeps normal tracking. */
+export function capsClass(locale: Locale): string {
+	return locale === "zh-CN" ? "" : "tracking-[0.12em] uppercase";
 }
 
 export function formatNumber(value: number): string {

@@ -12,6 +12,7 @@ import {
 import { type ContextSnapshot, shortTime } from "@/features/context/mock-data";
 import { useSnapshot } from "@/features/context/mock-state";
 import {
+	capsClass,
 	formatNumber,
 	PageHeader,
 	Panel,
@@ -21,11 +22,31 @@ import {
 	StatCard,
 } from "@/features/context/ui";
 import { AUDIT_RESULT_META, actorLabel } from "@/features/context/view-models";
-import { type TranslateFn, useT } from "@/lib/i18n";
+import { type TranslateFn, type TranslationKey, useI18n } from "@/lib/i18n";
 
 function auditResultLabel(t: TranslateFn, result: string): string {
 	const meta = AUDIT_RESULT_META[result];
 	return meta ? t(meta.labelKey) : result;
+}
+
+const EVIDENCE_KIND_KEY: Record<string, TranslationKey> = {
+	load: "console.audit.kindLoad",
+	cite: "console.audit.kindCite",
+	call: "console.audit.kindCall",
+	deny: "console.audit.kindDeny",
+	writeback: "console.audit.kindWriteback",
+};
+
+function evidenceKindLabel(t: TranslateFn, kind: string): string {
+	const key = EVIDENCE_KIND_KEY[kind];
+	return key ? t(key) : kind;
+}
+
+function evidenceResultLabel(t: TranslateFn, result: string): string {
+	if (result === "ok") return t("console.audit.evidenceOk");
+	if (result === "denied") return t("console.audit.evidenceDenied");
+	if (result === "error") return t("console.audit.evidenceError");
+	return result;
 }
 
 export const Route = createFileRoute("/context/audit")({
@@ -53,7 +74,7 @@ function policySummary(policy: Record<string, unknown>): string {
 }
 
 function AuditScreen() {
-	const t = useT();
+	const { t, locale } = useI18n();
 	const { status, snapshot, error, retry } = useSnapshot();
 	const [filter, setFilter] = useState<AuditFilter>("all");
 	const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -291,7 +312,12 @@ function AuditScreen() {
 											key={label}
 											className="glass-row rounded-lg px-2.5 py-2"
 										>
-											<div className="text-muted-foreground text-[9.5px] tracking-[0.12em] uppercase">
+											<div
+												className={cn(
+													"text-muted-foreground text-[9.5px]",
+													capsClass(locale),
+												)}
+											>
 												{label}
 											</div>
 											<div className="mt-0.5 truncate font-mono text-[10.5px]">
@@ -314,14 +340,16 @@ function AuditScreen() {
 									</div>
 									{evidence ? (
 										<div className="glass-row flex flex-wrap items-center gap-2 rounded-lg px-2.5 py-2 text-[10.5px]">
-											<span className="font-mono">{evidence.kind}</span>
+											<span className="font-mono">
+												{evidenceKindLabel(t, evidence.kind)}
+											</span>
 											<span className="text-muted-foreground min-w-0 flex-1 truncate font-mono">
 												{evidence.ref}
 											</span>
 											<StatusPill
 												tone={evidence.result === "ok" ? "healthy" : "risk"}
 											>
-												{evidence.result}
+												{evidenceResultLabel(t, evidence.result)}
 											</StatusPill>
 										</div>
 									) : (
@@ -410,11 +438,16 @@ function AuditScreen() {
 				<div className="overflow-x-auto">
 					<table className="w-full min-w-[640px] border-collapse text-left text-[11.5px]">
 						<thead>
-							<tr className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
+							<tr
+								className={cn(
+									"text-muted-foreground text-[10px]",
+									capsClass(locale),
+								)}
+							>
 								<th className="pb-2 font-medium">
 									{t("console.audit.colTime")}
 								</th>
-								<th className="pb-2 font-medium">Trace</th>
+								<th className="pb-2 font-medium">{t("common.trace")}</th>
 								<th className="pb-2 font-medium">
 									{t("console.audit.colType")}
 								</th>
@@ -435,7 +468,9 @@ function AuditScreen() {
 									<td className="py-2 pr-2 font-mono text-[10.5px]">
 										{item.traceId}
 									</td>
-									<td className="py-2 pr-2">{item.kind}</td>
+									<td className="py-2 pr-2">
+										{evidenceKindLabel(t, item.kind)}
+									</td>
 									<td className="text-muted-foreground max-w-[22rem] truncate py-2 pr-2 font-mono text-[10.5px]">
 										{item.ref}
 									</td>
@@ -443,7 +478,7 @@ function AuditScreen() {
 										<StatusPill
 											tone={item.result === "ok" ? "healthy" : "risk"}
 										>
-											{item.result}
+											{evidenceResultLabel(t, item.result)}
 										</StatusPill>
 									</td>
 								</tr>

@@ -46,7 +46,7 @@ const LOCAL_ZH = {
 	relationTerms: "关系词",
 	relationTermsHint: "谓词与关系类型",
 	coverage: "覆盖范围",
-	coverageUnit: "个 scope",
+	coverageUnit: "个范围",
 	coverageHint: "已扫 {count} 篇文档",
 	listTitle: "词条列表",
 	listCount: "{count} 条",
@@ -80,7 +80,7 @@ const LOCAL_ZH = {
 	l1: "L1 本体",
 	l1Note: "{entities} 实体 · {relations} 关系。",
 	l3: "L3 词条",
-	l3Note: "{terms} 条，覆盖 {scopes} 个 scope。",
+	l3Note: "{terms} 条，覆盖 {scopes} 个范围。",
 } as const;
 
 const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
@@ -331,7 +331,10 @@ function MemoryScreen() {
 										{term.label ?? term.name}
 									</span>
 									<span className="text-muted-foreground block truncate font-mono text-[10.5px]">
-										{term.kind} · {term.name}
+										{term.kind === "entity"
+											? t("entityWord")
+											: t("relationWord")}{" "}
+										· {term.name}
 									</span>
 								</span>
 								<span className="text-muted-foreground text-[10.5px]">

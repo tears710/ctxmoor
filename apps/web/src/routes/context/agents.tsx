@@ -71,13 +71,13 @@ const LOGO_STYLE: Record<string, string> = {
 };
 
 const LOCAL_ZH = {
-	eyebrow: "AI 助手",
+	eyebrow: "智能助手",
 	title: "助手与密钥",
 	description:
 		"列出本机的技能、工具服务和凭据代号，统一登记后按助手逐个收紧允许范围。",
 	pauseAll: "全部暂停",
 	pausing: "暂停中…",
-	newApiKey: "新建 API Key",
+	newApiKey: "新建 API 密钥",
 	scanCapabilities: "扫描本机能力",
 	scanning: "扫描中…",
 	issuing: "签发中…",
@@ -89,14 +89,14 @@ const LOCAL_ZH = {
 	unsaved: "未保存",
 	copied: "已复制",
 	copy: "复制",
-	issuedNotice: "{name} · Key 仅在本次签发响应中出现，daemon 只存哈希。",
+	issuedNotice: "{name} · 密钥仅在本次签发响应中出现，本机服务只存哈希。",
 	hideIssued: "我已复制，隐藏",
 	keyPickerTitle: "选择要生成密钥的助手",
 	keyPickerDescription: "每个助手一把独立密钥；生成新密钥后旧的立即失效。",
 	toIssue: "待签发",
-	hasKey: "已有 Key",
+	hasKey: "已有密钥",
 	notIssued: "未签发",
-	issueKey: "签发 Key",
+	issueKey: "签发密钥",
 	emptyTitle: "还没有加入助手",
 	emptyDescription:
 		"检查本机配置后，在下方「本机发现与授权差异」里勾选要接入的助手。只读配置，不读密钥。",
@@ -135,26 +135,26 @@ const LOCAL_ZH = {
 	sameConfig: "同一配置文件 · {count} 项",
 	manualConfirm: "人工确认",
 	duplicateConfig: "重复配置",
-	noAgentsFound: "本次扫描没有发现 Agent；先运行「扫描本机能力」。",
+	noAgentsFound: "本次扫描没有发现助手；先运行「扫描本机能力」。",
 	keysTitle: "助手密钥",
 	keysDescription: "每个助手一把密钥；服务器只存指纹，明文只在生成时显示一次。",
 	keyedCount: "{count} 个已签发",
 	colName: "名称",
-	colKeyPrefix: "Key 前缀",
-	colScope: "Scope",
+	colKeyPrefix: "密钥前缀",
+	colScope: "范围",
 	colLastUsed: "最近使用",
 	colCreated: "创建",
 	colStatus: "状态",
 	statusActive: "活跃",
 	rotate: "轮换",
 	issue: "签发",
-	noKeys: "还没有 API Key；先注册一个 Agent。",
+	noKeys: "还没有 API 密钥；先注册一个助手。",
 	viewTitle: "助手视角 · 已加入的资产",
 	viewDescription:
 		"这个助手实际被允许用的技能、工具、凭据和记忆/知识来源，以及它在哪些任务包里、有几条生效的临时授权。",
-	selectAgent: "选择要查看的 Agent",
+	selectAgent: "选择要查看的助手",
 	noActiveGrants:
-		"该 Agent 还没有生效授权；到能力页或记忆与知识页授权后这里会列出可用资产。",
+		"该助手还没有生效授权；到能力页或记忆与知识页授权后这里会列出可用资产。",
 	kindMemory: "记忆/知识",
 	kindCredential: "凭据",
 	participatingPacks: "参与任务包 {count} 个",
@@ -166,20 +166,24 @@ const LOCAL_ZH = {
 	snippetDescription: "默认连本机服务；部署到自有域名时把地址换掉。",
 	noPlaintext: "无明文凭据",
 	gatewayNote:
-		"网关校验 Agent Key 后，再按任务包临时授权校验能力与动作等级；拒绝原因会连同 traceId 写入审计。",
-	pauseAllTitle: "暂停全部 Agent",
+		"网关校验助手密钥后，再按任务包临时授权校验能力与动作等级；拒绝原因会连同 traceId 写入审计。",
+	pauseAllTitle: "暂停全部助手",
 	pauseAllDescription:
 		"将暂停 {count} 个在线助手；它们的临时授权和调用立即被拒绝，可随时逐个恢复。",
 	cancel: "取消",
 	confirmPauseAll: "确认全部暂停",
 	pauseNote: "暂停不会删除允许设置或密钥；恢复后助手要重新领临时授权。",
 	copyFailed: "复制失败，请手动选择片段文本。",
-	unknownAgentKind: "无法识别 {name} 的 Agent 类型。",
+	unknownAgentKind: "无法识别 {name} 的助手类型。",
 	scopePack: "任务包",
 	scopeMcp: "MCP",
-	scopeSkill: "Skill",
+	scopeSkill: "技能",
 	scopeEntity: "实体",
 	scopeAction: "动作",
+	modeAllow: "允许",
+	modeReadonly: "只读",
+	modeDraft: "草稿",
+	modeDeny: "拒绝",
 	gradeRead: "读",
 	gradeWriteGovern: "写 + 治理",
 	gradeReadPack: "读 + pack",
@@ -192,7 +196,7 @@ const LOCAL_ZH = {
 	toolActionRequest:
 		"提交动作请求，按 G1 / G2 / G3 分级；带 question 时证据不足会转人工。",
 	toolActionStatus: "查询动作审批与执行状态，附证据引用。",
-	toolOntologySearch: "按 lease scope 检索本体实体，行级权限生效。",
+	toolOntologySearch: "按临时授权范围检索本体实体，行级权限生效。",
 	toolOntologyGet: "读取单个实体及其可见关系。",
 	toolOntologyNeighbors: "沿关系边游走，最多 3 层。",
 	toolOntologyStats: "按类型统计当前 lease 可见的实体与关系。",
@@ -315,6 +319,10 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	scopeSkill: "Skill",
 	scopeEntity: "Entities",
 	scopeAction: "Actions",
+	modeAllow: "Allow",
+	modeReadonly: "Read-only",
+	modeDraft: "Draft",
+	modeDeny: "Deny",
 	gradeRead: "Read",
 	gradeWriteGovern: "Write + governance",
 	gradeReadPack: "Read + pack",
@@ -337,6 +345,13 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	toolOntologyNeighbors: "Walk relation edges up to 3 hops.",
 	toolOntologyStats:
 		"Count entities and relations visible to the current lease by type.",
+};
+
+const MODE_KEY: Record<string, keyof typeof LOCAL_ZH> = {
+	allow: "modeAllow",
+	readonly: "modeReadonly",
+	draft: "modeDraft",
+	deny: "modeDeny",
 };
 
 const SCOPE_DOMAIN: Record<string, keyof typeof LOCAL_ZH> = {
@@ -1222,7 +1237,9 @@ function AgentsScreen() {
 										{nameOf(grant.capabilityType, grant.capabilityId)}
 									</span>
 									<span className="text-muted-foreground text-[11px]">
-										{grant.mode}
+										{MODE_KEY[grant.mode]
+											? t(MODE_KEY[grant.mode])
+											: grant.mode}
 									</span>
 									<span className="flex flex-wrap gap-1">
 										{grant.scopes.map((scope) => (

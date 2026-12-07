@@ -26,7 +26,9 @@ import { Modal } from "./dialog";
 
 const THEME_LABEL: Record<
 	string,
-	"console.userMenu.themeSystem" | "console.userMenu.themeLight" | "console.userMenu.themeDark"
+	| "console.userMenu.themeSystem"
+	| "console.userMenu.themeLight"
+	| "console.userMenu.themeDark"
 > = {
 	system: "console.userMenu.themeSystem",
 	light: "console.userMenu.themeLight",
@@ -278,9 +280,7 @@ export function ConsoleUserMenu({
 							aria-checked="true"
 							data-active="true"
 							className="umenu-item"
-							onClick={() =>
-								toast.success(t("console.userMenu.languageSet"))
-							}
+							onClick={() => toast.success(t("console.userMenu.languageSet"))}
 						>
 							<Check className="size-3.5" />
 							<span>{t("console.userMenu.languageZh")}</span>
@@ -326,8 +326,8 @@ export function ConsoleUserMenu({
 						role="menuitem"
 						className="umenu-item"
 						onClick={() =>
-						toast.info(t("console.userMenu.changelogUnavailable"))
-					}
+							toast.info(t("console.userMenu.changelogUnavailable"))
+						}
 					>
 						<History className="size-4" strokeWidth={1.8} />
 						<span>{t("console.userMenu.changelog")}</span>
@@ -337,7 +337,9 @@ export function ConsoleUserMenu({
 						type="button"
 						role="menuitem"
 						className="umenu-item"
-						onClick={() => toast.info(t("console.userMenu.communityUnavailable"))}
+						onClick={() =>
+							toast.info(t("console.userMenu.communityUnavailable"))
+						}
 					>
 						<MessageSquare className="size-4" strokeWidth={1.8} />
 						<span>{t("console.userMenu.community")}</span>

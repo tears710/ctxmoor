@@ -51,6 +51,13 @@ const LOCAL_ZH = {
 	shareTitle: "记录一次分享",
 	shareDesc: "记录接收方与渠道；邮箱、手机号与密钥会被脱敏，导出正文不入库。",
 	trail: "留痕",
+	previewOnly: "仅预览",
+	kindLocalFile: "本地文件",
+	kindWebSession: "网页登录态",
+	kindMemory: "助手记忆",
+	kindKnowledge: "助手知识",
+	kindKnowledgeBase: "知识库",
+	kindDerived: "派生来源",
 	channel: "渠道",
 	channelPlaceholder: "邮件 / 微信 / 链接",
 	recipient: "接收方",
@@ -90,6 +97,13 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	shareDesc:
 		"Record the recipient and channel; emails, phone numbers and keys are redacted and the export body is not persisted.",
 	trail: "Trail",
+	previewOnly: "Preview only",
+	kindLocalFile: "Local file",
+	kindWebSession: "Web session",
+	kindMemory: "Assistant memory",
+	kindKnowledge: "Assistant knowledge",
+	kindKnowledgeBase: "Knowledge base",
+	kindDerived: "Derived source",
 	channel: "Channel",
 	channelPlaceholder: "Email / WeChat / link",
 	recipient: "Recipient",
@@ -102,6 +116,15 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	noShares: "No share records yet.",
 	noChannel: "No channel",
 	noRecipient: "No recipient",
+};
+
+const SOURCE_KIND_KEY: Record<string, keyof typeof LOCAL_ZH> = {
+	local_file: "kindLocalFile",
+	cookie_http: "kindWebSession",
+	agent_memory: "kindMemory",
+	agent_knowledge: "kindKnowledge",
+	knowledge_base: "kindKnowledgeBase",
+	derived: "kindDerived",
 };
 
 function ExportsScreen() {
@@ -143,7 +166,11 @@ function ExportsScreen() {
 			kind === "source"
 				? (sources ?? []).map((source) => ({
 						id: source.id,
-						label: `${source.name} · ${source.kind}`,
+						label: `${source.name} · ${
+							SOURCE_KIND_KEY[source.kind]
+								? t(SOURCE_KIND_KEY[source.kind])
+								: source.kind
+						}`,
 					}))
 				: packs.map((pack) => ({
 						id: pack.id,
@@ -254,7 +281,7 @@ function ExportsScreen() {
 				kicker="Build"
 				title={t("buildTitle")}
 				description={t("buildDesc")}
-				badge={<StatusPill tone="healthy">preview-only</StatusPill>}
+				badge={<StatusPill tone="healthy">{t("previewOnly")}</StatusPill>}
 			>
 				<div className="grid gap-3 sm:grid-cols-[160px_1fr_auto]">
 					<div className="space-y-1 text-[12px]">

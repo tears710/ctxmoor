@@ -18,7 +18,7 @@ import type {
 } from "@ctxmoor/ui/components/grant-matrix";
 import type { StatusTone } from "@ctxmoor/ui/components/status-pill";
 
-import type { TranslationKey, TranslateFn } from "@/lib/i18n";
+import type { TranslateFn, TranslationKey } from "@/lib/i18n";
 
 import type { ContextSnapshot, GrantDiffRowView } from "./mock-data";
 

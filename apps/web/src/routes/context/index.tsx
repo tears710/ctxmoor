@@ -131,7 +131,7 @@ function CockpitScreen() {
 		return (
 			<div className="space-y-6">
 				<PageHeader
-					eyebrow="Context OS · M1"
+					eyebrow={t("console.overview.eyebrow")}
 					title={t("console.overview.title")}
 					description={t("console.overview.descriptionShort")}
 				/>
@@ -161,7 +161,7 @@ function CockpitScreen() {
 	return (
 		<div className="space-y-6">
 			<PageHeader
-				eyebrow="Context OS · M1"
+				eyebrow={t("console.overview.eyebrow")}
 				title={t("console.overview.title")}
 				description={t("console.overview.description")}
 				actions={

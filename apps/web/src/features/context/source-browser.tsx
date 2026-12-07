@@ -169,7 +169,7 @@ export function SourceBrowser({
 									<th className="pb-2 font-medium">
 										{t("console.sourceBrowser.columns.source")}
 									</th>
-									<th className="pb-2 font-medium">Scope</th>
+									<th className="pb-2 font-medium">{t("common.scope")}</th>
 									<th className="pb-2 font-medium">
 										{t("console.sourceBrowser.columns.documents")}
 									</th>
@@ -247,8 +247,8 @@ export function SourceBrowser({
 												>
 													<RefreshCw className="size-3" />
 													{busy === `sync-${source.id}`
-															? t("common.syncing")
-															: t("console.sourceBrowser.sync")}
+														? t("common.syncing")
+														: t("console.sourceBrowser.sync")}
 												</Button>
 												<Button
 													variant="ghost"
@@ -268,8 +268,8 @@ export function SourceBrowser({
 														<Play className="size-3" />
 													)}
 													{source.status === "active"
-															? t("common.pause")
-															: t("common.resume")}
+														? t("common.pause")
+														: t("common.resume")}
 												</Button>
 											</div>
 										</td>

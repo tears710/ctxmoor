@@ -31,6 +31,12 @@ export const Route = createFileRoute("/context/twins")({
 	component: TwinsScreen,
 });
 
+const AGENT_KIND_LABEL: Record<string, string> = {
+	qoder: "Qoder",
+	claude_code: "Claude Code",
+	codex: "Codex",
+};
+
 function splitList(value: string): string[] {
 	return value
 		.split(/[,\s]+/)
@@ -40,7 +46,7 @@ function splitList(value: string): string[] {
 
 const LOCAL_ZH = {
 	needNamePack: "分身需要名称与任务包。",
-	selectAgent: "先选择一个 Agent 再做解析试运行。",
+	selectAgent: "先选择一个助手再做解析试运行。",
 	eyebrow: "L4 · 数字分身",
 	title: "场景上下文分发",
 	description:
@@ -52,15 +58,15 @@ const LOCAL_ZH = {
 	packsAvailable: "{count} 个可用任务包",
 	namePlaceholder: "分身名称，例如 github-reviewer",
 	packPlaceholder: "选择任务包",
-	scopePlaceholder: "scope 上限，逗号分隔（可选）",
+	scopePlaceholder: "范围上限，逗号分隔（可选）",
 	grantPlaceholder: "grant id 子集，逗号分隔（留空=包内全部）",
 	personaPlaceholder: "人格提示词，例如：只读审查 GitHub issue，不写入。",
 	creating: "创建中…",
 	create: "创建分身",
-	agentPlaceholder: "解析试运行使用的 Agent",
+	agentPlaceholder: "解析试运行使用的助手",
 	emptyTitle: "还没有数字分身",
 	emptyDescription:
-		"先在上方为一个已激活的任务包创建分身；Agent 通过 MCP context.pack 的 twin 参数获取临时授权。",
+		"先在上方为一个已激活的任务包创建分身；助手通过 MCP context.pack 的 twin 参数获取临时授权。",
 	noPack: "无任务包",
 	paused: "已暂停",
 	online: "在线",
@@ -88,7 +94,7 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	packsAvailable: "{count} packs available",
 	namePlaceholder: "Twin name, e.g. github-reviewer",
 	packPlaceholder: "Choose a task pack",
-	scopePlaceholder: "Scope ceiling, comma separated (optional)",
+	scopePlaceholder: "scope ceiling, comma separated (optional)",
 	grantPlaceholder: "Grant ID subset, comma separated (empty = all in pack)",
 	personaPlaceholder:
 		"Persona prompt, e.g. review GitHub issues read-only, never write.",
@@ -294,7 +300,7 @@ function TwinsScreen() {
 						<option value="">{t("agentPlaceholder")}</option>
 						{agents.map((agent) => (
 							<option key={agent.id} value={agent.id}>
-								{agent.name} · {agent.kind}
+								{agent.name} · {AGENT_KIND_LABEL[agent.kind] ?? agent.kind}
 							</option>
 						))}
 					</select>

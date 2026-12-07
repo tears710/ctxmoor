@@ -39,6 +39,16 @@ const RISK_TONE = {
 	g3: "risk",
 } as const;
 
+const ACTION_STATUS_KEY: Record<string, keyof typeof LOCAL_ZH> = {
+	pending: "actPending",
+	approved: "actApproved",
+	executing: "actExecuting",
+	executed: "actExecuted",
+	denied: "actDenied",
+	failed: "actFailed",
+	unknown: "actUnknown",
+};
+
 const RISK_LABEL_KEY = {
 	g1: "riskG1",
 	g2: "riskG2",
@@ -65,7 +75,7 @@ const LOCAL_ZH = {
 	hintFromQueue: "来自本机动作队列",
 	emptyTitle: "还没有动作请求",
 	emptyDesc:
-		"Agent 发起写操作、外发消息或删除等动作后，会先进入这里等待分级裁决。",
+		"助手发起写操作、外发消息或删除等动作后，会先进入这里等待分级裁决。",
 	panelTitle: "动作请求",
 	pendingCount: "{count} 待处理",
 	lanePending: "待审批 {count}",
@@ -86,7 +96,7 @@ const LOCAL_ZH = {
 	targetNamed: "目标 {target}",
 	localAction: "本地动作",
 	auditSuffix: "，执行结果会写入审计。",
-	fieldAgent: "Agent",
+	fieldAgent: "助手",
 	fieldTarget: "目标",
 	fieldCreated: "创建",
 	fieldDecider: "裁决人",
@@ -120,13 +130,20 @@ const LOCAL_ZH = {
 	fatigueTitle: "审批疲劳保护",
 	humanFirst: "人工优先",
 	fatigueBody:
-		"同一 Agent 在短时间内重复的 G1/G2 动作可合并为一次批量裁决；G3 永不批量。当前所有动作都需要单独裁决，裁决记录会立即出现在审计回放里。",
-	traceNote: "可按 trace 回放请求、证据、裁决与执行结果。",
+		"同一助手在短时间内重复的 G1/G2 动作可合并为一次批量裁决；G3 永不批量。当前所有动作都需要单独裁决，裁决记录会立即出现在审计回放里。",
+	traceNote: "可按调用链回放请求、证据、裁决与执行结果。",
 	unknownError: "未知错误",
 	reasonG3: "高风险动作：不可逆或面向外部对象，必须人工批准。",
 	reasonG2: "中风险动作：执行后会留下外部可见的痕迹。",
 	reasonTarget: "目标对象：{target}。",
-	reasonAudit: "裁决与执行结果都会写入审计，可按 trace 回放。",
+	reasonAudit: "裁决与执行结果都会写入审计，可按调用链回放。",
+	actPending: "待审批",
+	actApproved: "已批准",
+	actExecuting: "执行中",
+	actExecuted: "已执行",
+	actDenied: "已拒绝",
+	actFailed: "执行失败",
+	actUnknown: "结果未知",
 } as const;
 
 const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
@@ -218,6 +235,13 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	reasonTarget: "Target object: {target}.",
 	reasonAudit:
 		"The decision and execution result are written to the audit and replayable by trace.",
+	actPending: "Pending",
+	actApproved: "Approved",
+	actExecuting: "Executing",
+	actExecuted: "Executed",
+	actDenied: "Denied",
+	actFailed: "Failed",
+	actUnknown: "Unknown",
 };
 
 const EVIDENCE_LABEL_KEY: Record<string, keyof typeof LOCAL_ZH> = {
@@ -530,7 +554,9 @@ function GovernanceScreen() {
 									</div>
 									<div className="text-muted-foreground mt-1 truncate text-[11px]">
 										{action.agentId} · {action.target ?? t("local")} ·{" "}
-										{action.status}
+										{ACTION_STATUS_KEY[action.status]
+											? t(ACTION_STATUS_KEY[action.status])
+											: action.status}
 										{evidenceHint(action, t)}
 									</div>
 								</button>
@@ -586,7 +612,9 @@ function GovernanceScreen() {
 												: "attention"
 									}
 								>
-									{selected.status}
+									{ACTION_STATUS_KEY[selected.status]
+										? t(ACTION_STATUS_KEY[selected.status])
+										: selected.status}
 								</StatusPill>
 							) : null
 						}

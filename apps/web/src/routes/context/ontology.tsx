@@ -30,9 +30,9 @@ export const Route = createFileRoute("/context/ontology")({
 });
 
 const TYPE_LABEL: Record<string, string> = {
-	agent: "Agent",
-	skill: "Skill",
-	mcp_server: "MCP Server",
+	agent: "助手",
+	skill: "技能",
+	mcp_server: "MCP 服务",
 	document: "文档",
 	source: "来源",
 	person: "人员",
@@ -74,9 +74,9 @@ const LOCAL_ZH = {
 	titleBusiness: "业务对象",
 	titleGraph: "人物、事物与它们的关系",
 	descriptionBusiness:
-		"业务本体定义客户、项目、合同、人员等业务对象与允许的关系；Owner 手工维护的实体带 manual 证据，重建时保留。",
+		"业务本体定义客户、项目、合同、人员等业务对象与允许的关系；所有者手工维护的实体带 manual 证据，重建时保留。",
 	descriptionGraph:
-		"由 capability 注册与来源文档确定性构建：实体是行，关系是边，每一行都带证据引用与 scope 标签。不支持 OWL 推理，查询结果可复现。",
+		"由 capability 注册与来源文档确定性构建：实体是行，关系是边，每一行都带证据引用与范围标签。不支持 OWL 推理，查询结果可复现。",
 	exporting: "导出中…",
 	export: "导出 JSON-LD",
 	rebuilding: "重建中…",
@@ -94,11 +94,11 @@ const LOCAL_ZH = {
 	tabBusiness: "业务本体",
 	queryTitle: "检索与行级作用域",
 	queryDescription:
-		"留空 scope 表示控制面完整视图；填入 scope 后只返回未打标或标签被覆盖的实体。",
+		"留空范围表示控制面完整视图；填入范围后只返回未打标或标签被覆盖的实体。",
 	results: "{count} 条结果",
 	searchPlaceholder: "按名称或别名搜索",
 	allTypes: "全部类型",
-	scopePlaceholder: "scope 过滤，可留空",
+	scopePlaceholder: "范围过滤，可留空",
 	searching: "检索中…",
 	search: "检索",
 	listTitle: "实体列表",
@@ -110,6 +110,7 @@ const LOCAL_ZH = {
 	colEvidence: "证据",
 	colUpdated: "更新",
 	noAttributes: "（无属性）",
+	colScope: "范围",
 	aliases: "别名: {value}",
 	untagged: "未打标",
 } as const;
@@ -143,7 +144,7 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	results: "{count} rows",
 	searchPlaceholder: "Search name or alias",
 	allTypes: "All types",
-	scopePlaceholder: "Scope filter (optional)",
+	scopePlaceholder: "scope filter (optional)",
 	searching: "Searching…",
 	search: "Search",
 	listTitle: "Entities",
@@ -157,6 +158,7 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	colEvidence: "Evidence",
 	colUpdated: "Updated",
 	noAttributes: "(no attributes)",
+	colScope: "Scope",
 	aliases: "Aliases: {value}",
 	untagged: "Untagged",
 };
@@ -431,7 +433,7 @@ function OntologyScreen() {
 										<tr className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
 											<th className="pb-2 font-medium">{t("colName")}</th>
 											<th className="pb-2 font-medium">{t("colType")}</th>
-											<th className="pb-2 font-medium">Scope</th>
+											<th className="pb-2 font-medium">{t("colScope")}</th>
 											<th className="pb-2 font-medium">{t("colEvidence")}</th>
 											<th className="pb-2 font-medium">{t("colUpdated")}</th>
 										</tr>

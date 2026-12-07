@@ -19,16 +19,17 @@ export const Route = createFileRoute("/context/remote")({
 
 const LOCAL_ZH = {
 	eyebrow: "个人中心 · 远程连接",
-	title: "连接本机 daemon",
+	title: "连接本机服务",
 	description:
-		"在已部署的控制台里，通过隧道地址与个人令牌访问本机 daemon。令牌只保存在这个浏览器，可随时在令牌管理里撤销。",
+		"在已部署的控制台里，通过隧道地址与个人令牌访问本机服务。令牌只保存在这个浏览器，可随时在令牌管理里撤销。",
 	remoteMode: "远程模式",
 	localMode: "本地模式",
 	tunnelTitle: "远程地址",
 	tunnelDesc:
 		"例如 Cloudflare Tunnel 或 frp 暴露的 https 地址；必须是 https，本机回环调试可用 http。",
-	daemonUrl: "daemon 地址",
+	daemonUrl: "本机服务地址",
 	tokenLabel: "个人令牌（治理作用域）",
+	bearer: "令牌",
 	testing: "测试中…",
 	testSave: "测试并保存",
 	clearRemote: "清除远程连接",
@@ -37,14 +38,14 @@ const LOCAL_ZH = {
 	prepareDesc: "远程访问需要三件事同时成立；缺一项会在连接测试里报错。",
 	prepStep1Before:
 		"1. 在本机启动隧道，把 127.0.0.1:8788 暴露为 https 地址，例如 ",
-	prepStep2Before: "2. 在 daemon 启动环境里把部署站点加入 ",
+	prepStep2Before: "2. 在本机服务启动环境里把部署站点加入 ",
 	prepStep3Before: "3. 在「令牌管理」创建带 ",
 	prepStep3After: " 作用域的个人令牌，粘贴到上方。",
 	storageNote:
 		"令牌保存在本浏览器 localStorage；不要在共用电脑上保存。远程模式下不发送浏览器 Cookie。",
 	errorHttps: "远程地址必须使用 https（本机回环调试可用 http）",
 	errorConnect:
-		"连接失败（HTTP {status}）。确认令牌有治理作用域、daemon 已允许此站点来源。",
+		"连接失败（HTTP {status}）。确认令牌有治理作用域、本机服务已允许此站点来源。",
 	saved: "已保存远程连接，正在重新加载…",
 } as const;
 
@@ -60,6 +61,7 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 		"For example an https address exposed by Cloudflare Tunnel or frp; https is required, though http works for local loopback debugging.",
 	daemonUrl: "daemon address",
 	tokenLabel: "Personal token (govern scope)",
+	bearer: "Bearer",
 	testing: "Testing…",
 	testSave: "Test & save",
 	clearRemote: "Clear remote connection",
@@ -153,7 +155,7 @@ function RemoteScreen() {
 				kicker="Tunnel"
 				title={t("tunnelTitle")}
 				description={t("tunnelDesc")}
-				badge={<StatusPill tone="violet">Bearer</StatusPill>}
+				badge={<StatusPill tone="violet">{t("bearer")}</StatusPill>}
 			>
 				<div className="grid gap-3 sm:grid-cols-2">
 					<div className="space-y-1 text-[12px]">

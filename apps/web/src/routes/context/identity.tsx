@@ -122,6 +122,11 @@ const LOCAL_ZH = {
 	allDescription:
 		"按实体名归并的派生结果；置信度来自实体数、别名数与来源数，不代表自动合并结论。",
 	colEntity: "实体",
+	typePerson: "人员",
+	typeOrganization: "组织",
+	typeCompany: "公司",
+	typeCustomer: "客户",
+	typeProject: "项目",
 	colAliases: "别名",
 	colSources: "来源",
 	colConfidence: "置信度",
@@ -178,11 +183,24 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	allDescription:
 		"Derived groups keyed by entity name; confidence comes from entity, alias and source counts and is not an automatic merge decision.",
 	colEntity: "Entity",
+	typePerson: "Person",
+	typeOrganization: "Organization",
+	typeCompany: "Company",
+	typeCustomer: "Customer",
+	typeProject: "Project",
 	colAliases: "Aliases",
 	colSources: "Sources",
 	colConfidence: "Confidence",
 	footer:
 		"Derived locally by the ontology service; source bodies are not read.",
+};
+
+const ENTITY_TYPE_KEY: Record<string, keyof typeof LOCAL_ZH> = {
+	person: "typePerson",
+	organization: "typeOrganization",
+	company: "typeCompany",
+	customer: "typeCustomer",
+	project: "typeProject",
 };
 
 function IdentityScreen() {
@@ -463,7 +481,10 @@ function IdentityScreen() {
 											)}
 										>
 											<span className="min-w-0 flex-1 truncate">
-												{group.name} · {group.type}
+												{group.name} ·{" "}
+												{ENTITY_TYPE_KEY[group.type]
+													? t(ENTITY_TYPE_KEY[group.type])
+													: group.type}
 											</span>
 											<span className="font-mono text-[10.5px]">
 												{group.confidence}%

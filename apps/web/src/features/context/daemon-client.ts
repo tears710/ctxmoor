@@ -675,7 +675,9 @@ export interface EvaluationIssue {
 		| "conflict"
 		| "deleted_source"
 		| "stale_evidence"
-		| "scope_escape";
+		| "scope_escape"
+		| "feedback_conflict"
+		| "feedback_insufficient";
 	claimId?: string;
 	sourceId?: string;
 	ref?: string;

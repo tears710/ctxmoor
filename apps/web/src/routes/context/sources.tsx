@@ -41,7 +41,7 @@ export const Route = createFileRoute("/context/sources")({
 });
 
 const LOCAL_ZH = {
-	eyebrow: "Connector Studio · 自动发现 · 声明式 Recipe",
+	eyebrow: "连接器工作室 · 自动发现 · 声明式配方",
 	title: "资料来源",
 	description:
 		"只读检查本机目录和已配置的连接，为每个来源列一份可看懂的同步草案。正文经加密后入库，可版本回滚和彻底删除；凭据只留代号。",
@@ -49,7 +49,7 @@ const LOCAL_ZH = {
 	rescan: "重新扫描",
 	connectRecommended: "一键加入推荐",
 	chipReadonly: "只读元数据",
-	chipRecipe: "Recipe 自动生成",
+	chipRecipe: "同步方案自动生成",
 	chipHuman: "人工只放行范围",
 	chipDrift: "漂移只提提案",
 	scanTitle: "来源扫描结果",
@@ -80,7 +80,7 @@ const LOCAL_ZH = {
 	cookieAlias: "Cookie · 代号",
 	manifestIngested: "清单 · 内容已收录",
 	manifestPending: "清单 · 待收录",
-	localHash: "本地 · hash",
+	localHash: "本地 · 哈希",
 	entryCount: "{count} 项清单",
 	docCount: "{count} 文档",
 	connectSync: "接入并同步",
@@ -91,13 +91,13 @@ const LOCAL_ZH = {
 	kindFile: "C0 · 文件",
 	cookieReadonly: "Cookie · 只读抓取",
 	localReadonly: "本地目录 · 只读",
-	cookieCred: "凭据存于钥匙串，URL 先经 daemon 校验",
+	cookieCred: "凭据存于钥匙串，URL 先经本机服务校验",
 	localCred: "只读取选定目录，敏感文件名与二进制跳过",
 	confirmed: "已确认",
 	toConfirm: "待确认",
 	cursorCookie: "增量游标 · last_sync_at",
-	cursorFile: "增量游标 · file hash",
-	dedupe: "重复内容按 hash 去重，不重复入库",
+	cursorFile: "增量游标 · 文件哈希",
+	dedupe: "重复内容按哈希去重，不重复入库",
 	piiTitle: "PII · 默认遮罩",
 	piiDesc: "进入 Context Pack 前再次收窄；不进入模型上下文",
 	masked: "默认遮罩",
@@ -126,13 +126,13 @@ const LOCAL_ZH = {
 	candidateCookie: "Cookie 桥接 · {value}",
 	cookieExternal: "外部系统",
 	candidateManifest: "{kind} · {client} · {count} 项清单",
-	agentMemory: "Agent 记忆",
-	agentKnowledge: "Agent 知识",
+	agentMemory: "助手记忆",
+	agentKnowledge: "助手知识",
 	unknown: "未知",
 	stepDiscover: "发现",
 	stepInfer: "推断",
 	stepGenerate: "生成",
-	stepVerify: "Dry-run",
+	stepVerify: "试运行",
 	stepCertify: "认证",
 	stepPublish: "发布",
 	stepMonitor: "监控",
@@ -146,6 +146,7 @@ const LOCAL_ZH = {
 	kickerInference: "Inference · 可解释、可修改",
 	kickerRecipe: "Generated contract · 非自由执行代码",
 	kickerVerification: "Verification · 真实同步状态",
+	checkpoint: "检查点",
 } as const;
 
 const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
@@ -258,6 +259,7 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	kickerInference: "Inference · explainable, editable",
 	kickerRecipe: "Generated contract · not free-form code",
 	kickerVerification: "Verification · real sync status",
+	checkpoint: "Checkpoint",
 };
 
 type RecipeStep =
@@ -826,7 +828,7 @@ function SourcesScreen() {
 									</strong>
 									<small className="text-muted-foreground">{t("dedupe")}</small>
 								</span>
-								<ScopeChip>checkpoint</ScopeChip>
+								<ScopeChip>{t("checkpoint")}</ScopeChip>
 								<span className="text-muted-foreground font-mono text-[11px]">
 									0.94
 								</span>

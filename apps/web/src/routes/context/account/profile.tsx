@@ -65,7 +65,7 @@ const LOCAL_ZH = {
 	discard: "放弃修改",
 	loginTitle: "登录方式",
 	loginDesc:
-		"统一账号、GitHub 与 Google 绑定后，Agent 调用会携带可追溯的主体信息。",
+		"统一账号、GitHub 与 Google 绑定后，助手调用会携带可追溯的主体信息。",
 	loading: "正在读取…",
 	credentialSubtitle: "{email} · 可在「账号安全」中修改",
 	enabled: "已启用",

@@ -446,7 +446,7 @@ function CapabilitiesScreen() {
 
 			<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
 				<StatCard
-					label="Skill"
+					label={t("common.skill")}
 					value={snapshot.skills.length}
 					unit={t("console.capabilities.unitItems")}
 					hint={t("console.capabilities.hintEvaluated", {
@@ -744,7 +744,7 @@ function CapabilitiesScreen() {
 			>
 				<FormError message={dialogError} />
 				{credentialDialog?.mode === "create" ? (
-					<FormField label="Provider">
+					<FormField label={t("common.provider")}>
 						<Input
 							value={credentialForm.provider}
 							placeholder="dingtalk / crm / smtp"
@@ -760,7 +760,7 @@ function CapabilitiesScreen() {
 				{credentialDialog?.mode === "create" ? (
 					<>
 						<FormField
-							label="Scope"
+							label={t("common.scope")}
 							hint={t("console.capabilities.scopeHintCred")}
 						>
 							<Input
@@ -864,7 +864,7 @@ function CapabilitiesScreen() {
 							</div>
 						</FormField>
 						<FormField
-							label="Scope"
+							label={t("common.scope")}
 							hint={t("console.capabilities.scopeHintGrant")}
 						>
 							<Input

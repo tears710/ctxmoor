@@ -50,7 +50,7 @@ const LOCAL_ZH = {
 	minSamples: "最少样本数",
 	evaluating: "评测中…",
 	run: "运行评测",
-	versionSummary: "v{version} · {count} 条 · 约 {tokens} tokens",
+	versionSummary: "v{version} · {count} 条 · 约 {tokens} 词元",
 	resultTitle: "评测结果 · v{version}",
 	metricClaims: "事实数",
 	metricCoverage: "证据覆盖",
@@ -58,8 +58,8 @@ const LOCAL_ZH = {
 	metricStaleClaims: "失效事实",
 	metricDeletedSources: "删除来源",
 	metricStaleEvidence: "失效证据",
-	metricScope: "Scope 越界",
-	metricTokens: "估算 tokens",
+	metricScope: "范围越界",
+	metricTokens: "估算词元",
 	gateLabel: "分发门禁",
 	gateAllowed: "允许分发",
 	gateBlocked: "禁止分发",
@@ -77,7 +77,7 @@ const LOCAL_ZH = {
 	historyDesc: "评测结果落库，可按版本复查。",
 	historyCount: "{count} 次",
 	noHistory: "还没有评测记录。",
-	historySummary: "覆盖 {coverage}% · 冲突 {conflicts} · tokens {tokens}",
+	historySummary: "覆盖 {coverage}% · 冲突 {conflicts} · 词元 {tokens}",
 	selectFirst: "先选择一个版本。",
 	verdictPass: "通过",
 	verdictWarn: "需关注",
@@ -87,14 +87,22 @@ const LOCAL_ZH = {
 	issueConflict: "事实冲突",
 	issueDeletedSource: "证据来源已删除",
 	issueStaleEvidence: "证据快照失效",
-	issueScopeEscape: "Scope 越界",
+	issueScopeEscape: "范围越界",
+	issueFeedbackConflict: "反馈确认冲突",
+	issueFeedbackInsufficient: "反馈证据不足",
 	feedbackTitle: "引用反馈",
 	feedbackDesc:
-		"Agent 自报与 Owner 确认分开记录；只有确认后的冲突/证据不足会影响评测判定。",
+		"助手自报与所有者确认分开记录；只有确认后的冲突/证据不足会影响评测判定。",
 	feedbackCount: "{count} 条",
 	noFeedback: "还没有引用反馈。",
 	confirmFeedback: "确认",
 	disputeFeedback: "质疑",
+	outcomeAdopted: "已采纳",
+	outcomeConflict: "事实冲突",
+	outcomeInsufficient: "证据不足",
+	feedbackReported: "待确认",
+	feedbackConfirmed: "已确认",
+	feedbackDisputed: "已质疑",
 } as const;
 
 const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
@@ -124,7 +132,7 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	metricStaleClaims: "Stale claims",
 	metricDeletedSources: "Deleted sources",
 	metricStaleEvidence: "Stale evidence",
-	metricScope: "Scope escapes",
+	metricScope: "scope escapes",
 	metricTokens: "Estimated tokens",
 	gateLabel: "Distribution gate",
 	gateAllowed: "Allowed",
@@ -154,7 +162,9 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	issueConflict: "Claim conflict",
 	issueDeletedSource: "Evidence source deleted",
 	issueStaleEvidence: "Evidence snapshot stale",
-	issueScopeEscape: "Scope escape",
+	issueScopeEscape: "scope escape",
+	issueFeedbackConflict: "Feedback-confirmed conflict",
+	issueFeedbackInsufficient: "Feedback-confirmed evidence gap",
 	feedbackTitle: "Citation feedback",
 	feedbackDesc:
 		"Agent self-reports and Owner confirmations are recorded separately; only confirmed conflicts or insufficient evidence affect evaluation verdicts.",
@@ -162,6 +172,24 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	noFeedback: "No citation feedback yet.",
 	confirmFeedback: "Confirm",
 	disputeFeedback: "Dispute",
+	outcomeAdopted: "Adopted",
+	outcomeConflict: "Conflict",
+	outcomeInsufficient: "Insufficient evidence",
+	feedbackReported: "Reported",
+	feedbackConfirmed: "Confirmed",
+	feedbackDisputed: "Disputed",
+};
+
+const OUTCOME_KEY: Record<string, keyof typeof LOCAL_ZH> = {
+	adopted: "outcomeAdopted",
+	conflict: "outcomeConflict",
+	insufficient: "outcomeInsufficient",
+};
+
+const FEEDBACK_STATUS_KEY: Record<string, keyof typeof LOCAL_ZH> = {
+	reported: "feedbackReported",
+	confirmed: "feedbackConfirmed",
+	disputed: "feedbackDisputed",
 };
 
 const VERDICT_META: Record<
@@ -183,6 +211,8 @@ const ISSUE_LABEL_KEY: Record<string, keyof typeof LOCAL_ZH> = {
 	deleted_source: "issueDeletedSource",
 	stale_evidence: "issueStaleEvidence",
 	scope_escape: "issueScopeEscape",
+	feedback_conflict: "issueFeedbackConflict",
+	feedback_insufficient: "issueFeedbackInsufficient",
 };
 
 function QualityScreen() {
@@ -648,10 +678,14 @@ function QualityScreen() {
 									}
 									dot={false}
 								>
-									{entry.outcome}
+									{OUTCOME_KEY[entry.outcome]
+										? t(OUTCOME_KEY[entry.outcome])
+										: entry.outcome}
 								</StatusPill>
 								<StatusPill tone="neutral" dot={false}>
-									{entry.status}
+									{FEEDBACK_STATUS_KEY[entry.status]
+										? t(FEEDBACK_STATUS_KEY[entry.status])
+										: entry.status}
 								</StatusPill>
 								<span className="text-muted-foreground truncate font-mono text-[10.5px]">
 									{entry.claimId ?? entry.sourceId ?? entry.snapshotId ?? "—"}
