@@ -634,4 +634,80 @@ describe("manifest sources through the gateway", () => {
 			rmSync(dir, { recursive: true, force: true });
 		}
 	});
+
+	test("context.memory paginates with a stable path cursor", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "ctxmoor-mcp-cursor-"));
+		try {
+			const paths = ["a.md", "b.md", "c.md"].map((name) => join(dir, name));
+			for (const [index, file] of paths.entries()) {
+				writeFileSync(file, `# Note ${index + 1}\n\nbody ${index + 1}`);
+			}
+			const fx = createFixture();
+			const client = await connect(fx, fx.qoderKey);
+			const sources = new SourceService({ db: fx.h.db });
+			const manifest = sources.createManifest({
+				kind: "agent_memory",
+				name: "qoder:cursor-test",
+				config: {
+					root: dir,
+					scope: "user",
+					client: "qoder",
+					entryCount: paths.length,
+					totalBytes: 60,
+					entries: paths.map((path) => ({
+						path,
+						bytes: 20,
+						hash: "b".repeat(64),
+					})),
+					contentIngested: false,
+				},
+				scopes: ["memory:read"],
+			});
+			sources.setStatus(manifest.id, "active");
+			const grant = upsertGrant(fx.h.db, {
+				agentId: QODER,
+				capabilityType: "source",
+				capabilityId: manifest.id,
+				mode: "readonly",
+				scopes: ["memory:read"],
+			});
+			const pack = fx.h.services.compiler.create({
+				task: "cursor-read",
+				scopes: ["memory:read"],
+				grantIds: [grant.id],
+				sourceRefs: [manifest.id],
+			});
+			fx.h.services.compiler.preview(pack.id);
+			fx.h.services.compiler.activate(pack.id);
+			await sources.sync(manifest.id);
+
+			const lease = await issueLease(client, pack.id);
+			const first = await call(client, "context.memory", {
+				leaseToken: lease.leaseToken,
+				limit: 2,
+			});
+			expect(first.body.total).toBe(3);
+			expect(first.body.returned).toBe(2);
+			expect(first.body.hasMore).toBe(true);
+			expect(typeof first.body.nextCursor).toBe("string");
+
+			const second = await call(client, "context.memory", {
+				leaseToken: lease.leaseToken,
+				limit: 2,
+				cursor: first.body.nextCursor as string,
+			});
+			expect(second.body.total).toBe(3);
+			expect(second.body.returned).toBe(1);
+			expect(second.body.hasMore).toBe(false);
+			expect(second.body.nextCursor).toBeNull();
+
+			const seen = [
+				...((first.body.files as Array<{ path: string }>) ?? []),
+				...((second.body.files as Array<{ path: string }>) ?? []),
+			].map((file) => file.path);
+			expect(new Set(seen).size).toBe(3);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
 });

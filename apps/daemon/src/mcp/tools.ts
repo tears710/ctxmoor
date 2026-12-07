@@ -312,9 +312,10 @@ export function registerGatewayTools(
 				query: z.string().min(1).optional(),
 				limit: z.number().int().min(1).max(20).optional(),
 				maxChars: z.number().int().min(1_000).max(60_000).optional(),
+				cursor: z.string().min(1).max(512).optional(),
 			},
 		},
-		async ({ leaseToken, sourceId, path, query, limit, maxChars }) =>
+		async ({ leaseToken, sourceId, path, query, limit, maxChars, cursor }) =>
 			runTool(runtime, "load", async (refs) => {
 				const usable = requireLease(runtime, leaseToken, refs);
 				const sources = usable.summary.sources.filter(
@@ -351,6 +352,29 @@ export function registerGatewayTools(
 						doc.content.toLowerCase().includes(needle),
 					);
 				}
+				// Path order is stable across edits, so the cursor survives restarts.
+				documents = [...documents].sort((left, right) =>
+					left.path.localeCompare(right.path),
+				);
+				const total = documents.length;
+				if (cursor) {
+					let after: string;
+					try {
+						after = Buffer.from(cursor, "base64url").toString("utf8");
+					} catch {
+						throw new ContextError("INVALID_INPUT", "invalid cursor");
+					}
+					if (!after) {
+						throw new ContextError("INVALID_INPUT", "invalid cursor");
+					}
+					documents = documents.filter((doc) => doc.path > after);
+				}
+				const page = documents.slice(0, limit ?? 10);
+				const last = page.at(-1);
+				const nextCursor =
+					last && page.length < documents.length
+						? Buffer.from(last.path, "utf8").toString("base64url")
+						: null;
 				let remaining = maxChars ?? 20_000;
 				let truncated = false;
 				const files: Array<{
@@ -360,7 +384,7 @@ export function registerGatewayTools(
 					versionId: string | null;
 					content: string;
 				}> = [];
-				for (const doc of documents.slice(0, limit ?? 10)) {
+				for (const doc of page) {
 					if (remaining <= 0 || doc.content.length === 0) {
 						truncated = true;
 						continue;
@@ -387,9 +411,11 @@ export function registerGatewayTools(
 						name: source.name,
 						kind: source.kind,
 						contentIngested: source.contentIngested,
-						total: documents.length,
+						total,
 						returned: files.length,
 						truncated,
+						hasMore: nextCursor !== null,
+						nextCursor,
 						files,
 					},
 					ref: `context.memory:${source.sourceId}:${files.length}`,

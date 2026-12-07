@@ -348,7 +348,7 @@ describe("source snapshots, versions and deletion", () => {
 					entities: [{ type: "organization", name: "Purge Co" }],
 				}),
 			);
-			const sources = new SourceService({ db: h.db });
+			const sources = new SourceService({ db: h.db, sqlite: h.sqlite });
 			const source = sources.create({
 				kind: "local_file",
 				name: "purge-ontology",
@@ -364,7 +364,9 @@ describe("source snapshots, versions and deletion", () => {
 			).toBe(true);
 
 			sources.delete(source.id);
-			expect(() => sources.purge(source.id)).not.toThrow();
+			const report = sources.purge(source.id);
+			expect(report.vacuumed).toBe(true);
+			expect(report.pageCount).toBeGreaterThan(0);
 			expect(
 				h.db
 					.select()

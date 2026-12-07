@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { access, readdir, readFile, realpath, stat } from "node:fs/promises";
 import { basename, extname, join, relative, resolve, sep } from "node:path";
+import type { Database } from "bun:sqlite";
 import type { Scope } from "@ctxmoor/core";
 import { redact } from "@ctxmoor/core";
 import { and, eq, or } from "drizzle-orm";
@@ -171,6 +172,9 @@ export interface PurgeReport {
 	documents: number;
 	versions: number;
 	detachedPacks: number;
+	/** True when the raw connection was available and VACUUM ran after purge. */
+	vacuumed: boolean;
+	pageCount: number | null;
 }
 
 export interface SourceServiceOptions {
@@ -178,6 +182,8 @@ export interface SourceServiceOptions {
 	now?: () => number;
 	fetchImpl?: typeof fetch;
 	cipher?: ContentCipher;
+	/** Raw handle used only to reclaim freed pages after a physical purge. */
+	sqlite?: Database;
 }
 
 type SourceRow = typeof sourceConnections.$inferSelect;
@@ -354,12 +360,14 @@ export class SourceService {
 	private readonly now: () => number;
 	private readonly fetchImpl: typeof fetch;
 	private readonly cipher: ContentCipher;
+	private readonly sqlite: Database | null;
 
 	constructor(options: SourceServiceOptions) {
 		this.db = options.db;
 		this.now = options.now ?? Date.now;
 		this.fetchImpl = options.fetchImpl ?? fetch;
 		this.cipher = options.cipher ?? getDefaultCipher();
+		this.sqlite = options.sqlite ?? null;
 	}
 
 	create(input: {
@@ -1265,7 +1273,23 @@ export class SourceService {
 				.where(eq(sourceConnections.id, sourceId))
 				.run();
 		});
-		return { sourceId, documents, versions, detachedPacks };
+		// Purge already committed; VACUUM is best-effort evidence, not a gate.
+		let vacuumed = false;
+		let pageCount: number | null = null;
+		if (this.sqlite) {
+			try {
+				this.sqlite.exec("VACUUM");
+				const row = this.sqlite
+					.query("PRAGMA page_count")
+					.get() as { page_count?: number } | null;
+				pageCount =
+					typeof row?.page_count === "number" ? row.page_count : null;
+				vacuumed = true;
+			} catch {
+				// A busy connection keeps the purge result; pages are reclaimed later.
+			}
+		}
+		return { sourceId, documents, versions, detachedPacks, vacuumed, pageCount };
 	}
 
 	private insertSnapshot(

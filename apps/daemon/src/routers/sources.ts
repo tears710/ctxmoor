@@ -35,7 +35,11 @@ const cookieInput = z.object({
 });
 
 function service(ctx: DaemonContext): SourceService {
-	return new SourceService({ db: ctx.db, cipher: ctx.contentCipher });
+	return new SourceService({
+		db: ctx.db,
+		cipher: ctx.contentCipher,
+		sqlite: ctx.sqlite,
+	});
 }
 
 function broker(ctx: DaemonContext) {

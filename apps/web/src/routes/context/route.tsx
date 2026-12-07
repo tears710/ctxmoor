@@ -47,6 +47,7 @@ import {
 } from "@/features/context/preferences";
 import { ConsoleUserMenu, initialsOf } from "@/features/context/user-menu";
 import { authClient } from "@/lib/auth-client";
+import { useT } from "@/lib/i18n";
 import "@/styles/context-shell.css";
 
 type SessionData = Awaited<ReturnType<typeof authClient.getSession>>["data"];
@@ -95,78 +96,167 @@ export const Route = createFileRoute("/context")({
 const SPACES = [
 	{
 		id: "today",
-		label: "今日",
+		labelKey: "console.groups.today",
 		icon: LayoutDashboard,
 		items: [
-			{ to: "/context", label: "总览", icon: LayoutDashboard },
-			{ to: "/context/onboarding", label: "开始使用", icon: PlugZap },
+			{
+				to: "/context",
+				labelKey: "console.items.overview",
+				icon: LayoutDashboard,
+			},
+			{
+				to: "/context/onboarding",
+				labelKey: "console.items.onboarding",
+				icon: PlugZap,
+			},
 		],
 	},
 	{
 		id: "connect",
-		label: "接入",
+		labelKey: "console.groups.connect",
 		icon: PlugZap,
 		items: [
-			{ to: "/context/connect", label: "资料接入", icon: Database },
-			{ to: "/context/im", label: "聊天软件接入", icon: MessagesSquare },
-			{ to: "/context/local-files", label: "本地文件", icon: FolderOpen },
-			{ to: "/context/cookie-bridge", label: "网页登录态", icon: Globe },
-			{ to: "/context/skills-mcp", label: "技能与工具", icon: Blocks },
-			{ to: "/context/memory-knowledge", label: "记忆与知识", icon: Brain },
+			{
+				to: "/context/connect",
+				labelKey: "console.items.connect",
+				icon: Database,
+			},
+			{
+				to: "/context/im",
+				labelKey: "console.items.im",
+				icon: MessagesSquare,
+			},
+			{
+				to: "/context/local-files",
+				labelKey: "console.items.localFiles",
+				icon: FolderOpen,
+			},
+			{
+				to: "/context/cookie-bridge",
+				labelKey: "console.items.cookieBridge",
+				icon: Globe,
+			},
+			{
+				to: "/context/skills-mcp",
+				labelKey: "console.items.skills",
+				icon: Blocks,
+			},
+			{
+				to: "/context/memory-knowledge",
+				labelKey: "console.items.memoryKnowledge",
+				icon: Brain,
+			},
 		],
 	},
 	{
 		id: "assets",
-		label: "资产",
+		labelKey: "console.groups.assets",
 		icon: Package,
 		items: [
-			{ to: "/context/sources", label: "资料来源", icon: Network },
-			{ to: "/context/packs", label: "任务包", icon: Package },
-			{ to: "/context/raw-data", label: "原始文件", icon: FileStack },
-			{ to: "/context/identity", label: "重复项合并", icon: Fingerprint },
-			{ to: "/context/memory", label: "词条整理", icon: BookOpen },
+			{
+				to: "/context/sources",
+				labelKey: "console.items.sources",
+				icon: Network,
+			},
+			{
+				to: "/context/packs",
+				labelKey: "console.items.packs",
+				icon: Package,
+			},
+			{
+				to: "/context/raw-data",
+				labelKey: "console.items.rawData",
+				icon: FileStack,
+			},
+			{
+				to: "/context/identity",
+				labelKey: "console.items.identity",
+				icon: Fingerprint,
+			},
+			{
+				to: "/context/memory",
+				labelKey: "console.items.memory",
+				icon: BookOpen,
+			},
 		],
 	},
 	{
 		id: "evidence",
-		label: "证据",
+		labelKey: "console.groups.evidence",
 		icon: FileStack,
 		items: [
-			{ to: "/context/ontology", label: "关系与出处", icon: Network },
-			{ to: "/context/audit", label: "操作记录", icon: History },
+			{
+				to: "/context/ontology",
+				labelKey: "console.items.ontology",
+				icon: Network,
+			},
+			{
+				to: "/context/audit",
+				labelKey: "console.items.audit",
+				icon: History,
+			},
 		],
 	},
 	{
 		id: "govern",
-		label: "治理",
+		labelKey: "console.groups.govern",
 		icon: Gavel,
 		items: [
-			{ to: "/context/governance", label: "待我审批", icon: Gavel },
-			{ to: "/context/agents", label: "助手与密钥", icon: Bot },
+			{
+				to: "/context/governance",
+				labelKey: "console.items.governance",
+				icon: Gavel,
+			},
+			{
+				to: "/context/agents",
+				labelKey: "console.items.agents",
+				icon: Bot,
+			},
 			{
 				to: "/context/capabilities",
-				label: "允许使用的范围",
+				labelKey: "console.items.capabilities",
 				icon: ShieldCheck,
 			},
-			{ to: "/context/persona", label: "性格与试用检查", icon: Sparkles },
+			{
+				to: "/context/persona",
+				labelKey: "console.items.persona",
+				icon: Sparkles,
+			},
 		],
 	},
 	{
 		id: "account",
-		label: "个人中心",
+		labelKey: "console.groups.account",
 		icon: User,
 		items: [
-			{ to: "/context/account/profile", label: "个人资料", icon: User },
-			{ to: "/context/account/security", label: "账号安全", icon: ShieldCheck },
-			{ to: "/context/account/tokens", label: "令牌管理", icon: KeyRound },
-			{ to: "/context/account/appearance", label: "外观与语言", icon: Palette },
+			{
+				to: "/context/account/profile",
+				labelKey: "console.items.profile",
+				icon: User,
+			},
+			{
+				to: "/context/account/security",
+				labelKey: "console.items.security",
+				icon: ShieldCheck,
+			},
+			{
+				to: "/context/account/tokens",
+				labelKey: "console.items.tokens",
+				icon: KeyRound,
+			},
+			{
+				to: "/context/account/appearance",
+				labelKey: "console.items.appearance",
+				icon: Palette,
+			},
 		],
 	},
 ] as const;
 
-const ALL_ITEMS = SPACES.flatMap((space) =>
-	space.items.map((item) => ({ ...item, space: space.label })),
-);
+type Space = (typeof SPACES)[number];
+type SpaceItem = Space["items"][number];
+
+const ALL_ITEMS: SpaceItem[] = SPACES.flatMap((space) => [...space.items]);
 
 function isActive(pathname: string, to: string) {
 	return to === "/context"
@@ -208,13 +298,14 @@ function RailThemeToggle() {
 }
 
 function ContextRail({ spaceId }: { spaceId: string }) {
+	const t = useT();
 	return (
 		<aside className="ctx-rail">
 			<Link
 				to="/"
 				className="ctx-rail-brand"
 				title="ctxmoor"
-				aria-label="ctxmoor 首页"
+				aria-label={`ctxmoor ${t("nav.home")}`}
 			>
 				<span className="text-[13px] font-semibold">c</span>
 			</Link>
@@ -225,8 +316,8 @@ function ContextRail({ spaceId }: { spaceId: string }) {
 					<Link
 						key={space.id}
 						to={space.items[0].to}
-						title={space.label}
-						aria-label={space.label}
+						title={t(space.labelKey)}
+						aria-label={t(space.labelKey)}
 						aria-current={active ? "page" : undefined}
 						data-active={active}
 						className="ctx-rail-item"
@@ -298,6 +389,7 @@ function DaemonStatus({ compact }: { compact?: boolean }) {
 }
 
 function ContextPanel({ space }: { space: (typeof SPACES)[number] }) {
+	const t = useT();
 	const pathname = useRouterState({
 		select: (state) => state.location.pathname,
 	});
@@ -305,11 +397,11 @@ function ContextPanel({ space }: { space: (typeof SPACES)[number] }) {
 	return (
 		<aside className="ctx-panel">
 			<div className="ctx-panel-head">
-				<span className="ctx-panel-title">{space.label}</span>
+				<span className="ctx-panel-title">{t(space.labelKey)}</span>
 				<span className="ctx-panel-count">{space.items.length}</span>
 			</div>
 			<div className="ctx-panel-body">
-				<div className="ctx-section-label">导航</div>
+				<div className="ctx-section-label">{t("console.sectionLabel")}</div>
 				{space.items.map((item) => {
 					const Icon = item.icon;
 					return (
@@ -321,7 +413,7 @@ function ContextPanel({ space }: { space: (typeof SPACES)[number] }) {
 							aria-current={isActive(pathname, item.to) ? "page" : undefined}
 						>
 							<Icon className="size-4" strokeWidth={1.8} />
-							<span className="truncate">{item.label}</span>
+							<span className="truncate">{t(item.labelKey)}</span>
 						</Link>
 					);
 				})}
@@ -332,6 +424,7 @@ function ContextPanel({ space }: { space: (typeof SPACES)[number] }) {
 }
 
 function ContextShell() {
+	const t = useT();
 	const pathname = useRouterState({
 		select: (state) => state.location.pathname,
 	});
@@ -364,7 +457,7 @@ function ContextShell() {
 				href="#ctx-main"
 				className="bg-background text-foreground border-border sr-only rounded-md border px-3 py-2 text-[12px] focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50"
 			>
-				跳到主内容
+				{t("common.skipToContent")}
 			</a>
 			<ContextRail spaceId={space.id} />
 			<div className="ctx-workspace">
@@ -372,11 +465,11 @@ function ContextShell() {
 					<ContextPanel space={space} />
 					<section className="ctx-page">
 						<div className="ctx-page-bar">
-							<nav className="ctx-crumb" aria-label="面包屑">
-								<Link to={space.items[0].to}>{space.label}</Link>
+							<nav className="ctx-crumb" aria-label={t("console.breadcrumb")}>
+								<Link to={space.items[0].to}>{t(space.labelKey)}</Link>
 								<span className="text-border">/</span>
 								<Link to={item.to} className="ctx-crumb-current">
-									{item.label}
+									{t(item.labelKey)}
 								</Link>
 							</nav>
 							<div className="ml-auto flex items-center gap-2">
@@ -387,7 +480,7 @@ function ContextShell() {
 								/>
 							</div>
 						</div>
-						<nav className="ctx-mobile-nav" aria-label="控制台导航">
+						<nav className="ctx-mobile-nav" aria-label={t("console.navLabel")}>
 							{ALL_ITEMS.map((entry) => {
 								const Icon = entry.icon;
 								const active = isActive(pathname, entry.to);
@@ -399,7 +492,7 @@ function ContextShell() {
 										data-active={active}
 									>
 										<Icon className="size-3.5" />
-										{entry.label}
+										{t(entry.labelKey)}
 									</Link>
 								);
 							})}
