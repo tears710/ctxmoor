@@ -18,7 +18,7 @@
 | 总判断 | [`product-judgement.md`](./product-judgement.md) | 竞争扫描、四层上下文、产品边界、AI 原生采集、商业化与验证命题 | ✅ 已完成 |
 | 目标架构 | [`architecture.md`](./architecture.md) · [`architecture.html`](./architecture.html) | v3.0：九个逻辑域、四条闭环、版本化对象与授权、请求/裁决/回执、撤销与留存、分期、11 项验收；保留原 20 节点系统域图 | 🟡 新增契约待评审 |
 | 闭环交互总览 | [`architecture-closure.html`](./architecture-closure.html) | 15 个聚合节点，显式连接授权、运行时校验、凭据边界、裁决、结果与人工反馈；目标设计，不表示已实现 | ✅ 图形校验通过 |
-| 能力闭环待办 | [`m1-dispatch.md`](./m1-dispatch.md) · [`product-backlog.json`](./product-backlog.json) | 22 项能力、45 个执行故事、分期/依赖、H0–H3 门禁、A1–A11 验收覆盖；M1 与 M2 隐私/来源/Claim/记忆包/六类知识库/动作执行已实施，全仓 477 测试通过；外部发布/支付适配与 M3 待实施 | 部分 UI 已实测，H1 验收待关闭 |
+| 能力闭环待办 | [`m1-dispatch.md`](./m1-dispatch.md) · [`product-backlog.json`](./product-backlog.json) | 22 项能力、45 个执行故事、分期/依赖、H0–H3 门禁、A1–A11 验收覆盖；M1 与 M2 隐私/来源/Claim/记忆包/六类知识库/动作执行已实施，全仓 478 测试通过；外部发布/支付适配与 M3 待实施 | 部分 UI 已实测，H1 验收待关闭 |
 | 需求 Brief | [`requirements-brief.md`](./requirements-brief.md) | 背景、调研证据等级、定位、部署边界、8 条旅程、11 个业务域 FR + 系统非功能、数据模型、接口、治理、指标、里程碑、风险 | ✅ 已完成 |
 | 设计规范 | [`design-spec.md`](./design-spec.md) | 玻璃层级、色彩、字体、间距、布局、组件、动效、无障碍、实现映射 | ✅ 已完成 |
 | 设计 Token | [`tokens.css`](./tokens.css) | 与 `packages/ui/src/styles/globals.css` 对齐的变量与玻璃类 | ✅ 已完成 |
@@ -29,6 +29,7 @@
 | 脱敏导出与分享 | [`export-sharing.md`](./export-sharing.md) | 来源/记忆包 preview-only 导出、SHA-256 完整性、分享脱敏与审计 | ✅ 已实现；浏览器实测 |
 | 远端可达性 | [`remote-access.md`](./remote-access.md) | 隧道 + 个人令牌远程模式、CORS 授权头、无 Cookie 鉴权 | ✅ 已实现；浏览器实测 |
 | 任务包质量评测 | [`pack-evaluation.md`](./pack-evaluation.md) | 可复算质量/安全/成本指标、判定、基线回归与结果落库 | ✅ 已实现；实际消费反馈待接 |
+| 引用反馈 | [`citation-feedback.md`](./citation-feedback.md) | Agent 自报引用结果、Owner 确认/质疑、反馈计入评测 | ✅ 后端已实现；MCP 工具与页面待合并 |
 | 可交互原型 | [`prototype/index.html`](./prototype/index.html) | 单文件 12 主屏原型，深色 / 浅色、移动端降级、命令面板与交互脚本 | ✅ 已完成 |
 | 视觉截图 | [`prototype/screens/`](./prototype/screens/) · [`architecture-screens/`](./architecture-screens/) | 原型 14 张截图保留；architecture-screens 为旧版架构参考，不作为 v3.0 新图验收依据 | 历史参考 |
 | 交付索引 | `README.md` | 本文件 | ✅ 已完成 |
