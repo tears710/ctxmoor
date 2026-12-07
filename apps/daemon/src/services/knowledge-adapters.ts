@@ -312,6 +312,43 @@ async function runJson(
 	return JSON.parse(text);
 }
 
+async function listDingTalkNodes(
+	run: CommandRunner,
+	workspaceId: string,
+	folderId: string | null,
+	depth: number,
+	out: Array<Record<string, unknown>>,
+): Promise<void> {
+	if (depth > 4) return;
+	const args = ["wiki", "+node-list", "--workspace", workspaceId, "-f", "json"];
+	if (folderId) args.push("--folder", folderId);
+	args.push("--page-all");
+	const listing = await runJson(run, "dws", args);
+	for (const node of findArray(listing, LIST_KEYS)) {
+		const nodeType = stringField(node, ["nodeType", "type"]) ?? "";
+		const hasChildren = node.hasChildren === true || nodeType === "folder";
+		const nodeId = stringField(node, ["nodeId", "id"]);
+		if (hasChildren && nodeId) {
+			await listDingTalkNodes(run, workspaceId, nodeId, depth + 1, out);
+			continue;
+		}
+		out.push(node);
+	}
+}
+
+function isDingTalkDocument(node: Record<string, unknown>): boolean {
+	const contentType = stringField(node, ["contentType"]) ?? "";
+	const extension = stringField(node, ["extension"]) ?? "";
+	const type = stringField(node, ["nodeType", "type", "objType"]) ?? "";
+	const name = stringField(node, ["name", "title"]) ?? "";
+	return (
+		/adoc|doc/i.test(contentType) ||
+		/^adoc$/i.test(extension) ||
+		/adoc|doc/i.test(type) ||
+		/\.(md|markdown)$/i.test(name)
+	);
+}
+
 async function collectDingTalk(
 	config: KnowledgeBaseConfig,
 	run: CommandRunner,
@@ -319,22 +356,15 @@ async function collectDingTalk(
 	if (!config.workspaceId?.trim()) {
 		throw new Error("A DingTalk wiki workspaceId is required");
 	}
-	const args = [
-		"wiki",
-		"+node-list",
-		"--workspace",
+	const allNodes: Array<Record<string, unknown>> = [];
+	await listDingTalkNodes(
+		run,
 		config.workspaceId,
-		"-f",
-		"json",
-	];
-	if (config.folderId) args.push("--folder", config.folderId);
-	args.push("--page-all");
-	const listing = await runJson(run, "dws", args);
-	const nodes = findArray(listing, LIST_KEYS).filter((node) => {
-		const type = stringField(node, ["nodeType", "type", "objType"]) ?? "";
-		const name = stringField(node, ["name", "title"]) ?? "";
-		return /adoc|doc/i.test(type) || /\.(md|markdown)$/i.test(name);
-	});
+		config.folderId ?? null,
+		0,
+		allNodes,
+	);
+	const nodes = allNodes.filter(isDingTalkDocument);
 	const docs: GeneratedDocument[] = [];
 	const errors: string[] = [];
 	const maxDocs = clampDocs(config.maxDocs);
@@ -371,6 +401,39 @@ async function collectDingTalk(
 	return { docs, errors, truncated: nodes.length > maxDocs };
 }
 
+async function listFeishuNodes(
+	run: CommandRunner,
+	spaceId: string,
+	parentToken: string | null,
+	depth: number,
+	out: Array<Record<string, unknown>>,
+): Promise<void> {
+	if (depth > 4) return;
+	const args = [
+		"wiki",
+		"+node-list",
+		"--space-id",
+		spaceId,
+		"--format",
+		"json",
+		"--page-all",
+	];
+	if (parentToken) args.push("--parent-node-token", parentToken);
+	const listing = await runJson(run, "lark-cli", args);
+	for (const node of findArray(listing, LIST_KEYS)) {
+		const hasChild =
+			node.has_child === true ||
+			node.hasChild === true ||
+			node.node_type === "folder";
+		const token = stringField(node, ["node_token", "nodeToken"]);
+		if (hasChild && token) {
+			await listFeishuNodes(run, spaceId, token, depth + 1, out);
+			continue;
+		}
+		out.push(node);
+	}
+}
+
 async function collectFeishu(
 	config: KnowledgeBaseConfig,
 	run: CommandRunner,
@@ -378,18 +441,15 @@ async function collectFeishu(
 	if (!config.workspaceId?.trim()) {
 		throw new Error("A Feishu wiki spaceId is required");
 	}
-	const args = [
-		"wiki",
-		"+node-list",
-		"--space-id",
+	const allNodes: Array<Record<string, unknown>> = [];
+	await listFeishuNodes(
+		run,
 		config.workspaceId,
-		"--format",
-		"json",
-		"--page-all",
-	];
-	if (config.folderId) args.push("--parent-node-token", config.folderId);
-	const listing = await runJson(run, "lark-cli", args);
-	const nodes = findArray(listing, LIST_KEYS).filter((node) => {
+		config.folderId ?? null,
+		0,
+		allNodes,
+	);
+	const nodes = allNodes.filter((node) => {
 		const type = stringField(node, ["obj_type", "objType", "type"]) ?? "";
 		return /doc/i.test(type);
 	});
@@ -467,6 +527,13 @@ async function collectBailian(
 	const base =
 		config.endpoint?.replace(/\/$/, "") ??
 		`https://${config.workspaceId}.cn-beijing.maas.aliyuncs.com`;
+	const parsedBase = new URL(base);
+	if (
+		parsedBase.protocol !== "https:" ||
+		!parsedBase.hostname.endsWith(".aliyuncs.com")
+	) {
+		throw new Error("Bailian endpoint must be an https aliyuncs.com host");
+	}
 	const url = `${base}/api/v1/indices/knowledge/search`;
 	const fetchImpl = deps.fetchImpl ?? fetch;
 	const docs: GeneratedDocument[] = [];

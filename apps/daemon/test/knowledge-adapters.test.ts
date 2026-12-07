@@ -73,17 +73,39 @@ describe("knowledge base adapters", () => {
 		expect(ima.docs[0]?.path).toBe("ima/note.md");
 	});
 
-	test("dingtalk lists wiki nodes and fetches markdown bodies", async () => {
+	test("dingtalk recurses folders and follows contentType=ALIDOC", async () => {
 		const run = fakeRun((file, args) => {
 			expect(file).toBe("dws");
 			if (args.includes("+node-list")) {
+				if (args.includes("--folder")) {
+					return {
+						code: 0,
+						stdout: JSON.stringify({
+							data: {
+								nodes: [
+									{
+										nodeId: "n1",
+										name: "规格说明",
+										nodeType: "file",
+										contentType: "ALIDOC",
+										extension: "adoc",
+									},
+								],
+							},
+						}),
+					};
+				}
 				return {
 					code: 0,
 					stdout: JSON.stringify({
 						data: {
 							nodes: [
-								{ nodeId: "n1", name: "规格说明", nodeType: "adoc" },
-								{ nodeId: "n2", name: "无关文件", nodeType: "file" },
+								{
+									nodeId: "f1",
+									name: "子目录",
+									nodeType: "folder",
+									hasChildren: true,
+								},
 							],
 						},
 					}),
@@ -163,6 +185,19 @@ describe("knowledge base adapters", () => {
 		);
 		expect(result.docs).toHaveLength(1);
 		expect(result.docs[0]?.content).toContain("docker compose");
+
+		await expect(
+			collectKnowledgeBase(
+				{
+					provider: "bailian",
+					workspaceId: "ws",
+					agentId: "agent-1",
+					queries: ["部署方式"],
+					endpoint: "https://example.com",
+				},
+				{ env: { DASHSCOPE_API_KEY: "sk-test" } },
+			),
+		).rejects.toThrow("aliyuncs.com");
 	});
 
 	test("readiness reports local providers and missing credentials", async () => {
