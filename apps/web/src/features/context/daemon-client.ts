@@ -766,6 +766,61 @@ export function decideCitationFeedback(
 	});
 }
 
+export type PersonaVersionStatus =
+	| "proposed"
+	| "trial"
+	| "active"
+	| "archived"
+	| "rejected";
+
+export interface PersonaVersionDto {
+	id: string;
+	twinId: string;
+	version: number;
+	content: string;
+	status: PersonaVersionStatus;
+	parentVersionId: string | null;
+	note: string | null;
+	proposedBy: string;
+	decidedBy: string | null;
+	decidedAt: number | null;
+	trialStartedAt: number | null;
+	createdAt: number;
+}
+
+export function fetchPersonaVersions(
+	twinId: string,
+): Promise<PersonaVersionDto[]> {
+	return trpcRequest("personas.list", { method: "GET", input: { twinId } });
+}
+
+export function proposePersonaVersion(input: {
+	twinId: string;
+	content: string;
+	note?: string;
+}): Promise<PersonaVersionDto> {
+	return trpcRequest("personas.propose", { method: "POST", input });
+}
+
+export function decidePersonaVersion(
+	id: string,
+	action: "approve" | "accept" | "reject",
+): Promise<PersonaVersionDto> {
+	return trpcRequest(`personas.${action}`, {
+		method: "POST",
+		input: { id },
+	});
+}
+
+export function rollbackPersonaVersion(
+	twinId: string,
+): Promise<PersonaVersionDto> {
+	return trpcRequest("personas.rollback", {
+		method: "POST",
+		input: { twinId },
+	});
+}
+
 /* ------------------------------------------------------------------ */
 /* Sources: local files and cookie-bridged external systems.           */
 /* ------------------------------------------------------------------ */

@@ -50,6 +50,7 @@ describe("sqlite schema and migration", () => {
 			"ontology_terms",
 			"owner_bindings",
 			"pack_evaluations",
+			"persona_versions",
 			"personal_mcp_tokens",
 			"runtime_leases",
 			"scan_runs",

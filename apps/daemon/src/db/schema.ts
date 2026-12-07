@@ -696,6 +696,43 @@ export const twins = sqliteTable(
 	(table) => [uniqueIndex("twins_name_idx").on(table.name)],
 );
 
+export type PersonaVersionStatus =
+	| "proposed"
+	| "trial"
+	| "active"
+	| "archived"
+	| "rejected";
+
+/** Versioned persona text for one twin; grants and packs are never touched. */
+export const personaVersions = sqliteTable(
+	"persona_versions",
+	{
+		id: text("id").primaryKey(),
+		twinId: text("twin_id")
+			.notNull()
+			.references(() => twins.id),
+		version: integer("version").notNull(),
+		content: text("content").notNull(),
+		status: text("status").$type<PersonaVersionStatus>().notNull(),
+		parentVersionId: text("parent_version_id"),
+		note: text("note"),
+		proposedBy: text("proposed_by").notNull(),
+		decidedBy: text("decided_by"),
+		decidedAt: integer("decided_at"),
+		trialStartedAt: integer("trial_started_at"),
+		createdAt: integer("created_at").notNull(),
+		updatedAt: integer("updated_at").notNull(),
+	},
+	(table) => [
+		uniqueIndex("persona_versions_twin_version_idx").on(
+			table.twinId,
+			table.version,
+		),
+		index("persona_versions_twin_idx").on(table.twinId),
+		index("persona_versions_status_idx").on(table.status),
+	],
+);
+
 /**
  * Personal MCP tokens represent the local owner on `/mcp`, independent of
  * Agent Keys. Only the SHA-256 hash and a display prefix are persisted; the

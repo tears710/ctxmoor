@@ -7,12 +7,17 @@ import { useCallback, useEffect, useState } from "react";
 
 import {
 	type AgentDto,
+	decidePersonaVersion,
 	fetchAgents,
+	fetchPersonaVersions,
 	fetchTwins,
+	type PersonaVersionDto,
 	pauseTwin,
+	proposePersonaVersion,
 	type ResolvedTwin,
 	resolveTwin,
 	resumeTwin,
+	rollbackPersonaVersion,
 	type TwinDto,
 } from "@/features/context/daemon-client";
 import { useSnapshot } from "@/features/context/mock-state";
@@ -90,6 +95,26 @@ const LOCAL_ZH = {
 	modeReadonly: "只读",
 	modeDraft: "仅草稿",
 	modeDeny: "禁用",
+	versionTitle: "人格版本",
+	versionDesc:
+		"提案只改人格文字，不动任务包、授权或模型权重。批准后进入试用，接受后归档旧版本；回滚会生成新的当前版本。",
+	versionPlaceholder:
+		"新的性格描述，例如：先给结论，再给依据；不代替我做外部写入。",
+	versionNotePlaceholder: "变更原因（可选）",
+	versionPropose: "提交提案",
+	versionEmpty: "还没有版本记录。提交第一个提案。",
+	versionInFlight: "已有提案在试用或待批准，先处理后再提交。",
+	versionApprove: "批准试用",
+	versionAccept: "接受",
+	versionReject: "拒绝",
+	versionRollback: "回滚",
+	versionProposedLabel: "待批准",
+	versionTrialLabel: "试用中",
+	versionActiveLabel: "当前",
+	versionArchivedLabel: "历史",
+	versionRejectedLabel: "已拒绝",
+	versionProposer: "{who} · v{version}",
+	versionActiveNote: "当前生效版本",
 } as const;
 
 const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
@@ -152,6 +177,38 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	modeReadonly: "Read-only",
 	modeDraft: "Draft only",
 	modeDeny: "Disabled",
+	versionTitle: "Persona versions",
+	versionDesc:
+		"Proposals only change persona text; packs, grants and model weights stay untouched. Approval starts a trial, acceptance archives the old version, and rollback creates a new current version.",
+	versionPlaceholder:
+		"New persona text, e.g. lead with the conclusion, then evidence; never write externally for me.",
+	versionNotePlaceholder: "Reason for the change (optional)",
+	versionPropose: "Propose",
+	versionEmpty: "No versions yet. Submit the first proposal.",
+	versionInFlight:
+		"A proposal is already pending or in trial; resolve it first.",
+	versionApprove: "Approve trial",
+	versionAccept: "Accept",
+	versionReject: "Reject",
+	versionRollback: "Roll back",
+	versionProposedLabel: "Proposed",
+	versionTrialLabel: "In trial",
+	versionActiveLabel: "Active",
+	versionArchivedLabel: "History",
+	versionRejectedLabel: "Rejected",
+	versionProposer: "{who} · v{version}",
+	versionActiveNote: "Currently active",
+};
+
+const VERSION_LABEL: Record<
+	PersonaVersionDto["status"],
+	keyof typeof LOCAL_ZH
+> = {
+	proposed: "versionProposedLabel",
+	trial: "versionTrialLabel",
+	active: "versionActiveLabel",
+	archived: "versionArchivedLabel",
+	rejected: "versionRejectedLabel",
 };
 
 const MODE_LABEL: Record<string, keyof typeof LOCAL_ZH> = {
@@ -171,6 +228,13 @@ function PersonaScreen() {
 	const [actionError, setActionError] = useState<string | null>(null);
 	const [resolved, setResolved] = useState<Record<string, ResolvedTwin>>({});
 	const [selectedId, setSelectedId] = useState<string | null>(null);
+	const [personaVersions, setPersonaVersions] = useState<PersonaVersionDto[]>(
+		[],
+	);
+	const [versionDraft, setVersionDraft] = useState("");
+	const [versionNote, setVersionNote] = useState("");
+	const [versionBusy, setVersionBusy] = useState(false);
+	const [versionError, setVersionError] = useState<string | null>(null);
 
 	const load = useCallback(async () => {
 		setError(null);
@@ -234,12 +298,93 @@ function PersonaScreen() {
 
 	const selected =
 		twins?.find((twin) => twin.id === selectedId) ?? twins?.[0] ?? null;
+
+	useEffect(() => {
+		const twinId = selected?.id;
+		if (!twinId) {
+			setPersonaVersions([]);
+			return;
+		}
+		let cancelled = false;
+		void fetchPersonaVersions(twinId)
+			.then((list) => {
+				if (!cancelled) setPersonaVersions(list);
+			})
+			.catch((cause) => {
+				if (!cancelled) {
+					setVersionError(
+						cause instanceof Error ? cause.message : String(cause),
+					);
+				}
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [selected?.id]);
+
+	const refreshVersions = async (twinId: string) => {
+		setPersonaVersions(await fetchPersonaVersions(twinId));
+	};
+
+	const proposeVersion = async () => {
+		if (!selected || !versionDraft.trim()) return;
+		setVersionBusy(true);
+		setVersionError(null);
+		try {
+			await proposePersonaVersion({
+				twinId: selected.id,
+				content: versionDraft.trim(),
+				note: versionNote.trim() || undefined,
+			});
+			setVersionDraft("");
+			setVersionNote("");
+			await refreshVersions(selected.id);
+		} catch (cause) {
+			setVersionError(cause instanceof Error ? cause.message : String(cause));
+		} finally {
+			setVersionBusy(false);
+		}
+	};
+
+	const decideVersion = async (
+		id: string,
+		action: "approve" | "accept" | "reject",
+	) => {
+		if (!selected) return;
+		setVersionBusy(true);
+		setVersionError(null);
+		try {
+			await decidePersonaVersion(id, action);
+			await refreshVersions(selected.id);
+		} catch (cause) {
+			setVersionError(cause instanceof Error ? cause.message : String(cause));
+		} finally {
+			setVersionBusy(false);
+		}
+	};
+
+	const rollbackVersion = async () => {
+		if (!selected) return;
+		setVersionBusy(true);
+		setVersionError(null);
+		try {
+			await rollbackPersonaVersion(selected.id);
+			await refreshVersions(selected.id);
+		} catch (cause) {
+			setVersionError(cause instanceof Error ? cause.message : String(cause));
+		} finally {
+			setVersionBusy(false);
+		}
+	};
 	const resolvedSelected = selected ? resolved[selected.id] : undefined;
 	const activeCount = (twins ?? []).filter(
 		(twin) => twin.status === "active",
 	).length;
 	const packName = new Map(
 		(snapshot?.packs ?? []).map((pack) => [pack.id, pack.task]),
+	);
+	const versionInFlight = personaVersions.some(
+		(version) => version.status === "proposed" || version.status === "trial",
 	);
 	const budget = resolvedSelected?.tokenBudget ?? 0;
 	const used = resolvedSelected?.estimatedTokens ?? 0;
@@ -542,6 +687,165 @@ function PersonaScreen() {
 											<p className="text-muted-foreground text-[11px]">
 												{agents.length === 0 ? t("needAgent") : t("resolving")}
 											</p>
+										)}
+									</div>
+								) : null}
+							</Panel>
+
+							<Panel
+								kicker="Persona versions"
+								title={t("versionTitle")}
+								description={t("versionDesc")}
+								badge={
+									<StatusPill tone="violet">
+										{personaVersions.length}
+									</StatusPill>
+								}
+							>
+								{selected ? (
+									<div className="space-y-3">
+										<div className="space-y-2">
+											<textarea
+												value={versionDraft}
+												onChange={(event) =>
+													setVersionDraft(event.target.value)
+												}
+												placeholder={t("versionPlaceholder")}
+												className="border-input bg-background min-h-20 w-full rounded-md border px-2.5 py-2 text-[12px]"
+											/>
+											<input
+												value={versionNote}
+												onChange={(event) => setVersionNote(event.target.value)}
+												placeholder={t("versionNotePlaceholder")}
+												className="border-input bg-background h-8 w-full rounded-md border px-2.5 text-[11.5px]"
+											/>
+											<div className="flex flex-wrap items-center gap-2">
+												<Button
+													size="sm"
+													disabled={
+														versionBusy ||
+														versionInFlight ||
+														!versionDraft.trim()
+													}
+													onClick={() => void proposeVersion()}
+												>
+													{t("versionPropose")}
+												</Button>
+												{personaVersions.some(
+													(version) =>
+														version.status === "active" &&
+														version.parentVersionId,
+												) ? (
+													<Button
+														variant="outline"
+														size="sm"
+														disabled={versionBusy}
+														onClick={() => void rollbackVersion()}
+													>
+														{t("versionRollback")}
+													</Button>
+												) : null}
+												{versionInFlight ? (
+													<span className="text-muted-foreground text-[10.5px]">
+														{t("versionInFlight")}
+													</span>
+												) : null}
+											</div>
+											{versionError ? (
+												<p className="text-[11.5px] text-rose-600 dark:text-rose-300">
+													{versionError}
+												</p>
+											) : null}
+										</div>
+
+										{personaVersions.length === 0 ? (
+											<p className="text-muted-foreground text-[11.5px]">
+												{t("versionEmpty")}
+											</p>
+										) : (
+											<div className="divide-border/70 divide-y text-[11.5px]">
+												{personaVersions.map((version) => (
+													<div key={version.id} className="py-2">
+														<div className="flex flex-wrap items-center gap-2">
+															<StatusPill
+																tone={
+																	version.status === "active"
+																		? "healthy"
+																		: version.status === "trial"
+																			? "syncing"
+																			: version.status === "proposed"
+																				? "attention"
+																				: "neutral"
+																}
+																dot={false}
+															>
+																{t(VERSION_LABEL[version.status])}
+															</StatusPill>
+															<span className="text-muted-foreground text-[10.5px]">
+																{t("versionProposer", {
+																	who: version.proposedBy,
+																	version: version.version,
+																})}
+															</span>
+															{version.status === "proposed" ? (
+																<>
+																	<Button
+																		variant="outline"
+																		size="sm"
+																		disabled={versionBusy}
+																		onClick={() =>
+																			void decideVersion(version.id, "approve")
+																		}
+																	>
+																		{t("versionApprove")}
+																	</Button>
+																	<Button
+																		variant="ghost"
+																		size="sm"
+																		disabled={versionBusy}
+																		onClick={() =>
+																			void decideVersion(version.id, "reject")
+																		}
+																	>
+																		{t("versionReject")}
+																	</Button>
+																</>
+															) : null}
+															{version.status === "trial" ? (
+																<>
+																	<Button
+																		size="sm"
+																		disabled={versionBusy}
+																		onClick={() =>
+																			void decideVersion(version.id, "accept")
+																		}
+																	>
+																		{t("versionAccept")}
+																	</Button>
+																	<Button
+																		variant="ghost"
+																		size="sm"
+																		disabled={versionBusy}
+																		onClick={() =>
+																			void decideVersion(version.id, "reject")
+																		}
+																	>
+																		{t("versionReject")}
+																	</Button>
+																</>
+															) : null}
+														</div>
+														<p className="text-muted-foreground mt-1 line-clamp-3 text-[11px] leading-4">
+															{version.content || t("emptyPersonaDesc")}
+														</p>
+														{version.note ? (
+															<p className="text-muted-foreground mt-0.5 text-[10.5px]">
+																{version.note}
+															</p>
+														) : null}
+													</div>
+												))}
+											</div>
 										)}
 									</div>
 								) : null}

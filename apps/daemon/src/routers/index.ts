@@ -18,6 +18,7 @@ import { ontologyRouter } from "./ontology";
 import { ownerRouter } from "./owner";
 import { packsRouter } from "./packs";
 import { personalTokensRouter } from "./personal-tokens";
+import { personasRouter } from "./personas";
 import { scanRouter } from "./scan";
 import { sourcesRouter } from "./sources";
 import { systemRouter } from "./system";
@@ -47,6 +48,7 @@ export const appRouter = router({
 	exports: exportsRouter,
 	evaluations: evaluationsRouter,
 	feedback: feedbackRouter,
+	personas: personasRouter,
 	im: imRouter,
 	ontology: ontologyRouter,
 	twins: twinsRouter,
