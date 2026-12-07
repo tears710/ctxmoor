@@ -31,6 +31,7 @@
 | 8 | 兜底项：给 `content-cipher` 补单元测试（落库加密实现，此前只被当 helper 用） | ✅ 已提交 | `6917a2e`；verify 616 pass / 0 fail（5458 expect，56 文件）；biome ci 0 error / 390 文件（58 warning、8 info） |
 | 9 | 兜底项：给 `agent-service` 补单元测试（Agent Key 生成/哈希/Bearer 解析/连接片段，此前零直接断言） | ✅ 已提交 | `cdaed73`；verify 659 pass / 0 fail（5593 expect，57 文件）；biome ci 0 error / 391 文件（58 warning、8 info） |
 | 10 | 兜底项：给 `grant-service` 补单元测试（授权门禁：scope 天花板/收窄/工具授权/吊销/矩阵/diff，此前只被当构造 helper 用） | ✅ 已提交 | `bc0e45d`；verify 734 pass / 0 fail（5797 expect，58 文件）；biome ci 0 error / 392 文件（58 warning、8 info） |
+| 11 | 兜底项：给 `services/ids.ts` 补单元测试（ULID 生成器，全仓零直接断言；附带三套 id 生成器与 `idSchema` 的一致性核对） | ✅ 已提交 | `51c2e15`；verify 766 pass / 0 fail（6124 expect，59 文件）；biome ci 0 error / 393 文件（58 warning、8 info） |
 
 ## 批次遗留项
 
@@ -131,6 +132,20 @@
   - deny 模式的 grant 仍会校验 toolGrants（可抛 `TOOL_NOT_FOUND` / `TOOL_GRANT_WIDENED`），但一行都不写（`:276`）。
   - `routers/grants.ts` 只暴露 `matrix`/`upsert`/`revoke`/`diff`，没有 `get` procedure；`getGrant` 仅服务内部使用。
 - 未验证项：无新增未执行验证；本批未改文档站页面，未跑 `apps/docs` build。并发重复开放行的产生路径（应用层 SELECT-then-INSERT 竞态）未做并发实测，只用直接插表构造。
+
+### 批次 11（ids 补测）
+
+- 变更文件：新增 `apps/daemon/test/ids.test.ts`（32 个用例），台账本身。无源码、接口、Schema 变化，无新依赖；不建库、不碰他会话在改的 `source-service.ts`、`knowledge-*.ts`、`local-discovery.ts`、`routers/*`、`scanner/service.ts`。
+- 选它的理由：台账 1–10 全部已提交，按兜底规则挑覆盖最薄的 service。`apps/daemon/src/services/ids.ts`（47 行）是 `ulid`/`newId` 的唯一实现，被 audit、lease-issuer、pack-compiler、persona-version、action-service、export-service、pack-evaluation、citation-feedback、`mcp/{gateway,tools,personal-tools}`、`auth/owner`、`routers/{exports,feedback,actions,ontology}` 引用，但 `test/` 下对 `newId(` / `ulid(` 零命中——每个用例都只把它当建行工具，从未断言它自身的契约。
+- 覆盖要点：26 字符 Crockford（10 时间 + 16 随机）、200 次抽样不含 I/L/O/U、时间前缀对 0/1/31/32/START/2^48-1 精确往返、300 个不同毫秒各换新随机、`newId` 前缀拼接与省略 now 时读 wall clock、前缀原样透传不校验（空串与大写前缀都落库成形但被 `idSchema` 拒）；输入守卫（负数与 -Infinity 夹到 0、小数向下取整、时间前缀不做 48 位掩码故 2^48 编码为 `8000000000`、超 32^10 按模回绕）；计数器（同毫秒随机分量严格 +1、1000 次同毫秒唯一且字典序递增、跨毫秒重新随机而非续加、时钟回拨破坏字典序、两进程互不共享、`newId` 与 `ulid` 共用同一计数器）；一致性（`newId` 的 10 个前缀、`createId` 的 20 个前缀、`ID_PREFIXES` 的 19 个值、`scan_` + `newUlid` 全部过 `idSchema`，最长前缀 `toolgrant` 仍在 64 字符内）。
+- **进程级状态在子进程里验证**：`lastTime` / `lastRandom` 是模块级共享（`services/ids.ts:11-12`），而 `bun test` 把所有文件跑在同一进程。沿用批次 5/8/9 的 `Bun.spawnSync` 做法，全部计数器序列断言在子进程执行，不改动共享测试进程已抽过的 id 状态；只读时间前缀与形状的断言留在进程内。
+- **本批查实的既有漂移（只记录，未改代码）**：
+  - **三套 id 生成器并存**：`src/ids.ts` 的 `createId`（base36 时间 + 16 hex，小写，直接读 `Date.now()`，无可注入时钟）、`src/services/ids.ts` 的 `ulid`/`newId`（Crockford ULID，同毫秒单调，可注入 now）、`src/scanner/ids.ts` 的 `newUlid`（Crockford ULID，无单调计数器、无输入守卫）。三者产物都满足 `idSchema`，但只有第二套兑现了「ULID 保持顺序稳定」的注释承诺。是否收敛成一套属行为变更，留给后续批次。
+  - **`ID_PREFIXES`（`packages/core/src/schema/common.ts:35`，19 项）全仓无人 import**，是死导出；真实前缀在各调用点硬编码。表里缺 `newId` 用的 `pver`、`trace`，以及 `createId` 用的 `doc`/`ent`/`im`/`ptok`/`rel`/`snap`/`src`/`term`/`twin`（共 10 个）；表里的 `scan` 由 scanner 自己的 `newUlid` 拼接。反向不缺项：19 个登记值都有真实调用点。`idSchema` 只校验形状不校验前缀归属，故该漂移不会报错。
+  - **`ulid` 的守卫只覆盖有限数**：`Math.max(0, Math.floor(now))` 对 `NaN` / `+Infinity` 仍得 `NaN`，`ALPHABET[NaN]` 为 `undefined`，实测产出 106 字符的 `undefined…` 串。当前调用点只传 `Date.now()` 或注入时钟的有限数，故不可达。
+  - **`newUlid` 没有同样的守卫**：实测 `newUlid(1.5)` 产出 `000000000undefined…`、`newUlid(-1)` 产出 10 段 `undefined` 拼接，均超 `idSchema` 的 64 字符上限。scanner 只无参调用（`scanner/service.ts:197`），故同样不可达。
+  - `idSchema` 的 ULID 段字符类 `[0-9A-HJKMNP-TV-Za-z]+` 允许小写，故并不强制 Crockford；`createId` 的 base36 小写后缀正是靠这一点通过校验。
+- 未验证项：无新增未执行验证；本批未改文档站页面，未跑 `apps/docs` build。对 NaN / Infinity / 非整数输入只断言「不是合法的 26 字符 ULID」，不把垃圾输出固化为期望值。三套生成器的并发唯一性未做并发实测，只用同进程连续抽样与跨进程对照。
 
 ## 待用户裁决（不自动执行）
 
