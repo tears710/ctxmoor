@@ -3,6 +3,7 @@ import { StatusPill } from "@ctxmoor/ui/components/status-pill";
 import { cn } from "@ctxmoor/ui/lib/utils";
 import { createFileRoute } from "@tanstack/react-router";
 import {
+	Brain,
 	Check,
 	Database,
 	FileText,
@@ -27,8 +28,8 @@ import {
 	formatNumber,
 	PageHeader,
 	Panel,
-	ScopeChip,
 	ScanStrip,
+	ScopeChip,
 	ScreenError,
 	ScreenSkeleton,
 	StatCard,
@@ -38,7 +39,14 @@ export const Route = createFileRoute("/context/sources")({
 	component: SourcesScreen,
 });
 
-type RecipeStep = "discover" | "infer" | "generate" | "verify" | "certify" | "publish" | "monitor";
+type RecipeStep =
+	| "discover"
+	| "infer"
+	| "generate"
+	| "verify"
+	| "certify"
+	| "publish"
+	| "monitor";
 
 const STEP_LABEL: Array<[RecipeStep, string]> = [
 	["discover", "发现"],
@@ -53,7 +61,7 @@ const STEP_LABEL: Array<[RecipeStep, string]> = [
 interface Candidate {
 	id: string;
 	name: string;
-	kind: "local" | "cookie";
+	kind: "local" | "cookie" | "manifest";
 	detail: string;
 	path?: string;
 	source?: SourceDto;
@@ -78,7 +86,10 @@ function sourceSteps(source: SourceDto | undefined): RecipeStep {
 	return "verify";
 }
 
-function stepState(step: RecipeStep, current: RecipeStep): "done" | "current" | "todo" {
+function stepState(
+	step: RecipeStep,
+	current: RecipeStep,
+): "done" | "current" | "todo" {
 	const order = STEP_LABEL.map(([id]) => id);
 	const index = order.indexOf(step);
 	const at = order.indexOf(current);
@@ -167,7 +178,9 @@ function SourcesScreen() {
 	const candidates = useMemo<Candidate[]>(() => {
 		const list: Candidate[] = [];
 		const connected = new Set(
-			(sources ?? []).map((source) => source.configSummary.path).filter(Boolean),
+			(sources ?? [])
+				.map((source) => source.configSummary.path)
+				.filter(Boolean),
 		);
 		for (const root of discovery?.nodes ?? []) {
 			if (connected.has(root.path)) continue;
@@ -186,12 +199,21 @@ function SourcesScreen() {
 			list.push({
 				id: source.id,
 				name: source.name,
-				kind: source.kind === "cookie_http" ? "cookie" : "local",
+				kind:
+					source.kind === "cookie_http"
+						? "cookie"
+						: source.kind === "agent_memory" ||
+								source.kind === "agent_knowledge"
+							? "manifest"
+							: "local",
 				detail:
 					source.kind === "cookie_http"
 						? `Cookie 桥接 · ${source.configSummary.url ?? "外部系统"}`
-						: `本地目录 · ${source.configSummary.path ?? "—"}`,
-				path: source.configSummary.path,
+						: source.kind === "agent_memory" ||
+								source.kind === "agent_knowledge"
+							? `${source.kind === "agent_memory" ? "Agent 记忆" : "Agent 知识"} · ${source.configSummary.client ?? "未知"} · ${source.configSummary.entryCount ?? 0} 项清单`
+							: `本地目录 · ${source.configSummary.path ?? "—"}`,
+				path: source.configSummary.path ?? source.configSummary.root,
 				source,
 				docs: source.documentCount,
 			});
@@ -236,10 +258,11 @@ function SourcesScreen() {
 
 	const connectRecommended = async () => {
 		const recommended = candidates.filter(
-			(candidate) => !candidate.source && candidate.kind === "local" && candidate.docs > 0,
+			(candidate) =>
+				!candidate.source && candidate.kind === "local" && candidate.docs > 0,
 		);
 		if (recommended.length === 0) {
-			setActionError("没有新的推荐来源；已纳管的目录无需重复接入。");
+			setActionError("没有新的推荐来源；已加入的目录不用重复加。");
 			return;
 		}
 		await run("recommend", async () => {
@@ -268,8 +291,8 @@ function SourcesScreen() {
 			<PageHeader
 				tone="cyan"
 				eyebrow="Connector Studio · 自动发现 · 声明式 Recipe"
-				title="来源纳管"
-				description="只读扫描本机目录与已配置连接，为每个来源生成可解释的 Recipe 草案。你只勾选纳管范围与字段边界；正文不读、凭据只用句柄。"
+				title="资料来源"
+				description="只读检查本机目录和已配置的连接，为每个来源列一份可看懂的同步草案。你只勾选允许读哪些目录；文件内容不读，凭据只留代号。"
 				actions={
 					<>
 						<Button
@@ -287,23 +310,26 @@ function SourcesScreen() {
 							onClick={() => void connectRecommended()}
 						>
 							<Sparkles className="size-3.5" />
-							一键纳管推荐
+							一键加入推荐
 						</Button>
 					</>
 				}
 			/>
 
 			<div className="text-muted-foreground flex flex-wrap gap-1.5 text-[11px]">
-				{["只读元数据", "Recipe 自动生成", "人工只放行范围", "漂移只提提案"].map(
-					(item) => (
-						<span
-							key={item}
-							className="border-border bg-muted/50 rounded border px-1.5 py-0.5"
-						>
-							{item}
-						</span>
-					),
-				)}
+				{[
+					"只读元数据",
+					"Recipe 自动生成",
+					"人工只放行范围",
+					"漂移只提提案",
+				].map((item) => (
+					<span
+						key={item}
+						className="border-border bg-muted/50 rounded border px-1.5 py-0.5"
+					>
+						{item}
+					</span>
+				))}
 			</div>
 
 			{actionError ? (
@@ -321,7 +347,7 @@ function SourcesScreen() {
 					items={[
 						{
 							tone: "green",
-							title: `${sources?.length ?? 0} 个来源已纳管`,
+							title: `${sources?.length ?? 0} 个来源已加入`,
 							sub: `${active.length} 个健康`,
 						},
 						{
@@ -364,7 +390,7 @@ function SourcesScreen() {
 									: "已暂停"}
 						</StatusPill>
 					) : (
-						<StatusPill tone="attention">待纳管</StatusPill>
+						<StatusPill tone="attention">待加入</StatusPill>
 					)
 				}
 				action={
@@ -398,7 +424,9 @@ function SourcesScreen() {
 									0{STEP_LABEL.findIndex(([id]) => id === step) + 1}
 								</span>
 								<span className="flex items-center gap-1 text-[12px] font-medium">
-									{state === "done" ? <Check className="size-3 text-emerald-500" /> : null}
+									{state === "done" ? (
+										<Check className="size-3 text-emerald-500" />
+									) : null}
 									{label}
 								</span>
 							</div>
@@ -435,6 +463,8 @@ function SourcesScreen() {
 									<span className="border-border bg-background grid size-7 place-items-center rounded-md border">
 										{candidate.kind === "cookie" ? (
 											<Database className="size-3.5" />
+										) : candidate.kind === "manifest" ? (
+											<Brain className="size-3.5" />
 										) : (
 											<FileText className="size-3.5" />
 										)}
@@ -443,16 +473,32 @@ function SourcesScreen() {
 										{candidate.name}
 									</strong>
 									<StatusPill tone={candidate.source ? "healthy" : "attention"}>
-										{candidate.source ? "已纳管" : "建议"}
+										{candidate.source ? "已加入" : "建议"}
 									</StatusPill>
 								</div>
 								<p className="text-muted-foreground mt-1.5 truncate text-[11.5px]">
 									{candidate.detail}
 								</p>
 								<div className="mt-1.5 flex items-center gap-1">
-									<ScopeChip>{candidate.kind === "cookie" ? "C2" : "C0"}</ScopeChip>
-									<ScopeChip muted>{candidate.kind === "cookie" ? "Cookie · 句柄" : "本地 · hash"}</ScopeChip>
-									<ScopeChip muted>{candidate.docs} 文档</ScopeChip>
+									<ScopeChip>
+										{candidate.kind === "cookie"
+											? "C2"
+											: candidate.kind === "manifest"
+												? "M0"
+												: "C0"}
+									</ScopeChip>
+									<ScopeChip muted>
+										{candidate.kind === "cookie"
+											? "Cookie · 代号"
+											: candidate.kind === "manifest"
+												? "清单 · 正文未入库"
+												: "本地 · hash"}
+									</ScopeChip>
+									<ScopeChip muted>
+										{candidate.kind === "manifest"
+											? `${candidate.source?.configSummary.entryCount ?? 0} 项清单`
+											: `${candidate.docs} 文档`}
+									</ScopeChip>
 								</div>
 								{!candidate.source && candidate.path ? (
 									<div className="mt-2">
@@ -475,7 +521,7 @@ function SourcesScreen() {
 					</div>
 					<div className="text-muted-foreground border-border/70 mt-3 flex items-start gap-2 border-t pt-3 text-[11px] leading-4">
 						<ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-emerald-500" />
-						凭据只使用本机句柄；正文与网页指令不能改变 Recipe、授权或动作策略。
+						凭据只使用本机代号；正文与网页指令不能改变 Recipe、授权或动作策略。
 					</div>
 				</Panel>
 
@@ -483,13 +529,19 @@ function SourcesScreen() {
 					<Panel
 						kicker="Inference · 可解释、可修改"
 						title="认证、增量与数据边界"
-						badge={<StatusPill tone="syncing">{selected?.kind === "cookie" ? "C2 · Cookie" : "C0 · 文件"}</StatusPill>}
+						badge={
+							<StatusPill tone="syncing">
+								{selected?.kind === "cookie" ? "C2 · Cookie" : "C0 · 文件"}
+							</StatusPill>
+						}
 					>
 						<div className="divide-border/70 divide-y text-[12px]">
 							<div className="grid grid-cols-[1fr_auto_auto] items-center gap-3 py-2">
 								<span>
 									<strong className="block font-medium">
-										{selected?.kind === "cookie" ? "Cookie · 只读抓取" : "本地目录 · 只读"}
+										{selected?.kind === "cookie"
+											? "Cookie · 只读抓取"
+											: "本地目录 · 只读"}
 									</strong>
 									<small className="text-muted-foreground">
 										{selected?.kind === "cookie"
@@ -498,19 +550,25 @@ function SourcesScreen() {
 									</small>
 								</span>
 								<ScopeChip>{selected?.source ? "已确认" : "待确认"}</ScopeChip>
-								<span className="text-muted-foreground font-mono text-[11px]">0.98</span>
+								<span className="text-muted-foreground font-mono text-[11px]">
+									0.98
+								</span>
 							</div>
 							<div className="grid grid-cols-[1fr_auto_auto] items-center gap-3 py-2">
 								<span>
 									<strong className="block font-medium">
-										{selected?.kind === "cookie" ? "增量游标 · last_sync_at" : "增量游标 · file hash"}
+										{selected?.kind === "cookie"
+											? "增量游标 · last_sync_at"
+											: "增量游标 · file hash"}
 									</strong>
 									<small className="text-muted-foreground">
 										重复内容按 hash 去重，不重复入库
 									</small>
 								</span>
 								<ScopeChip>checkpoint</ScopeChip>
-								<span className="text-muted-foreground font-mono text-[11px]">0.94</span>
+								<span className="text-muted-foreground font-mono text-[11px]">
+									0.94
+								</span>
 							</div>
 							<div className="grid grid-cols-[1fr_auto_auto] items-center gap-3 py-2">
 								<span>
@@ -520,7 +578,9 @@ function SourcesScreen() {
 									</small>
 								</span>
 								<StatusPill tone="attention">默认遮罩</StatusPill>
-								<span className="text-muted-foreground font-mono text-[11px]">0.91</span>
+								<span className="text-muted-foreground font-mono text-[11px]">
+									0.91
+								</span>
 							</div>
 						</div>
 					</Panel>
@@ -532,8 +592,13 @@ function SourcesScreen() {
 					>
 						<div className="bg-muted/40 border-border/70 overflow-hidden rounded-md border">
 							{steps.map((line, index) => (
-								<div key={index} className="flex gap-3 px-3 py-0.5 font-mono text-[11px]">
-									<span className="text-muted-foreground w-4 text-right">{index + 1}</span>
+								<div
+									key={index}
+									className="flex gap-3 px-3 py-0.5 font-mono text-[11px]"
+								>
+									<span className="text-muted-foreground w-4 text-right">
+										{index + 1}
+									</span>
 									<code className="truncate">{line}</code>
 								</div>
 							))}
@@ -557,19 +622,29 @@ function SourcesScreen() {
 									? "需处理"
 									: selected?.source
 										? `${selected.source.documentCount} 文档`
-										: "未纳管"}
+										: "未加入"}
 							</StatusPill>
 						}
 					>
 						<div className="grid gap-2 sm:grid-cols-3">
 							{[
-								["增量与哈希", `${selected?.source?.documentCount ?? 0} 个文档`],
+								[
+									"增量与哈希",
+									`${selected?.source?.documentCount ?? 0} 个文档`,
+								],
 								["最近同步", shortTime(selected?.source?.lastSyncedAt ?? null)],
 								["错误", selected?.source?.lastError ?? "无"],
 							].map(([label, value]) => (
-								<div key={label} className="border-border/70 rounded-md border p-2.5">
-									<div className="text-muted-foreground text-[10.5px]">{label}</div>
-									<div className="mt-0.5 truncate text-[12px] font-medium">{value}</div>
+								<div
+									key={label}
+									className="border-border/70 rounded-md border p-2.5"
+								>
+									<div className="text-muted-foreground text-[10.5px]">
+										{label}
+									</div>
+									<div className="mt-0.5 truncate text-[12px] font-medium">
+										{value}
+									</div>
 								</div>
 							))}
 						</div>
@@ -578,13 +653,26 @@ function SourcesScreen() {
 			</div>
 
 			<div className="grid gap-4 sm:grid-cols-3">
-				<StatCard label="已纳管来源" value={sources?.length ?? 0} unit="个" hint={`${active.length} 个健康`} />
-				<StatCard label="L0 文档" value={formatNumber(documents)} hint="来自已同步来源" />
+				<StatCard
+					label="已加入来源"
+					value={sources?.length ?? 0}
+					unit="个"
+					hint={`${active.length} 个健康`}
+				/>
+				<StatCard
+					label="L0 文档"
+					value={formatNumber(documents)}
+					hint="来自已同步来源"
+				/>
 				<StatCard
 					label="扫描候选"
 					value={scanCandidates}
 					unit="个"
-					hint={errored.length > 0 ? `${errored.length} 个来源同步失败` : "无同步失败"}
+					hint={
+						errored.length > 0
+							? `${errored.length} 个来源同步失败`
+							: "无同步失败"
+					}
 				/>
 			</div>
 		</div>

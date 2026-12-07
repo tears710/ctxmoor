@@ -14,6 +14,8 @@ import {
 	disabledWarning,
 	emptyOutput,
 	mcpCandidate,
+	projectMemoryCandidates,
+	rootManifestCandidate,
 	tryReadConfig,
 } from "./helpers";
 
@@ -138,7 +140,33 @@ export const claudeCodeAdapter: ScanAdapter = {
 			hashes: output.hashes,
 		});
 
-		if (parsedSources.length === 0 && skillCandidates.length === 0) {
+		const memoryCandidates: ScanCandidate[] = [];
+		const globalMemory = await rootManifestCandidate({
+			reader: fs,
+			kind: "memory",
+			client: "claude_code",
+			name: "user-memory",
+			root: join(homeDir, ".claude", "CLAUDE.md"),
+			scope: "user",
+			warnings: output.warnings,
+			errors: output.errors,
+		});
+		if (globalMemory) memoryCandidates.push(globalMemory);
+		memoryCandidates.push(
+			...(await projectMemoryCandidates({
+				reader: fs,
+				client: "claude_code",
+				projectsDir: join(homeDir, ".claude", "projects"),
+				warnings: output.warnings,
+				errors: output.errors,
+			})),
+		);
+
+		if (
+			parsedSources.length === 0 &&
+			skillCandidates.length === 0 &&
+			memoryCandidates.length === 0
+		) {
 			output.warnings.push({
 				kind: "claude_code",
 				code: "missing-config",
@@ -161,11 +189,13 @@ export const claudeCodeAdapter: ScanAdapter = {
 					skillsDir,
 					mcpServerCount: mcpCandidates.length,
 					skillCount: skillCandidates.length,
+					memoryCount: memoryCandidates.length,
 					version: null,
 				},
 			}),
 			...mcpCandidates,
 			...skillCandidates,
+			...memoryCandidates,
 		);
 		return output;
 	},

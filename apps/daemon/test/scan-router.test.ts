@@ -7,7 +7,7 @@ import { createApp } from "../src/app";
 import { OwnerAuthService } from "../src/auth/owner";
 import { type DbHandle, openDatabase } from "../src/db/client";
 import { migrateDatabase } from "../src/db/migrate";
-import { scanRuns } from "../src/db/schema";
+import { scanRuns, sourceConnections, sourceDocuments } from "../src/db/schema";
 import { appRouter } from "../src/routers";
 import { qoderAdapter } from "../src/scanner/adapters/qoder";
 import {
@@ -16,6 +16,7 @@ import {
 	type ScanService,
 } from "../src/scanner/service";
 import type { AdapterOutput, ScanAdapter } from "../src/scanner/types";
+import { SourceService } from "../src/services/source-service";
 
 const FIXTURES = new URL("../src/scanner/__fixtures__/", import.meta.url);
 
@@ -163,11 +164,15 @@ describe("scan router", () => {
 	});
 
 	test("the HTTP transport serves scan.start", async () => {
-		const ownerAuth = new OwnerAuthService(handle.db, async () => ({
-			userId: "scan-router-owner",
-			sessionId: "scan-router-session",
-			expiresAt: Date.now() + 3_600_000,
-		}), { confirmationCode: "scan-router-owner-code" });
+		const ownerAuth = new OwnerAuthService(
+			handle.db,
+			async () => ({
+				userId: "scan-router-owner",
+				sessionId: "scan-router-session",
+				expiresAt: Date.now() + 3_600_000,
+			}),
+			{ confirmationCode: "scan-router-owner-code" },
+		);
 		const ownerSession = await ownerAuth.resolveSession(new Headers());
 		if (!ownerSession) throw new Error("test session missing");
 		ownerAuth.bind(ownerSession, "scan-router-owner-code");
@@ -200,5 +205,85 @@ describe("scan router", () => {
 		for (const row of rows) {
 			expect(["succeeded", "failed"]).toContain(row.status);
 		}
+	});
+});
+
+describe("memory and knowledge import", () => {
+	let dir: string;
+	let handle: DbHandle;
+	let service: ScanService;
+	let caller: ReturnType<typeof appRouter.createCaller>;
+
+	beforeAll(() => {
+		dir = mkdtempSync(join(tmpdir(), "ctxmoor-manifest-import-"));
+		handle = openDatabase(join(dir, "ctxmoor.db"));
+		migrateDatabase(handle.db);
+		service = createScanService({
+			db: handle.db,
+			homeDir: fixturePath("qoder-cn"),
+			adapters: [qoderAdapter],
+			timeoutMs: 1000,
+			store: new MemoryScanStore(),
+		});
+		caller = appRouter.createCaller({
+			db: handle.db,
+			sqlite: handle.sqlite,
+			scan: service,
+		});
+	});
+
+	afterAll(() => {
+		handle.close();
+		rmSync(dir, { recursive: true, force: true });
+	});
+
+	test("selected manifests become paused sources without document bodies", async () => {
+		const started = service.start();
+		await waitForFinish(service, started.id);
+		const view = service.result(started.id);
+		const selectors = (view?.candidates ?? [])
+			.filter((item) => item.kind === "memory" || item.kind === "knowledge")
+			.map((item) => ({
+				kind: item.kind as "memory" | "knowledge",
+				client: (item.detail as { client: string }).client,
+				name: item.name,
+				configPath: item.configPath,
+			}));
+		expect(selectors.length).toBe(3);
+
+		const response = await caller.scan.import({
+			id: started.id,
+			candidates: selectors,
+		});
+		expect(response.report.imported.memory.length).toBe(2);
+		expect(response.report.imported.knowledge.length).toBe(1);
+		expect(response.report.errors).toEqual([]);
+
+		const rows = handle.db.select().from(sourceConnections).all();
+		expect(rows.map((row) => row.kind).sort()).toEqual([
+			"agent_knowledge",
+			"agent_memory",
+			"agent_memory",
+		]);
+		expect(rows.every((row) => row.status === "paused")).toBe(true);
+		expect(handle.db.select().from(sourceDocuments).all()).toEqual([]);
+
+		const sources = new SourceService({ db: handle.db });
+		const listed = sources.list();
+		expect(
+			listed.every((dto) => dto.configSummary.contentIngested === false),
+		).toBe(true);
+		const first = rows[0];
+		if (!first) throw new Error("manifest source missing");
+		await expect(sources.sync(first.id)).rejects.toThrow(
+			"CONTENT_INGESTION_GATED",
+		);
+
+		const again = await caller.scan.import({
+			id: started.id,
+			candidates: selectors,
+		});
+		expect(again.report.imported.memory.length).toBe(2);
+		expect(handle.db.select().from(sourceConnections).all().length).toBe(3);
 	});
 });

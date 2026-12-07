@@ -1,2 +1,8 @@
 @import "@ctxmoor/ui/globals.css";
 @source "../node_modules/streamdown/dist/*.js";
+
+/* Long registry/candidate lists: skip offscreen rendering (WIG performance). */
+@utility cv-row {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 3.5rem;
+}

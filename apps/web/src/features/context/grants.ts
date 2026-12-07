@@ -44,7 +44,7 @@ export function computeEffectiveGrantView(
 	const layers: GrantLayer[] = [
 		{
 			key: "pack",
-			label: "场景包",
+			label: "任务包",
 			scopes: input.packScopes,
 			denied: input.packScopes.length === 0,
 		},

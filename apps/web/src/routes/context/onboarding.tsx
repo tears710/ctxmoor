@@ -74,7 +74,7 @@ function candidateState(
 			? snapshot.skills.some((skill) => skill.name === candidate.name)
 			: snapshot.mcpServers.some((server) => server.name === candidate.name);
 	return registered
-		? { label: "已纳管", tone: "healthy" }
+		? { label: "已加入", tone: "healthy" }
 		: { label: "已发现", tone: "neutral" };
 }
 
@@ -109,7 +109,7 @@ function OnboardingScreen() {
 	const runOnboard = async () => {
 		const id = snapshot?.scan.id;
 		if (!id) {
-			setScanError("先完成一次扫描，再纳管发现项。");
+			setScanError("先检查一次本机，再加入检查到的项目。");
 			return;
 		}
 		setOnboarding(true);
@@ -118,7 +118,7 @@ function OnboardingScreen() {
 		try {
 			const result = await onboardScan(id);
 			setOnboardNote(
-				`已纳管 ${result.report.agents} Agent · ${result.report.skills} Skill · ${result.report.mcp} MCP，跳过 ${result.report.skipped} 项；本体 ${result.ontology.entities} 实体。`,
+				`已加入 ${result.report.agents} 个助手 · ${result.report.skills} 个技能 · ${result.report.mcp} 个工具服务，跳过 ${result.report.skipped} 项；整理出 ${result.ontology.entities} 个词条。`,
 			);
 			retry();
 		} catch (cause) {
@@ -175,13 +175,13 @@ function OnboardingScreen() {
 			<div className="space-y-6">
 				<PageHeader
 					eyebrow="首次激活 · 约 10 分钟"
-					title="把一个 Agent 接入受控上下文"
-					description="扫描本机 → 确认授权 → 生成场景包 → 复制接入片段。四步后 Agent 只能拿到你批准的最小上下文。"
+					title="让一个助手用上你批准的资料"
+					description="检查本机 → 你确认允许 → 生成任务包 → 复制连接片段。四步之后，助手只能拿到你批准的那部分资料。"
 				/>
 				<ScreenEmpty
 					icon={<ScanSearch />}
 					title="还没有扫描到本机 Agent"
-					description="确认本机 Qoder / Claude Code / Codex 已安装后重新扫描；扫描只读配置，不读取任何密钥。"
+					description="确认本机装了 Qoder / Claude Code / Codex 后再检查；只读配置，不读密钥。"
 					action={
 						<Button size="sm" onClick={runScan} disabled={scanning}>
 							<RefreshCw className="size-3.5" />
@@ -219,8 +219,8 @@ function OnboardingScreen() {
 		},
 		{
 			step: "03",
-			title: "生成场景包",
-			description: "按任务签发短期租约与凭据句柄。",
+			title: "生成任务包",
+			description: "按任务发一条限时临时授权和凭据代号。",
 			done: activePack !== undefined,
 			detail: meetingPack
 				? `${meetingPack.task} · ${PACK_STATUS_LABEL[meetingPack.status]}`
@@ -261,8 +261,8 @@ function OnboardingScreen() {
 		<div className="space-y-6">
 			<PageHeader
 				eyebrow="首次激活 · 约 10 分钟"
-				title="把一个 Agent 接入受控上下文"
-				description="扫描本机 → 确认授权 → 生成场景包 → 复制接入片段。四步后 Agent 只能拿到你批准的最小上下文。"
+				title="让一个助手用上你批准的资料"
+				description="检查本机 → 你确认允许 → 生成任务包 → 复制连接片段。四步之后，助手只能拿到你批准的那部分资料。"
 				actions={
 					<>
 						<Button
@@ -280,7 +280,7 @@ function OnboardingScreen() {
 							disabled={onboarding || !snapshot.scan.id}
 						>
 							<Sparkles className="size-3.5" />
-							{onboarding ? "纳管中…" : "一键纳管发现项"}
+							{onboarding ? "加入中…" : "一键加入检查到的项目"}
 						</Button>
 					</>
 				}
@@ -456,7 +456,7 @@ function OnboardingScreen() {
 				<div className="space-y-4">
 					<Panel
 						kicker="Step 03 · Pack"
-						title="第一个场景包"
+						title="第一个任务包"
 						badge={
 							<StatusPill
 								tone={
@@ -488,7 +488,7 @@ function OnboardingScreen() {
 							</div>
 						) : (
 							<p className="text-muted-foreground text-[11.5px]">
-								还没有场景包。先在场景包页描述任务、选择授权，再回来预览交集。
+								还没有任务包。先到「任务包」页写清任务、勾选允许范围，再回来预览。
 							</p>
 						)}
 
@@ -508,13 +508,13 @@ function OnboardingScreen() {
 									</div>
 									<div className="text-muted-foreground">
 										{visiblePreview.allowed
-											? "交集非空，可激活"
-											: `交集为空：${[...new Set(visiblePreview.capabilities.flatMap((cap) => cap.reasons))].join(", ") || "缺少授权"}`}
+											? "共同允许的范围非空，可激活"
+											: `共同允许的范围为空：${[...new Set(visiblePreview.capabilities.flatMap((cap) => cap.reasons))].join(", ") || "缺少授权"}`}
 									</div>
 								</div>
 							) : (
 								<p className="text-muted-foreground text-[10.5px]">
-									预览会由 daemon 计算 scope 交集，不写入任何授权。
+									预览会由 daemon 计算 允许范围，不写入任何授权。
 								</p>
 							)}
 							{previewError ? (
@@ -526,7 +526,7 @@ function OnboardingScreen() {
 							<Link to="/context/packs" search={{ new: true }}>
 								<Button size="sm">
 									<Sparkles className="size-3.5" />
-									生成场景包
+									生成任务包
 								</Button>
 							</Link>
 							<Button
@@ -535,7 +535,7 @@ function OnboardingScreen() {
 								onClick={() => void runPackPreview()}
 								disabled={!meetingPack || previewing}
 							>
-								{previewing ? "计算中…" : "预览 scope 交集"}
+								{previewing ? "计算中…" : "预览 允许范围"}
 							</Button>
 						</div>
 					</Panel>

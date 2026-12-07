@@ -27,7 +27,7 @@ Groups:
   agent list | register | key | snippet | pause | resume
   capability list | evaluate | deprecate
   grant matrix | upsert | revoke | diff
-  pack create | preview | activate | revoke | get
+  pack create | preview | activate | revoke | get | share
   lease issue | list | revoke | assert
   twin list | get | create | pause | resume | resolve
   source list | get | docs | add-local | add-cookie | sync | pause | resume
@@ -145,14 +145,19 @@ interface Envelope<T> {
 	error?: { message?: string; data?: { code?: string } };
 }
 
-function consoleToken(): string | null {
-	const explicit = process.env.CTXMOOR_CONSOLE_TOKEN?.trim();
+/**
+ * The CLI authenticates with a system-issued personal token (个人中心 → 令牌管理).
+ * Read from $CTXMOOR_TOKEN or `<dataDir>/cli-token` (0600). Only the hash is
+ * stored server-side; the plaintext never leaves this machine.
+ */
+function cliToken(): string | null {
+	const explicit = process.env.CTXMOOR_TOKEN?.trim();
 	if (explicit) {
 		return explicit;
 	}
 	const dataDir = process.env.CTXMOOR_DATA_DIR ?? join(homedir(), ".ctxmoor");
 	try {
-		const token = readFileSync(join(dataDir, "console-token"), "utf8").trim();
+		const token = readFileSync(join(dataDir, "cli-token"), "utf8").trim();
 		return token.length > 0 ? token : null;
 	} catch {
 		return null;
@@ -161,7 +166,7 @@ function consoleToken(): string | null {
 
 class Client {
 	private readonly url: string;
-	private readonly token: string | null = consoleToken();
+	private readonly token: string | null = cliToken();
 
 	constructor(url: string) {
 		this.url = url.replace(/\/$/, "");
@@ -178,9 +183,11 @@ class Client {
 		}
 		const headers: Record<string, string> = {
 			"content-type": "application/json",
+			// Local owner tool: present a loopback origin so the CSRF gate accepts it.
+			origin: new URL(this.url).origin,
 		};
 		if (this.token) {
-			headers["x-ctxmoor-console-token"] = this.token;
+			headers.authorization = `Bearer ${this.token}`;
 		}
 		let response: Response;
 		try {
@@ -202,7 +209,7 @@ class Client {
 			const code = body?.error?.data?.code ?? body?.error?.message ?? "";
 			const hint =
 				response.status === 401
-					? " (console token missing or invalid; start the daemon or set CTXMOOR_CONSOLE_TOKEN)"
+					? " (personal token missing or invalid; create one in 个人中心 → 令牌管理, then set CTXMOOR_TOKEN or write <dataDir>/cli-token)"
 					: "";
 			throw new Error(
 				`daemon request failed (HTTP ${response.status})${code ? `: ${code}` : ""}${hint}`,
@@ -479,8 +486,63 @@ async function run(argv: string[]): Promise<void> {
 				);
 				return;
 			}
+			if (action === "share") {
+				const packId = args.required("pack");
+				const agentIds = args
+					.list("agent")
+					.flatMap((value) => value.split(","))
+					.map((value) => value.trim())
+					.filter((value) => value.length > 0);
+				if (agentIds.length === 0) {
+					throw new Error("pack share needs --agent <id>[,<id>...]");
+				}
+				const ttlSeconds = args.number("ttl");
+				const results: Array<Record<string, unknown>> = [];
+				for (const agentId of agentIds) {
+					const summary = (await client.call("packs.forAgent", "GET", {
+						packId,
+						agentId,
+					})) as {
+						capabilities: Array<{ allowed: boolean }>;
+						sources: Array<{ allowed: boolean }>;
+						effectiveScopes: string[];
+					};
+					const usable =
+						summary.capabilities.filter((item) => item.allowed).length +
+						summary.sources.filter((item) => item.allowed).length;
+					if (usable === 0) {
+						results.push({
+							agentId,
+							shared: false,
+							reason:
+								"no active grant covers this pack; grant the capability/source first",
+						});
+						continue;
+					}
+					const issued = (await client.call("leases.issue", "POST", {
+						packId,
+						agentId,
+						ttlSeconds,
+					})) as { lease: { id: string; expiresAt: number }; token: string };
+					const snippet = (await client.call("agents.snippet", "GET", {
+						agentId,
+					})) as { endpoint: string; configPath: string };
+					results.push({
+						agentId,
+						shared: true,
+						leaseId: issued.lease.id,
+						leaseToken: issued.token,
+						expiresAt: issued.lease.expiresAt,
+						scopes: summary.effectiveScopes,
+						mcpEndpoint: snippet.endpoint,
+						configPath: snippet.configPath,
+					});
+				}
+				print(results, raw);
+				return;
+			}
 			throw new Error(
-				"pack expects create | preview | activate | revoke | get",
+				"pack expects create | preview | activate | revoke | get | share",
 			);
 		}
 

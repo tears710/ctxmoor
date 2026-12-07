@@ -6,6 +6,7 @@ import { DomainError } from "../errors";
 import type { ScanResultView } from "../scanner/service";
 import { registerAgent } from "./agent-service";
 import { registerMcp, registerSkill } from "./capability-registry";
+import { type ManifestConfig, SourceService } from "./source-service";
 
 export interface OnboardReport {
 	agents: number;
@@ -151,14 +152,19 @@ function candidateKind(candidate: ScanCandidate): AgentKind {
 }
 
 export interface ImportSelector {
-	kind: "skill" | "mcp";
+	kind: "skill" | "mcp" | "memory" | "knowledge";
 	client: string;
 	name: string;
 	configPath: string | null;
 }
 
 export interface ImportReport {
-	imported: { skills: string[]; mcp: string[] };
+	imported: {
+		skills: string[];
+		mcp: string[];
+		memory: string[];
+		knowledge: string[];
+	};
 	skipped: string[];
 	errors: string[];
 }
@@ -186,7 +192,7 @@ export function importScanCandidates(
 	selectors: ImportSelector[],
 ): ImportReport {
 	const report: ImportReport = {
-		imported: { skills: [], mcp: [] },
+		imported: { skills: [], mcp: [], memory: [], knowledge: [] },
 		skipped: [],
 		errors: [],
 	};
@@ -233,6 +239,55 @@ export function importScanCandidates(
 					evalStatus: "untested",
 				});
 				report.imported.skills.push(candidate.name);
+				continue;
+			}
+
+			if (candidate.kind === "memory" || candidate.kind === "knowledge") {
+				const detail = candidate.detail as {
+					client?: unknown;
+					scope?: unknown;
+					root?: unknown;
+					entryCount?: unknown;
+					totalBytes?: unknown;
+					entries?: unknown;
+				};
+				const client =
+					typeof detail.client === "string" ? detail.client : "unknown";
+				const entries = (
+					Array.isArray(detail.entries) ? detail.entries : []
+				).filter(
+					(entry): entry is ManifestConfig["entries"][number] =>
+						typeof entry === "object" &&
+						entry !== null &&
+						typeof (entry as { path?: unknown }).path === "string" &&
+						typeof (entry as { hash?: unknown }).hash === "string" &&
+						typeof (entry as { bytes?: unknown }).bytes === "number",
+				);
+				const source = new SourceService({ db }).createManifest({
+					kind:
+						candidate.kind === "memory" ? "agent_memory" : "agent_knowledge",
+					name: `${client}:${candidate.name}`,
+					config: {
+						root:
+							typeof detail.root === "string"
+								? detail.root
+								: (candidate.configPath ?? candidate.name),
+						scope: detail.scope === "project" ? "project" : "user",
+						client,
+						entryCount:
+							typeof detail.entryCount === "number"
+								? detail.entryCount
+								: entries.length,
+						totalBytes:
+							typeof detail.totalBytes === "number" ? detail.totalBytes : 0,
+						entries,
+						contentIngested: false,
+					},
+					scopes: [
+						candidate.kind === "memory" ? "memory:read" : "knowledge:read",
+					],
+				});
+				report.imported[candidate.kind].push(source.name);
 				continue;
 			}
 

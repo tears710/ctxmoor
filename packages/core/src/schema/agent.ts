@@ -41,7 +41,7 @@ export const agentClientSchema = z.object({
 
 /** Scanner candidate emitted before an agent/capability is registered. */
 export const scanCandidateSchema = z.object({
-	kind: z.enum(["agent", "skill", "mcp"]),
+	kind: z.enum(["agent", "skill", "mcp", "memory", "knowledge"]),
 	name: z.string().min(1),
 	configPath: z.string().nullable(),
 	configHash: z.string().nullable(),

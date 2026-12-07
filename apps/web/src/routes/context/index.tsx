@@ -54,8 +54,8 @@ const LOOP = [
 	},
 	{
 		step: "03",
-		title: "生成场景包",
-		description: "按任务收窄 scope 交集，签发短期租约与凭据句柄。",
+		title: "生成任务包",
+		description: "按任务收紧允许范围，发一条限时临时授权和凭据代号。",
 		to: "/context/packs",
 		icon: Package,
 	},
@@ -127,12 +127,12 @@ function CockpitScreen() {
 			<div className="space-y-6">
 				<PageHeader
 					eyebrow="Context OS · M1"
-					title="上下文驾驶舱"
-					description="所有 Agent 的上下文供给、授权与阻断汇到一个控制面。"
+					title="总览"
+					description="你的 AI 助手能用哪些资料、哪些被拦下，都在这里看。"
 				/>
 				<ScreenEmpty
-					title="还没有纳管任何 Agent"
-					description="先扫描本机配置，确认授权后再生成第一个场景包。"
+					title="还没有加入任何助手"
+					description="先检查本机装了什么，再决定允许助手用哪些。"
 					action={
 						<Link to="/context/onboarding">
 							<Button size="sm">
@@ -157,8 +157,8 @@ function CockpitScreen() {
 		<div className="space-y-6">
 			<PageHeader
 				eyebrow="Context OS · M1"
-				title="上下文驾驶舱"
-				description="所有 Agent 的上下文供给、授权与阻断汇到一个控制面。扫描、授权、场景包与审计四步闭环。"
+				title="总览"
+				description="你的 AI 助手能用哪些资料、哪些被拦下，都在这里看。检查、允许、打包、留记录，四步走完。"
 				actions={
 					<>
 						<Button
@@ -173,7 +173,7 @@ function CockpitScreen() {
 						<Link to="/context/packs">
 							<Button size="sm">
 								<Package className="size-3.5" />
-								新建场景包
+								新建任务包
 							</Button>
 						</Link>
 					</>
@@ -186,13 +186,13 @@ function CockpitScreen() {
 
 			<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
 				<StatCard
-					label="纳管 Agent"
+					label="加入 Agent"
 					value={stats.agents}
 					unit="个"
 					hint={`${snapshot.agents.filter((a) => a.status === "active").length} 个在线`}
 				/>
 				<StatCard
-					label="生效场景包"
+					label="生效任务包"
 					value={stats.activePacks}
 					unit="个"
 					hint="任务级最小 scope"
@@ -212,8 +212,8 @@ function CockpitScreen() {
 
 			<Panel
 				kicker="Control loop"
-				title="纳管闭环"
-				description="从探测到回放的四个控制点，缺一层就不放行。"
+				title="四步走完"
+				description="每次调用过四道检查：身份、允许范围、凭据、动作审批。少一道就拦下。"
 			>
 				<div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
 					{LOOP.map((item) => {
@@ -315,8 +315,8 @@ function CockpitScreen() {
 
 				<Panel
 					kicker="Runtime lease"
-					title="当前租约"
-					description="租约到期自动失效，不续期。"
+					title="生效中的临时授权"
+					description="临时授权到期就失效，不会自动续。"
 				>
 					{lease ? (
 						<div className="space-y-3">
@@ -328,7 +328,7 @@ function CockpitScreen() {
 								<StatusPill tone="healthy">有效</StatusPill>
 							</div>
 							<div className="text-muted-foreground text-[11px]">
-								场景包 ·{" "}
+								任务包 ·{" "}
 								{snapshot.packs.find((p) => p.id === lease.packId)?.task ??
 									lease.packId}
 							</div>
@@ -344,7 +344,7 @@ function CockpitScreen() {
 						</div>
 					) : (
 						<p className="text-muted-foreground py-6 text-center text-[12px]">
-							当前没有生效中的租约。
+							当前没有生效中的临时授权。
 						</p>
 					)}
 				</Panel>
@@ -414,7 +414,7 @@ function CockpitScreen() {
 				</Panel>
 
 				<Panel
-					title="生效场景包"
+					title="生效中的任务包"
 					action={
 						<Link to="/context/packs">
 							<Button variant="ghost" size="xs">
@@ -426,7 +426,7 @@ function CockpitScreen() {
 				>
 					{activePacks.length === 0 ? (
 						<p className="text-muted-foreground py-6 text-center text-[12px]">
-							还没有生效中的场景包。
+							还没有生效中的任务包。
 						</p>
 					) : (
 						<ul className="space-y-2.5">

@@ -1,9 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { AgentKind, AgentStatus } from "@ctxmoor/core";
 import { and, eq } from "drizzle-orm";
+import { DAEMON_HOST, loadEnv } from "../daemon-env";
 import type { DaemonDatabase } from "../db/client";
 import { agentClients } from "../db/schema";
-import { DAEMON_HOST, DEFAULT_DAEMON_PORT } from "../daemon-env";
 import { DomainError } from "../errors";
 import { createId } from "../ids";
 
@@ -236,7 +236,7 @@ function buildSnippet(
 export function buildConnectSnippet(
 	agent: AgentDto,
 	key: string | null,
-	endpoint = `http://${DAEMON_HOST}:${DEFAULT_DAEMON_PORT}/mcp`,
+	endpoint = `http://${DAEMON_HOST}:${loadEnv().port}/mcp`,
 ): AgentSnippet {
 	const maskedKey = key ?? `${AGENT_KEY_PREFIX}***`;
 	return {

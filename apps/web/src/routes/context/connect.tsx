@@ -190,9 +190,9 @@ function ConnectScreen() {
 	);
 	const steps = [
 		{ title: "扫描本机来源", sub: `${sources?.length ?? 0} 个来源已发现`, done: (sources?.length ?? 0) > 0 },
-		{ title: "确认纳管范围", sub: "人工只勾选目录", done: (sources?.length ?? 0) > 0 },
+		{ title: "确认允许范围", sub: "由你勾选目录", done: (sources?.length ?? 0) > 0 },
 		{ title: "把 MCP 接给已有 Agent", sub: `${snapshot.agents.length} 个 Agent 已接入`, done: snapshot.agents.length > 0 },
-		{ title: "开始消费场景包", sub: "首次调用 ≤ 10 分钟", done: snapshot.packs.some((pack) => pack.status === "active") },
+		{ title: "助手开始使用任务包", sub: "首次调用 ≤ 10 分钟", done: snapshot.packs.some((pack) => pack.status === "active") },
 	];
 
 	return (
@@ -201,12 +201,12 @@ function ConnectScreen() {
 				tone="cyan"
 				eyebrow="L5 · 采集层 · 自动扫描"
 				title="接入与数据"
-				description="连接器只负责把数据安全地送进 L0/L1。来源由扫描发现，你只确认纳管范围；幂等去重、单源降级与身份归一都在这条数据面上完成。"
+				description="连接器只负责把资料安全收进来。来源由检查发现，你只勾选允许读哪些目录；重复内容自动去重，单个来源失败不影响其他来源。"
 				actions={
 					<>
 						<Link to="/context/sources" className={buttonVariants({ variant: "ghost", size: "sm" })}>
 								<ArrowRight className="size-3.5" />
-								来源纳管
+								来源加入
 							</Link>
 						<Button
 							variant="outline"
@@ -270,7 +270,7 @@ function ConnectScreen() {
 					items={[
 						{
 							tone: "green",
-							title: `${sources?.length ?? 0} 个来源已纳管`,
+							title: `${sources?.length ?? 0} 个来源已加入`,
 							sub: `${active.length} 个已授权`,
 						},
 						{
@@ -294,7 +294,7 @@ function ConnectScreen() {
 
 			{(sources?.length ?? 0) === 0 ? (
 				<Panel
-					title="还没有纳管任何来源"
+					title="还没有加入任何来源"
 					description="先重新扫描本机，再在目录树里勾选要接入的范围。"
 				>
 					<Button size="sm" onClick={() => void connectRecommended()}>
@@ -354,7 +354,7 @@ function ConnectScreen() {
 			<Panel
 				kicker="Ingestion pipeline"
 				title="L6 → L2 数据面"
-				description="连接器只管进 L0/L1；场景包从 L2 取数，Agent 永远不直连源系统。"
+				description="连接器只管把资料收进来；助手通过任务包拿整理后的引用，不直连源系统。"
 				badge={<StatusPill tone={errored.length > 0 ? "attention" : "healthy"}>{errored.length > 0 ? "单源降级" : "全链路正常"}</StatusPill>}
 			>
 				<div className="grid gap-2 sm:grid-cols-5">
@@ -446,12 +446,12 @@ function ConnectScreen() {
 			<div className="grid gap-4 sm:grid-cols-3">
 				<StatCard label="Agent" value={snapshot.agents.length} unit="个" hint={`${snapshot.agents.filter((agent) => agent.status === "active").length} 个在线`} />
 				<StatCard label="Skill / MCP" value={snapshot.skills.length + snapshot.mcpServers.length} unit="项" hint="来自本机扫描" />
-				<StatCard label="凭据句柄" value={snapshot.credentials.length} unit="个" hint="0 明文入库" />
+				<StatCard label="凭据代号" value={snapshot.credentials.length} unit="个" hint="0 明文入库" />
 			</div>
 
 			<p className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
 				<Database className="size-3" />
-				来源正文留在 L0；Agent 只通过场景包拿到收窄后的引用。
+				来源原文留在原始层；助手只通过任务包拿到收紧后的引用。
 			</p>
 		</div>
 	);

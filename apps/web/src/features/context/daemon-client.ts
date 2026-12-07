@@ -107,7 +107,12 @@ async function trpcRequest<T>(
 		throw new Error("控制台会话已失效，请重新登录。");
 	}
 	if (response.status === 403) {
-		throw new Error("需要先完成本机 Owner 确认。");
+		const detail = body?.error?.message ?? "";
+		throw new Error(
+			detail.includes("scope")
+				? `令牌作用域不足（${detail}）。到个人中心 → 令牌管理创建治理作用域令牌后重试。`
+				: "需要先完成本机 Owner 确认；若使用令牌，请确认其具备治理作用域。",
+		);
 	}
 	if (!body || body.error || !body.result) {
 		throw new Error(describeError(body, response.status));
@@ -149,7 +154,7 @@ export function onboardScan(scanId: string): Promise<{
 }
 
 export interface ScanImportSelector {
-	kind: "skill" | "mcp";
+	kind: "skill" | "mcp" | "memory" | "knowledge";
 	client: string;
 	name: string;
 	configPath: string | null;
@@ -158,7 +163,12 @@ export interface ScanImportSelector {
 export interface ScanImportResult {
 	scanId: string;
 	report: {
-		imported: { skills: string[]; mcp: string[] };
+		imported: {
+			skills: string[];
+			mcp: string[];
+			memory: string[];
+			knowledge: string[];
+		};
 		skipped: string[];
 		errors: string[];
 	};
@@ -193,6 +203,32 @@ export function activateCapability(
 		method: "POST",
 		input: { capabilityType, capabilityId },
 	});
+}
+
+export type RegisterCapabilityInput =
+	| {
+			type: "skill";
+			name: string;
+			version: string;
+			sourcePath: string;
+			manifest?: Record<string, unknown>;
+			compatibleAgents?: string[];
+	  }
+	| {
+			type: "mcp";
+			name: string;
+			version: string;
+			transport: "stdio" | "http";
+			endpoint?: string | null;
+			command?: Record<string, unknown> | null;
+			ownerAgentId?: string | null;
+	  };
+
+/** Manual registration for capabilities no agent scan discovered. */
+export function registerCapability(
+	input: RegisterCapabilityInput,
+): Promise<unknown> {
+	return trpcRequest("capabilities.register", { method: "POST", input });
 }
 
 export function fetchAgents(): Promise<AgentDto[]> {
@@ -284,7 +320,7 @@ export function revokePersonalToken(id: string): Promise<PersonalTokenDto> {
 }
 
 export type GrantMode = "allow" | "readonly" | "draft" | "deny";
-export type CapabilityType = "skill" | "mcp" | "credential";
+export type CapabilityType = "skill" | "mcp" | "credential" | "source";
 
 export interface PackDto {
 	id: string;
@@ -294,6 +330,7 @@ export interface PackDto {
 	scopes: string[];
 	capabilityRefs: string[];
 	grantIds: string[];
+	sourceRefs: string[];
 	ttlSeconds: number;
 	tokenBudget: number;
 	status: "draft" | "preview" | "active" | "expired" | "revoked";
@@ -319,6 +356,19 @@ export interface PackPreviewResult {
 		capabilityType: CapabilityType;
 		capabilityId: string;
 		mode: GrantMode | null;
+		allowed: boolean;
+		scopes: string[];
+		reasons: string[];
+	}>;
+	sources: Array<{
+		sourceId: string;
+		grantId: string | null;
+		name: string;
+		kind: string;
+		client: string | null;
+		entryCount: number;
+		totalBytes: number;
+		contentIngested: boolean;
 		allowed: boolean;
 		scopes: string[];
 		reasons: string[];
@@ -356,6 +406,7 @@ export interface CreatePackInput {
 	scopes: string[];
 	capabilityRefs?: string[];
 	grantIds?: string[];
+	sourceRefs?: string[];
 	ttlSeconds?: number;
 	tokenBudget?: number;
 }
@@ -491,7 +542,11 @@ export function decideAction(
 /* Sources: local files and cookie-bridged external systems.           */
 /* ------------------------------------------------------------------ */
 
-export type SourceKind = "local_file" | "cookie_http";
+export type SourceKind =
+	| "local_file"
+	| "cookie_http"
+	| "agent_memory"
+	| "agent_knowledge";
 export type SourceStatus = "active" | "paused" | "error";
 
 export interface SourceDto {
@@ -508,6 +563,12 @@ export interface SourceDto {
 		path?: string;
 		url?: string;
 		extensions?: string[];
+		root?: string;
+		scope?: string;
+		client?: string;
+		entryCount?: number;
+		totalBytes?: number;
+		contentIngested?: boolean;
 	};
 	createdAt: number;
 }

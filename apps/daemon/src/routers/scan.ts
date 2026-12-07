@@ -16,7 +16,7 @@ const importInput = z.object({
 	candidates: z
 		.array(
 			z.object({
-				kind: z.enum(["skill", "mcp"]),
+				kind: z.enum(["skill", "mcp", "memory", "knowledge"]),
 				client: z.string().min(1),
 				name: z.string().min(1),
 				configPath: z.string().nullable(),

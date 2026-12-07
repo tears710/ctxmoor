@@ -19,6 +19,7 @@ const createPackInput = z.object({
 	scopes: z.array(scopeSchema).min(1, "a pack needs at least one scope"),
 	capabilityRefs: z.array(idSchema).default([]),
 	grantIds: z.array(idSchema).default([]),
+	sourceRefs: z.array(idSchema).default([]),
 	ttlSeconds: z
 		.number()
 		.int()
@@ -66,5 +67,17 @@ export const packsRouter = router({
 		.input(packIdInput)
 		.query(({ ctx, input }) =>
 			guard(() => toPackDto(services(ctx).compiler.get(input.packId))),
+		),
+
+	/** What one agent would actually receive from this pack (grant intersection). */
+	forAgent: publicProcedure
+		.input(z.object({ packId: idSchema, agentId: idSchema }))
+		.query(({ ctx, input }) =>
+			guard(() =>
+				services(ctx).compiler.summaryForAgent(
+					services(ctx).compiler.get(input.packId),
+					input.agentId,
+				),
+			),
 		),
 });

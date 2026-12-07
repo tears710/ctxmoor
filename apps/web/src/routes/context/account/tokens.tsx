@@ -42,7 +42,7 @@ export const Route = createFileRoute("/context/account/tokens")({
 const PERSONAL_TOOLS = [
 	{
 		name: "capability.search",
-		description: "在已纳管能力中检索 Skill、MCP 与凭据的元数据。",
+		description: "在已加入的能力里搜索技能、工具与凭据的说明信息。",
 		grade: "只读",
 	},
 	{
@@ -205,8 +205,8 @@ function TokensScreen() {
 		<div className="space-y-4">
 			<PageHeader
 				eyebrow="个人中心 · 开发者"
-				title="MCP 令牌"
-				description="个人级令牌代表你本人调用 ctxmoor MCP，继承你的可读范围；与 Agent 级 Key 相互独立。令牌明文只展示一次，daemon 仅保存哈希与前缀。"
+				title="令牌管理"
+				description="系统下发的个人令牌：MCP 个人工具与 ctxmoor CLI 共用同一套令牌。读取=只读查询，写入=注册/导入，治理=授权/打包/分发/撤销。令牌明文只展示一次，daemon 仅保存哈希与前缀；与 Agent 级 Key 相互独立。"
 				actions={
 					<>
 						<Button variant="outline" onClick={() => void reload()}>
@@ -507,6 +507,29 @@ function TokensScreen() {
 					) : null}
 				</AccountCard>
 			</AccountBody>
+
+			<AccountCard
+				title="CLI 使用令牌"
+				description="ctxmoor CLI 与 MCP 个人工具共用这套令牌。治理作用域才能执行授权、打包与分发。"
+			>
+				<div className="space-y-2 text-[12px] leading-relaxed">
+					<p className="text-muted-foreground">
+						创建令牌后写入本机（0600），或导出环境变量；明文只展示一次。
+					</p>
+					<pre className="border-border bg-muted/40 overflow-x-auto rounded-lg border px-3 py-2 font-mono text-[11px]">
+						{`# 方式一：环境变量
+export CTXMOOR_TOKEN=ctxmcp_live_…
+# 方式二：写入数据目录（默认 ~/.ctxmoor/cli-token）
+umask 077 && printf '%s\\n' "$CTXMOOR_TOKEN" > ~/.ctxmoor/cli-token
+# 把任务包共享给多个助手
+ctxmoor pack share --pack <packId> --agent <agentId>,<agentId>`}
+					</pre>
+					<p className="text-muted-foreground">
+						作用域不足时 daemon 返回 403 并指明缺少的
+						scope；撤销或过期立即失效。
+					</p>
+				</div>
+			</AccountCard>
 
 			<Modal
 				open={createOpen}

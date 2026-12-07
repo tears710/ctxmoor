@@ -15,7 +15,7 @@ type LeaseRow = Awaited<
 
 export interface AuthorizedCapability {
 	id: string;
-	type: "skill" | "mcp" | "credential";
+	type: "skill" | "mcp" | "credential" | "source";
 	name: string;
 	version: string;
 	/** Scopes actually usable in this call (lease ∩ live grant). */
@@ -84,7 +84,12 @@ export function resolveLease(
 		parseStringArray(usable.lease.grantIdsJson),
 	);
 	const capabilities = capabilityViews(db, summary, usable.scopes);
-	if (capabilities.length === 0) {
+	const sources = summary.sources.filter(
+		(source) =>
+			source.allowed &&
+			intersectScopes([source.scopes, usable.scopes]).length > 0,
+	);
+	if (capabilities.length === 0 && sources.length === 0) {
 		throw new ContextError(
 			"DENIED",
 			"the lease has no usable capability for this agent",
@@ -147,7 +152,8 @@ export function resolvePackForAgent(
 
 	const summary = services.compiler.summaryForAgent(pack, agentId);
 	const capabilities = capabilityViews(db, summary, summary.packScopes);
-	if (!summary.allowed || capabilities.length === 0) {
+	const hasSources = summary.sources.some((source) => source.allowed);
+	if (!summary.allowed || (capabilities.length === 0 && !hasSources)) {
 		throw new ContextError(
 			"DENIED",
 			"the pack authorizes no capability for this agent",

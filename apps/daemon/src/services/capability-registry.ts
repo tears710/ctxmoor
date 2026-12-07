@@ -8,9 +8,52 @@ import type {
 import { and, eq } from "drizzle-orm";
 import type { DaemonDatabase } from "../db/client";
 import { parseArray, parseObject, parseStringArray } from "../db/json";
-import { credentialBindings, mcpServers, skillPacks } from "../db/schema";
+import {
+	credentialBindings,
+	mcpServers,
+	skillPacks,
+	sourceConnections,
+} from "../db/schema";
 import { DomainError } from "../errors";
 import { createId } from "../ids";
+
+/** Provenance of one merged registration: which client/path contributed it. */
+export interface CapabilityOrigin {
+	client: string | null;
+	sourcePath: string | null;
+	hash: string | null;
+	at: number;
+}
+
+function parseOrigins(text: string): CapabilityOrigin[] {
+	return parseArray(text).flatMap((entry) => {
+		if (entry === null || typeof entry !== "object") {
+			return [];
+		}
+		const row = entry as Record<string, unknown>;
+		return [
+			{
+				client: typeof row.client === "string" ? row.client : null,
+				sourcePath: typeof row.sourcePath === "string" ? row.sourcePath : null,
+				hash: typeof row.hash === "string" ? row.hash : null,
+				at: typeof row.at === "number" ? row.at : 0,
+			},
+		];
+	});
+}
+
+function appendOrigin(
+	origins: CapabilityOrigin[],
+	origin: CapabilityOrigin,
+): CapabilityOrigin[] {
+	const duplicate = origins.some(
+		(item) =>
+			item.client === origin.client &&
+			item.sourcePath === origin.sourcePath &&
+			item.hash === origin.hash,
+	);
+	return duplicate ? origins : [...origins, origin];
+}
 
 export interface CapabilityView {
 	id: string;
@@ -169,6 +212,27 @@ export function assertGrantable(
 		}
 		return { id, type, ceiling: declaredMcpScopes(row) };
 	}
+	if (type === "source") {
+		const row = db
+			.select()
+			.from(sourceConnections)
+			.where(eq(sourceConnections.id, id))
+			.get();
+		if (!row) {
+			throw new DomainError("SOURCE_NOT_FOUND");
+		}
+		if (row.status === "paused") {
+			throw new DomainError("SOURCE_PAUSED");
+		}
+		if (row.status === "error") {
+			throw new DomainError("SOURCE_SYNC_FAILED");
+		}
+		return {
+			id,
+			type,
+			ceiling: parseStringArray(row.scopesJson) as Scope[],
+		};
+	}
 	const row = db
 		.select()
 		.from(credentialBindings)
@@ -219,6 +283,7 @@ export function registerSkill(
 	db: DaemonDatabase,
 	input: RegisterSkillInput,
 ): CapabilityView {
+	const timestamp = Date.now();
 	const existing = db
 		.select()
 		.from(skillPacks)
@@ -230,9 +295,49 @@ export function registerSkill(
 		)
 		.get();
 	if (existing) {
+		const oldManifest = parseObject(existing.manifestJson);
+		const oldHash =
+			typeof oldManifest.configHash === "string"
+				? oldManifest.configHash
+				: null;
+		const newHash =
+			typeof input.manifest.configHash === "string"
+				? input.manifest.configHash
+				: null;
+		// Same name AND same content: merge provenance instead of duplicating.
+		if (oldHash !== null && oldHash === newHash) {
+			const compatible = [
+				...new Set([
+					...parseStringArray(existing.compatibleAgentsJson),
+					...input.compatibleAgents,
+				]),
+			];
+			const origins = appendOrigin(parseOrigins(existing.originsJson), {
+				client: input.compatibleAgents[0] ?? null,
+				sourcePath: input.sourcePath,
+				hash: newHash,
+				at: timestamp,
+			});
+			db.update(skillPacks)
+				.set({
+					compatibleAgentsJson: JSON.stringify(compatible),
+					originsJson: JSON.stringify(origins),
+					updatedAt: timestamp,
+				})
+				.where(eq(skillPacks.id, existing.id))
+				.run();
+			const merged = db
+				.select()
+				.from(skillPacks)
+				.where(eq(skillPacks.id, existing.id))
+				.get();
+			if (!merged) {
+				throw new DomainError("CAPABILITY_NOT_REGISTERED");
+			}
+			return skillView(merged);
+		}
 		throw new DomainError("CAPABILITY_EXISTS");
 	}
-	const timestamp = Date.now();
 	const id = createId("skill");
 	db.insert(skillPacks)
 		.values({
@@ -241,6 +346,17 @@ export function registerSkill(
 			version: input.version,
 			sourcePath: input.sourcePath,
 			manifestJson: JSON.stringify(input.manifest),
+			originsJson: JSON.stringify([
+				{
+					client: input.compatibleAgents[0] ?? null,
+					sourcePath: input.sourcePath,
+					hash:
+						typeof input.manifest.configHash === "string"
+							? input.manifest.configHash
+							: null,
+					at: timestamp,
+				},
+			]),
 			compatibleAgentsJson: JSON.stringify(input.compatibleAgents),
 			evalStatus: input.evalStatus ?? "untested",
 			status: "active",
@@ -259,6 +375,7 @@ export function registerMcp(
 	db: DaemonDatabase,
 	input: RegisterMcpInput,
 ): CapabilityView {
+	const timestamp = Date.now();
 	const existing = db
 		.select()
 		.from(mcpServers)
@@ -270,9 +387,37 @@ export function registerMcp(
 		)
 		.get();
 	if (existing) {
+		const oldCommand = existing.commandJson
+			? parseObject(existing.commandJson)
+			: {};
+		const sameDefinition =
+			existing.transport === input.transport &&
+			(existing.endpoint ?? null) === (input.endpoint ?? null) &&
+			JSON.stringify(oldCommand) === JSON.stringify(input.command ?? {});
+		// Same name AND same definition: merge provenance, keep one registry row.
+		if (sameDefinition) {
+			const origins = appendOrigin(parseOrigins(existing.originsJson), {
+				client: input.ownerAgentId ?? null,
+				sourcePath: input.endpoint ?? null,
+				hash: null,
+				at: timestamp,
+			});
+			db.update(mcpServers)
+				.set({ originsJson: JSON.stringify(origins), updatedAt: timestamp })
+				.where(eq(mcpServers.id, existing.id))
+				.run();
+			const merged = db
+				.select()
+				.from(mcpServers)
+				.where(eq(mcpServers.id, existing.id))
+				.get();
+			if (!merged) {
+				throw new DomainError("CAPABILITY_NOT_REGISTERED");
+			}
+			return mcpView(merged);
+		}
 		throw new DomainError("CAPABILITY_EXISTS");
 	}
-	const timestamp = Date.now();
 	const id = createId("mcp");
 	db.insert(mcpServers)
 		.values({
@@ -282,6 +427,14 @@ export function registerMcp(
 			transport: input.transport,
 			endpoint: input.endpoint ?? null,
 			commandJson: input.command ? JSON.stringify(input.command) : null,
+			originsJson: JSON.stringify([
+				{
+					client: input.ownerAgentId ?? null,
+					sourcePath: input.endpoint ?? null,
+					hash: null,
+					at: timestamp,
+				},
+			]),
 			toolsJson: JSON.stringify(input.tools),
 			health: "unknown",
 			credentialId: input.credentialId ?? null,

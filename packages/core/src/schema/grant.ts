@@ -4,7 +4,12 @@ import { idSchema, nullableTimestampMsSchema, scopesSchema } from "./common";
 export const grantModeSchema = z.enum(["allow", "readonly", "draft", "deny"]);
 export type GrantMode = z.infer<typeof grantModeSchema>;
 
-export const capabilityTypeSchema = z.enum(["skill", "mcp", "credential"]);
+export const capabilityTypeSchema = z.enum([
+	"skill",
+	"mcp",
+	"credential",
+	"source",
+]);
 export type CapabilityType = z.infer<typeof capabilityTypeSchema>;
 
 export const grantStatusSchema = z.enum([

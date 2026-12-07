@@ -189,7 +189,7 @@ function LocalFilesScreen() {
 
 	const connect = async () => {
 		if (!discovery || selected.size === 0) {
-			setActionError("先勾选要纳管的目录。");
+			setActionError("先勾选要加入的目录。");
 			return;
 		}
 		setBusy(true);
@@ -235,7 +235,7 @@ function LocalFilesScreen() {
 				tone="cyan"
 				eyebrow="接入 · 本地文件 · 自动扫描"
 				title="本地文件接入"
-				description="只读扫描常用目录的名称、大小与后缀，展示可接入的目录树。你只切换纳管范围；文件正文只在你勾选并接入后才读取，敏感文件名与二进制内容一律跳过。"
+				description="只读扫描常用目录的名称、大小与后缀，展示可接入的目录树。你只切换允许范围；文件正文只在你勾选并接入后才读取，敏感文件名与二进制内容一律跳过。"
 				actions={
 					<>
 						<Button
@@ -275,7 +275,7 @@ function LocalFilesScreen() {
 						},
 						{
 							tone: "cyan",
-							title: "按目录纳管",
+							title: "按目录加入",
 							sub: "scope 自动生成，不手填路径",
 						},
 						{
@@ -345,9 +345,9 @@ function LocalFilesScreen() {
 
 			<SourceBrowser
 				kind="local_file"
-				title="已纳管的本地目录"
-				description="同步只拉取文本内容与证据引用；暂停后租约不会再解析到该目录的新文档。"
-				emptyTitle="还没有纳管本地目录"
+				title="已加入的本地目录"
+				description="同步只拉取文本内容与证据引用；暂停后临时授权不会再解析到该目录的新文档。"
+				emptyTitle="还没有加入本地目录"
 				emptyDescription="在上方目录树里打开要接入的目录开关，再点「接入所选」。"
 				refreshToken={version}
 			/>

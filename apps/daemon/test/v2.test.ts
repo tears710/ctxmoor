@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { skillPacks } from "../src/db/schema";
 import type { ScanResultView } from "../src/scanner/service";
 import {
 	createActionRequest,
@@ -607,8 +608,16 @@ describe("scan onboarding", () => {
 					configPath: "/home/.qoder/skills/quarterly-brief/SKILL.md",
 				},
 			]);
-			expect(again.imported.skills).toEqual([]);
-			expect(again.skipped).toEqual(["quarterly-brief：已纳管"]);
+			// Same content re-import merges provenance instead of duplicating.
+			expect(again.imported.skills).toEqual(["quarterly-brief"]);
+			expect(again.skipped).toEqual([]);
+			expect(
+				fx.db
+					.select()
+					.from(skillPacks)
+					.all()
+					.filter((row) => row.name === "quarterly-brief").length,
+			).toBe(1);
 
 			const missing = importScanCandidates(fx.db, view, [
 				{

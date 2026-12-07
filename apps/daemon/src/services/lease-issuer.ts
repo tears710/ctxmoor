@@ -167,9 +167,13 @@ export class LeaseIssuer {
 		const allowedCapabilities = summary.capabilities.filter(
 			(capability) => capability.allowed,
 		);
-		const grantIds = allowedCapabilities.map(
-			(capability) => capability.grantId,
+		const allowedSources = summary.sources.filter(
+			(source) => source.allowed && source.grantId !== null,
 		);
+		const grantIds = [
+			...allowedCapabilities.map((capability) => capability.grantId),
+			...allowedSources.map((source) => source.grantId as string),
+		];
 		const toolGrantIds = allowedCapabilities.flatMap((capability) =>
 			capability.tools
 				.filter((tool) => tool.allowed)
@@ -178,9 +182,10 @@ export class LeaseIssuer {
 		const credentialRefs = allowedCapabilities
 			.filter((capability) => capability.capabilityType === "credential")
 			.map((capability) => capability.capabilityId);
-		const capabilityScopes = unique(
-			allowedCapabilities.flatMap((cap) => cap.scopes),
-		);
+		const capabilityScopes = unique([
+			...allowedCapabilities.flatMap((cap) => cap.scopes),
+			...allowedSources.flatMap((source) => source.scopes),
+		]);
 		const scopes =
 			input.scopes === undefined
 				? capabilityScopes
@@ -278,11 +283,14 @@ export class LeaseIssuer {
 				denyContext,
 			);
 		}
-		const allowedGrantIds = new Set(
-			summary.capabilities
+		const allowedGrantIds = new Set([
+			...summary.capabilities
 				.filter((capability) => capability.allowed)
 				.map((capability) => capability.grantId),
-		);
+			...summary.sources
+				.filter((source) => source.allowed && source.grantId !== null)
+				.map((source) => source.grantId as string),
+		]);
 		const leaseGrantIds = parseJsonArray(lease.grantIdsJson);
 		if (
 			leaseGrantIds.length === 0 ||

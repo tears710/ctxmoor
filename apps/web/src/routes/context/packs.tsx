@@ -6,6 +6,7 @@ import { StatusPill } from "@ctxmoor/ui/components/status-pill";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
 	ArrowRight,
+	Brain,
 	KeyRound,
 	Package,
 	Plus,
@@ -14,13 +15,15 @@ import {
 	Sparkles,
 	Zap,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
 	activatePack,
 	createPack,
+	fetchSources,
 	previewPack,
 	revokeGrant,
 	revokePack,
+	type SourceDto,
 } from "@/features/context/daemon-client";
 import { FormError, FormField, Modal } from "@/features/context/dialog";
 import { computeEffectiveGrantView } from "@/features/context/grants";
@@ -62,6 +65,7 @@ const PERSONA_LABEL: Record<string, string> = {
 
 const MOUNT_ICON = {
 	skill: Zap,
+	source: Brain,
 	tool: Server,
 	credential: KeyRound,
 	policy: ShieldCheck,
@@ -144,6 +148,7 @@ interface PackFormState {
 	scopes: string;
 	capabilityRefs: string[];
 	grantIds: string[];
+	sourceRefs: string[];
 }
 
 function blankPackForm(): PackFormState {
@@ -155,6 +160,7 @@ function blankPackForm(): PackFormState {
 		scopes: "",
 		capabilityRefs: [],
 		grantIds: [],
+		sourceRefs: [],
 	};
 }
 
@@ -168,10 +174,12 @@ function PacksScreen() {
 	const [dialogError, setDialogError] = useState<string | null>(null);
 	const [actionError, setActionError] = useState<string | null>(null);
 	const [actionMessage, setActionMessage] = useState<string | null>(null);
+	const [manifestSources, setManifestSources] = useState<SourceDto[]>([]);
 	const [grantToRevoke, setGrantToRevoke] = useState<{
 		id: string;
 		label: string;
 	} | null>(null);
+	const [revokePackId, setRevokePackId] = useState<string | null>(null);
 
 	const openCreate = () => {
 		setDialogError(null);
@@ -215,6 +223,23 @@ function PacksScreen() {
 		}));
 	};
 
+	const toggleSource = (source: SourceDto, checked: boolean) => {
+		setPackForm((form) => {
+			const sourceRefs = checked
+				? [...new Set([...form.sourceRefs, source.id])]
+				: form.sourceRefs.filter((id) => id !== source.id);
+			const sourceScopes = source.scopes;
+			const mergedScopes = checked
+				? [...new Set([...parseScopes(form.scopes), ...sourceScopes])]
+				: parseScopes(form.scopes);
+			return {
+				...form,
+				sourceRefs,
+				scopes: mergedScopes.join(", "),
+			};
+		});
+	};
+
 	const submitPack = async () => {
 		const task = packForm.task.trim();
 		const scopes = parseScopes(packForm.scopes);
@@ -245,12 +270,13 @@ function PacksScreen() {
 				scopes,
 				capabilityRefs: packForm.capabilityRefs,
 				grantIds: packForm.grantIds,
+				sourceRefs: packForm.sourceRefs,
 				ttlSeconds: ttlMinutes * 60,
 				tokenBudget,
 			});
 			setCreateOpen(false);
 			setSelectedId(created.id);
-			refreshWith(`已创建场景包，状态 ${PACK_STATUS_LABEL[created.status]}。`);
+			refreshWith(`已创建任务包，状态 ${PACK_STATUS_LABEL[created.status]}。`);
 		} catch (cause) {
 			setDialogError(cause instanceof Error ? cause.message : String(cause));
 		} finally {
@@ -263,7 +289,7 @@ function PacksScreen() {
 		try {
 			const preview = await previewPack(packId);
 			refreshWith(
-				`预览完成：预计 ${formatNumber(preview.estimatedTokens)} tokens，交集 ${preview.effectiveScopes.length} 个 scope。`,
+				`预览完成：预计 ${formatNumber(preview.estimatedTokens)} tokens，共同允许的范围 ${preview.effectiveScopes.length} 个 scope。`,
 			);
 		} catch (cause) {
 			fail(cause);
@@ -276,7 +302,7 @@ function PacksScreen() {
 		setBusy(true);
 		try {
 			await activatePack(packId);
-			refreshWith("场景包已激活并签发短期租约。");
+			refreshWith("任务包已启用，并发了一条限时临时授权。");
 		} catch (cause) {
 			fail(cause);
 		} finally {
@@ -288,7 +314,7 @@ function PacksScreen() {
 		setBusy(true);
 		try {
 			await revokePack(packId);
-			refreshWith("场景包已撤销，租约与句柄立即失效。");
+			refreshWith("任务包已作废，临时授权与凭据代号立即失效。");
 		} catch (cause) {
 			fail(cause);
 		} finally {
@@ -334,12 +360,25 @@ function PacksScreen() {
 				scopes: grant.scopes,
 			})) ?? [];
 
+	useEffect(() => {
+		fetchSources()
+			.then((all) =>
+				setManifestSources(
+					all.filter(
+						(item) =>
+							item.kind === "agent_memory" || item.kind === "agent_knowledge",
+					),
+				),
+			)
+			.catch(() => setManifestSources([]));
+	}, []);
+
 	const createModal = (
 		<Modal
 			open={createOpen}
 			onClose={() => setCreateOpen(false)}
-			title="新建场景包"
-			description="场景包从草稿开始：先预览 scope 交集，交集非空才能激活。"
+			title="新建任务包"
+			description="任务包先存草稿：预演允许范围，范围不为空才能启用。"
 			wide
 			footer={
 				<>
@@ -427,8 +466,8 @@ function PacksScreen() {
 				</FormField>
 			</div>
 			<FormField
-				label="Scope（交集来源）"
-				hint="逗号或空格分隔；勾选授权会自动合并其 scope，最终交集由 daemon 计算。"
+				label="Scope（共同允许的范围来源）"
+				hint="逗号或空格分隔；勾选授权会自动合并其 scope，最终共同允许的范围由 daemon 计算。"
 			>
 				<Input
 					value={packForm.scopes}
@@ -441,7 +480,7 @@ function PacksScreen() {
 			<FormField label="挂载能力" hint="只挂载已注册、已评测且授权的能力。">
 				{capabilityOptions.length === 0 ? (
 					<p className="text-muted-foreground text-[11px]">
-						还没有已注册能力，先到能力页扫描纳管。
+						还没有已加入的能力，先到「技能与工具」页检查并加入。
 					</p>
 				) : (
 					<div className="grid max-h-40 gap-1.5 overflow-y-auto sm:grid-cols-2">
@@ -465,7 +504,7 @@ function PacksScreen() {
 			</FormField>
 			<FormField
 				label="授权条目"
-				hint="勾选后会合并该授权的 scope；没有授权条目时交集为空，无法激活。"
+				hint="勾选后会合并该授权的 scope；没有授权条目时共同允许的范围为空，无法激活。"
 			>
 				{grantOptions.length === 0 ? (
 					<p className="text-muted-foreground text-[11px]">
@@ -491,6 +530,37 @@ function PacksScreen() {
 					</div>
 				)}
 			</FormField>
+			<FormField
+				label="记忆与知识来源"
+				hint="勾选已加入的清单；同时要勾对应允许条目。文件内容目前不收。"
+			>
+				{manifestSources.length === 0 ? (
+					<p className="text-muted-foreground text-[11px]">
+						还没有已加入的记忆或知识清单，先到「记忆与知识」页检查并加入。
+					</p>
+				) : (
+					<div className="grid max-h-40 gap-1.5 overflow-y-auto sm:grid-cols-2">
+						{manifestSources.map((source) => (
+							<div
+								key={source.id}
+								className="glass-row flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11px]"
+							>
+								<Checkbox
+									aria-label={source.name}
+									checked={packForm.sourceRefs.includes(source.id)}
+									onCheckedChange={(checked) =>
+										toggleSource(source, checked === true)
+									}
+								/>
+								<span className="min-w-0 truncate">
+									{source.name} · {source.configSummary.entryCount ?? 0} 项
+									{source.status !== "active" ? "（暂停）" : ""}
+								</span>
+							</div>
+						))}
+					</div>
+				)}
+			</FormField>
 		</Modal>
 	);
 
@@ -506,18 +576,18 @@ function PacksScreen() {
 		return (
 			<div className="space-y-6">
 				<PageHeader
-					eyebrow="场景包"
+					eyebrow="任务包"
 					title="按任务签发最小上下文"
-					description="场景包把能力、工具、凭据与动作策略打包成短期租约；到期自动失效。"
+					description="任务包把一件事要用的技能、工具、凭据和允许范围打在一起，发一条限时临时授权；到期自动失效。"
 				/>
 				<ScreenEmpty
 					icon={<Package />}
-					title="还没有场景包"
-					description="从一个具体任务开始：描述任务，选择能力与凭据，系统会生成 scope 交集预览。"
+					title="还没有任务包"
+					description="从一件具体的事开始：写清任务，勾选技能和凭据，系统先预演双方都允许的范围。"
 					action={
 						<Button size="sm" onClick={openCreate}>
 							<Plus className="size-3.5" />
-							新建场景包
+							新建任务包
 						</Button>
 					}
 				/>
@@ -550,9 +620,9 @@ function PacksScreen() {
 	return (
 		<div className="space-y-6">
 			<PageHeader
-				eyebrow="场景包"
+				eyebrow="任务包"
 				title="按任务签发最小上下文"
-				description="场景包把能力、工具、凭据与动作策略打包成短期租约；scope 逐层收窄，到期自动失效。"
+				description="任务包把一件事要用的技能、工具、凭据和允许范围打在一起；范围逐层收紧，到期自动失效。"
 				actions={
 					<>
 						<Button variant="outline" size="sm" onClick={openCreate}>
@@ -560,7 +630,7 @@ function PacksScreen() {
 						</Button>
 						<Button size="sm" onClick={openCreate}>
 							<Plus className="size-3.5" />
-							新建场景包
+							新建任务包
 						</Button>
 					</>
 				}
@@ -579,7 +649,7 @@ function PacksScreen() {
 					label="草稿"
 					value={draftCount}
 					unit="个"
-					hint="尚未签发租约"
+					hint="还没发临时授权"
 				/>
 				<StatCard
 					label="已失效"
@@ -592,8 +662,8 @@ function PacksScreen() {
 			<div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
 				<Panel
 					kicker="Packs"
-					title="场景包列表"
-					description="点击查看挂载清单与 scope 交集预演。"
+					title="任务包列表"
+					description="点开看包里装了什么、允许范围预演结果。"
 				>
 					<ul className="space-y-2">
 						{snapshot.packs.map((pack) => {
@@ -649,7 +719,7 @@ function PacksScreen() {
 						description={
 							preview
 								? `${preview.mounts.length} 项挂载 · 证据 ${preview.evidenceCount} 条`
-								: "该场景包尚未生成挂载预览"
+								: "这个任务包还没生成内容预览"
 						}
 					>
 						{preview ? (
@@ -689,14 +759,14 @@ function PacksScreen() {
 								</div>
 								<div className="text-muted-foreground border-border/50 flex flex-wrap gap-x-4 gap-y-1 border-t pt-2 text-[10.5px] tabular-nums">
 									<span>Token 预算 {formatNumber(selected.tokenBudget)}</span>
-									<span>租约 {Math.round(selected.ttlSeconds / 60)} 分钟</span>
+									<span>临时授权 {Math.round(selected.ttlSeconds / 60)} 分钟</span>
 									<span>证据 {preview.evidenceCount} 条</span>
 								</div>
 							</div>
 						) : (
 							<div className="border-border/50 bg-card/20 rounded-xl border border-dashed p-5 text-center">
 								<p className="text-muted-foreground text-xs">
-									该场景包还没有挂载预览，签发前请先确认能力与凭据。
+									这个任务包还没有内容预览，启用前请先确认技能与凭据。
 								</p>
 							</div>
 						)}
@@ -709,7 +779,7 @@ function PacksScreen() {
 									disabled={busy}
 								>
 									<Sparkles className="size-3.5" />
-									预览并计算交集
+									预览并计算共同允许的范围
 								</Button>
 							) : null}
 							{selected.status === "preview" ? (
@@ -719,7 +789,7 @@ function PacksScreen() {
 										onClick={() => void runActivate(selected.id)}
 										disabled={busy}
 									>
-										激活并签发租约
+										启用并发临时授权
 									</Button>
 									<Button
 										variant="outline"
@@ -735,16 +805,16 @@ function PacksScreen() {
 								<Button
 									variant="destructive"
 									size="sm"
-									onClick={() => void runRevoke(selected.id)}
+									onClick={() => setRevokePackId(selected.id)}
 									disabled={busy}
 								>
-									撤销场景包
+									作废任务包
 								</Button>
 							) : null}
 							{selected.status === "expired" ||
 							selected.status === "revoked" ? (
 								<p className="text-muted-foreground text-[10.5px]">
-									该场景包已终止，只能重新创建。
+									这个任务包已终止，只能重新创建。
 								</p>
 							) : null}
 						</div>
@@ -753,8 +823,8 @@ function PacksScreen() {
 					{grantView ? (
 						<Panel
 							kicker="Effective grant"
-							title="Scope 交集预演"
-							description="由 packages/core 的 effectiveGrant 计算，任一环为空即阻断。"
+							title="Scope 共同允许的范围预演"
+							description="按「任务包 × 助手授权 × 工具授权 × 凭据 × 动作策略」逐层取共同允许的部分；任何一层为空就拦下。"
 							badge={<Sparkles className="size-3.5 text-violet-400" />}
 						>
 							<EffectiveGrant view={grantView} />
@@ -795,7 +865,7 @@ function PacksScreen() {
 			<Panel
 				kicker="Grants"
 				title="当前生效授权"
-				description="默认拒绝；未列出的 Agent × 能力组合在运行时不可见。"
+				description="默认拒绝；没列出来的助手×能力组合，运行时看不见也用不了。"
 				badge={
 					<StatusPill tone="attention">{activeGrants.length} 条</StatusPill>
 				}
@@ -810,7 +880,7 @@ function PacksScreen() {
 			>
 				{activeGrants.length === 0 ? (
 					<p className="text-muted-foreground py-4 text-center text-[12px]">
-						还没有生效授权，场景包交集将为空。
+						还没有生效的允许设置，任务包的允许范围会是空的。
 					</p>
 				) : (
 					<div className="overflow-x-auto">
@@ -924,7 +994,42 @@ function PacksScreen() {
 			>
 				<FormError message={dialogError} />
 				<p className="text-muted-foreground text-[11.5px]">
-					撤销即时生效，引用该授权的场景包交集会重新计算；已有租约在下次校验时失效。
+					撤销立即生效；用到这条允许的任务包会重新计算范围，已发的临时授权下次校验时失效。
+				</p>
+			</Modal>
+
+			<Modal
+				open={revokePackId !== null}
+				onClose={() => setRevokePackId(null)}
+				title="作废任务包"
+				description="作废后这个任务包立即失效，已发的临时授权和凭据代号下次校验时被拒绝。不能恢复。"
+				footer={
+					<>
+						<Button
+							variant="outline"
+							size="sm"
+							onClick={() => setRevokePackId(null)}
+							disabled={busy}
+						>
+							取消
+						</Button>
+						<Button
+							variant="destructive"
+							size="sm"
+							disabled={busy}
+							onClick={() => {
+								const id = revokePackId;
+								setRevokePackId(null);
+								if (id) void runRevoke(id);
+							}}
+						>
+							{busy ? "撤销中…" : "确认撤销"}
+						</Button>
+					</>
+				}
+			>
+				<p className="text-muted-foreground text-[11.5px]">
+					如果只是临时停用，可以撤销单条临时授权或等它到期；作废任务包会留下操作记录。
 				</p>
 			</Modal>
 		</div>

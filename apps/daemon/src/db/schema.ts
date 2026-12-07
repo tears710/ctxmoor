@@ -103,6 +103,7 @@ export const mcpServers = sqliteTable(
 		endpoint: text("endpoint"),
 		commandJson: text("command_json"),
 		toolsJson: text("tools_json").notNull().default("[]"),
+		originsJson: text("origins_json").notNull().default("[]"),
 		health: text("health").$type<McpHealth>().notNull(),
 		credentialId: text("credential_id").references(() => credentialBindings.id),
 		ownerAgentId: text("owner_agent_id").references(() => agentClients.id),
@@ -122,6 +123,7 @@ export const skillPacks = sqliteTable(
 		version: text("version").notNull(),
 		sourcePath: text("source_path").notNull(),
 		manifestJson: text("manifest_json").notNull(),
+		originsJson: text("origins_json").notNull().default("[]"),
 		compatibleAgentsJson: text("compatible_agents_json").notNull(),
 		evalStatus: text("eval_status").$type<EvalStatus>().notNull(),
 		status: text("status").$type<CapabilityStatus>().notNull(),
@@ -140,7 +142,7 @@ export const agentGrants = sqliteTable(
 			.notNull()
 			.references(() => agentClients.id),
 		capabilityType: text("capability_type")
-			.$type<"skill" | "mcp" | "credential">()
+			.$type<"skill" | "mcp" | "credential" | "source">()
 			.notNull(),
 		capabilityId: text("capability_id").notNull(),
 		mode: text("mode").$type<GrantMode>().notNull(),
@@ -182,6 +184,7 @@ export const contextPacks = sqliteTable(
 		scopesJson: text("scopes_json").notNull(),
 		capabilityRefsJson: text("capability_refs_json").notNull(),
 		grantIdsJson: text("grant_ids_json").notNull(),
+		sourceRefsJson: text("source_refs_json").notNull().default("[]"),
 		policyJson: text("policy_json").notNull(),
 		ttlSeconds: integer("ttl_seconds").notNull(),
 		tokenBudget: integer("token_budget").notNull(),
@@ -286,7 +289,11 @@ export const auditEvents = sqliteTable(
  * broker (Keychain) and never touch these tables.
  * ------------------------------------------------------------------------- */
 
-export type SourceKind = "local_file" | "cookie_http";
+export type SourceKind =
+	| "local_file"
+	| "cookie_http"
+	| "agent_memory"
+	| "agent_knowledge";
 export type SourceStatus = "active" | "paused" | "error";
 export type TwinStatus = "active" | "paused";
 export type OntologyTermKind = "entity" | "relation";
@@ -429,14 +436,11 @@ export const twins = sqliteTable(
 export type PersonalTokenStatus = "active" | "revoked";
 
 /** Single-row binding of the daemon to one Better Auth human account. */
-export const ownerBindings = sqliteTable(
-	"owner_bindings",
-	{
-		id: text("id").primaryKey(),
-		userId: text("user_id").notNull(),
-		...timestamps,
-	},
-);
+export const ownerBindings = sqliteTable("owner_bindings", {
+	id: text("id").primaryKey(),
+	userId: text("user_id").notNull(),
+	...timestamps,
+});
 
 export const personalMcpTokens = sqliteTable(
 	"personal_mcp_tokens",

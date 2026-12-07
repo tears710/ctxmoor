@@ -195,6 +195,7 @@ export const GATEWAY_TOOL_NAMES = [
 	"capability.search",
 	"capability.request",
 	"context.pack",
+	"context.sources",
 	"action.request",
 	"action.status",
 	"ontology.search",
@@ -245,6 +246,52 @@ export function registerGatewayTools(
 					ref: `capability.search:${capabilities.length}/${matches.length}`,
 					leaseId: usable.lease.id,
 					policy: { query: query ?? null },
+				};
+			}),
+	);
+
+	server.registerTool(
+		"context.sources",
+		{
+			description:
+				"List the memory/knowledge sources this lease authorizes, as inventory manifests (paths, counts, hashes). Bodies are never returned while content ingestion is gated. Read-only; re-checks the lease and live grants.",
+			inputSchema: {
+				leaseToken: z.string().min(1),
+				kind: z.enum(["agent_memory", "agent_knowledge"]).optional(),
+			},
+		},
+		async ({ leaseToken, kind }) =>
+			runTool(runtime, "cite", async (refs) => {
+				const usable = requireLease(runtime, leaseToken, refs);
+				const sources = usable.summary.sources
+					.filter((source) => source.allowed)
+					.filter((source) => !kind || source.kind === kind)
+					.map((source) => ({
+						sourceId: source.sourceId,
+						name: source.name,
+						kind: source.kind,
+						client: source.client,
+						scope: source.scope,
+						root: source.root,
+						entryCount: source.entryCount,
+						totalBytes: source.totalBytes,
+						contentIngested: source.contentIngested,
+						scopes: source.scopes,
+					}));
+				return {
+					data: {
+						leaseId: usable.lease.id,
+						packId: usable.pack.id,
+						packTask: usable.pack.task,
+						contentIngestionGated: sources.every(
+							(source) => !source.contentIngested,
+						),
+						total: sources.length,
+						sources,
+					},
+					ref: `context.sources:${sources.length}`,
+					leaseId: usable.lease.id,
+					policy: { kind: kind ?? null },
 				};
 			}),
 	);
@@ -317,9 +364,14 @@ export function registerGatewayTools(
 					runtime.principal.agentId,
 				);
 				refs.packId = resolved.pack.id;
-				const grantIds = resolved.summary.capabilities
-					.filter((capability) => capability.allowed)
-					.map((capability) => capability.grantId);
+				const grantIds = [
+					...resolved.summary.capabilities
+						.filter((capability) => capability.allowed)
+						.map((capability) => capability.grantId),
+					...resolved.summary.sources
+						.filter((source) => source.allowed && source.grantId !== null)
+						.map((source) => source.grantId as string),
+				];
 				const issued = runtime.services.leases.issue({
 					packId: resolved.pack.id,
 					agentId: runtime.principal.agentId,

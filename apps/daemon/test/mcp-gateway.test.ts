@@ -7,8 +7,9 @@ import { activationEvidence, runtimeLeases } from "../src/db/schema";
 import { createMcpGateway } from "../src/mcp/gateway";
 import { AgentRateLimiter } from "../src/mcp/rate-limit";
 import { issueAgentKey, setAgentStatus } from "../src/services/agent-service";
-import { revokeGrant } from "../src/services/grant-service";
+import { revokeGrant, upsertGrant } from "../src/services/grant-service";
 import { OntologyService } from "../src/services/ontology-service";
+import { SourceService } from "../src/services/source-service";
 import {
 	CODEX,
 	createHarness,
@@ -135,6 +136,7 @@ describe("MCP gateway tools", () => {
 				"capability.request",
 				"capability.search",
 				"context.pack",
+				"context.sources",
 				"ontology.get",
 				"ontology.neighbors",
 				"ontology.search",
@@ -502,5 +504,69 @@ describe("AgentRateLimiter", () => {
 		expect(limiter.take("agent_b")).toBe(true);
 		now = 1000;
 		expect(limiter.take("agent_a")).toBe(true);
+	});
+});
+
+describe("manifest sources through the gateway", () => {
+	test("context.sources returns inventory only for a source-only pack", async () => {
+		const fx = createFixture();
+		const client = await connect(fx, fx.qoderKey);
+		const sources = new SourceService({ db: fx.h.db });
+		const manifest = sources.createManifest({
+			kind: "agent_memory",
+			name: "qoder:user-memory",
+			config: {
+				root: "/tmp/memory",
+				scope: "user",
+				client: "qoder",
+				entryCount: 2,
+				totalBytes: 120,
+				entries: [
+					{ path: "/tmp/memory/a.md", bytes: 60, hash: "a".repeat(64) },
+					{ path: "/tmp/memory/b.md", bytes: 60, hash: "b".repeat(64) },
+				],
+				contentIngested: false,
+			},
+			scopes: ["memory:read"],
+		});
+		sources.setStatus(manifest.id, "active");
+		const grant = upsertGrant(fx.h.db, {
+			agentId: QODER,
+			capabilityType: "source",
+			capabilityId: manifest.id,
+			mode: "readonly",
+			scopes: ["memory:read"],
+		});
+		const pack = fx.h.services.compiler.create({
+			task: "memory-brief",
+			scopes: ["memory:read"],
+			grantIds: [grant.id],
+			sourceRefs: [manifest.id],
+		});
+		fx.h.services.compiler.preview(pack.id);
+		fx.h.services.compiler.activate(pack.id);
+
+		const lease = await issueLease(client, pack.id);
+		const { isError, body } = await call(client, "context.sources", {
+			leaseToken: lease.leaseToken,
+		});
+		expect(isError).toBe(false);
+		expect(body.total).toBe(1);
+		expect(body.contentIngestionGated).toBe(true);
+		const listed = body.sources as Array<Record<string, unknown>>;
+		expect(listed[0]).toMatchObject({
+			name: "qoder:user-memory",
+			kind: "agent_memory",
+			entryCount: 2,
+			contentIngested: false,
+		});
+		expect(listed[0]?.entries).toBeUndefined();
+		expect(JSON.stringify(body)).not.toContain("a".repeat(64));
+
+		const denied = await call(client, "context.sources", {
+			leaseToken: lease.leaseToken,
+			kind: "agent_knowledge",
+		});
+		expect(denied.body.total).toBe(0);
 	});
 });

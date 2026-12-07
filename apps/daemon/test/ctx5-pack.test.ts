@@ -3,7 +3,10 @@ import { TRPCError } from "@trpc/server";
 import { activationEvidence } from "../src/db/schema";
 import { appRouter } from "../src/routers";
 import { ContextError, type CreatePackInput } from "../src/services";
+import { upsertGrant } from "../src/services/grant-service";
+import { SourceService } from "../src/services/source-service";
 import {
+	CODEX,
 	createHarness,
 	GRANT,
 	type Harness,
@@ -208,5 +211,91 @@ describe("packs router", () => {
 		} catch (error) {
 			expect((error as TRPCError).code).toBe("CONFLICT");
 		}
+	});
+});
+
+describe("manifest sources in packs", () => {
+	test("source refs ride the grant intersection and revoke on pause", () => {
+		const h = harness();
+		const sources = new SourceService({ db: h.db });
+		const manifest = sources.createManifest({
+			kind: "agent_knowledge",
+			name: "qoder:kb",
+			config: {
+				root: "/tmp/kb",
+				scope: "user",
+				client: "qoder",
+				entryCount: 3,
+				totalBytes: 300,
+				entries: [],
+				contentIngested: false,
+			},
+			scopes: ["knowledge:read"],
+		});
+		sources.setStatus(manifest.id, "active");
+		const grant = upsertGrant(h.db, {
+			agentId: QODER,
+			capabilityType: "source",
+			capabilityId: manifest.id,
+			mode: "readonly",
+			scopes: ["knowledge:read"],
+		});
+		const pack = h.services.compiler.create({
+			task: "kb-brief",
+			scopes: ["knowledge:read"],
+			grantIds: [grant.id],
+			sourceRefs: [manifest.id],
+		});
+		const preview = h.services.compiler.preview(pack.id);
+		expect(preview.sources[0]).toMatchObject({
+			allowed: true,
+			entryCount: 3,
+			contentIngested: false,
+		});
+		expect(preview.effectiveScopes).toContain("knowledge:read");
+		expect(preview.estimatedTokens).toBeGreaterThan(0);
+		h.services.compiler.activate(pack.id);
+
+		const other = h.services.compiler.summaryForAgent(
+			h.services.compiler.get(pack.id),
+			CODEX,
+		);
+		expect(other.sources[0]?.allowed).toBe(false);
+		expect(other.sources[0]?.reasons).toContain("grant_not_found");
+
+		sources.setStatus(manifest.id, "paused");
+		const after = h.services.compiler.preview(pack.id);
+		expect(after.sources[0]?.allowed).toBe(false);
+		expect(after.sources[0]?.reasons).toContain("source_paused");
+		expect(after.effectiveScopes).toEqual([]);
+	});
+
+	test("a source without a grant never becomes effective", () => {
+		const h = harness();
+		const sources = new SourceService({ db: h.db });
+		const manifest = sources.createManifest({
+			kind: "agent_memory",
+			name: "qoder:ungranted",
+			config: {
+				root: "/tmp/m",
+				scope: "user",
+				client: "qoder",
+				entryCount: 1,
+				totalBytes: 10,
+				entries: [],
+				contentIngested: false,
+			},
+			scopes: ["memory:read"],
+		});
+		sources.setStatus(manifest.id, "active");
+		const pack = h.services.compiler.create({
+			task: "no-grant",
+			scopes: ["memory:read"],
+			sourceRefs: [manifest.id],
+		});
+		const preview = h.services.compiler.preview(pack.id);
+		expect(preview.sources[0]?.allowed).toBe(false);
+		expect(preview.sources[0]?.reasons).toContain("grant_not_found");
+		expect(preview.allowed).toBe(false);
 	});
 });

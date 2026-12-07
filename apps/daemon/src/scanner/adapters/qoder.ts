@@ -14,12 +14,14 @@ import {
 	disabledWarning,
 	emptyOutput,
 	mcpCandidate,
+	projectMemoryCandidates,
+	rootManifestCandidate,
 	tryReadConfig,
 } from "./helpers";
 
 const DISPLAY_NAME = "Qoder";
-const SETTINGS_RELATIVE_PATH = join(".qoder", "settings.json");
-const SKILLS_RELATIVE_DIR = join(".qoder", "skills");
+/** CN builds keep state under .qoder-cn; international builds under .qoder. */
+const ROOT_RELATIVE_DIRS = [".qoder-cn", ".qoder"];
 
 function settingsCandidates(input: {
 	settings: JsonObject;
@@ -69,48 +71,139 @@ export const qoderAdapter: ScanAdapter = {
 	name: DISPLAY_NAME,
 	async scan({ homeDir, fs }) {
 		const output = emptyOutput();
-		const settingsPath = join(homeDir, SETTINGS_RELATIVE_PATH);
-		const skillsDir = join(homeDir, SKILLS_RELATIVE_DIR);
+		const configPaths: string[] = [];
+		const skillsDirs: string[] = [];
+		const mcpCandidates: ScanCandidate[] = [];
+		const skillCandidates: ScanCandidate[] = [];
+		const memoryCandidates: ScanCandidate[] = [];
+		const knowledgeCandidates: ScanCandidate[] = [];
+		const seen = new Map<string, string>();
+		let version: string | null = null;
+		let primaryConfig: { path: string; hash: string } | null = null;
+		let foundAny = false;
 
-		const { read, error } = await tryReadConfig(fs, settingsPath);
-		if (error) {
-			output.errors.push(error);
-		}
-
-		let settings: JsonObject | null = null;
-		let mcpCandidates: ScanCandidate[] = [];
-		if (read) {
-			output.hashes[read.path] = read.hash;
-			try {
-				settings = parseJsonObject(read.text);
-				mcpCandidates = settingsCandidates({
-					settings,
-					path: read.path,
-					hash: read.hash,
-					warnings: output.warnings,
+		const claim = (kind: string, name: string, path: string): boolean => {
+			const key = `${kind}:${name}`;
+			const prior = seen.get(key);
+			if (prior !== undefined) {
+				output.warnings.push({
+					kind: "qoder",
+					code: "duplicate-config",
+					path,
+					message: `"${name}" also declared under ${prior}; keeping the first definition`,
 				});
-			} catch (parseError) {
-				const message =
-					parseError instanceof Error ? parseError.message : String(parseError);
-				output.errors.push(`${read.path}: ${message}`);
+				return false;
+			}
+			seen.set(key, path);
+			return true;
+		};
+
+		for (const rootRelative of ROOT_RELATIVE_DIRS) {
+			const root = join(homeDir, rootRelative);
+			const settingsPath = join(root, "settings.json");
+			const skillsDir = join(root, "skills");
+			configPaths.push(settingsPath);
+			skillsDirs.push(skillsDir);
+
+			const { read, error } = await tryReadConfig(fs, settingsPath);
+			if (error) {
+				output.errors.push(error);
+			}
+			if (read) {
+				foundAny = true;
+				output.hashes[read.path] = read.hash;
+				primaryConfig ??= { path: read.path, hash: read.hash };
+				try {
+					const settings = parseJsonObject(read.text);
+					version ??= stringField(settings, "version") ?? null;
+					for (const candidate of settingsCandidates({
+						settings,
+						path: read.path,
+						hash: read.hash,
+						warnings: output.warnings,
+					})) {
+						if (claim("mcp", candidate.name, read.path)) {
+							mcpCandidates.push(candidate);
+						}
+					}
+				} catch (parseError) {
+					const message =
+						parseError instanceof Error
+							? parseError.message
+							: String(parseError);
+					output.errors.push(`${read.path}: ${message}`);
+				}
+			}
+
+			for (const candidate of await collectSkills({
+				reader: fs,
+				kind: "qoder",
+				skillsDir,
+				warnings: output.warnings,
+				errors: output.errors,
+				hashes: output.hashes,
+			})) {
+				foundAny = true;
+				if (claim("skill", candidate.name, skillsDir)) {
+					skillCandidates.push(candidate);
+				}
+			}
+
+			const userMemory = await rootManifestCandidate({
+				reader: fs,
+				kind: "memory",
+				client: "qoder",
+				name: "user-memory",
+				root: join(root, "memory"),
+				scope: "user",
+				warnings: output.warnings,
+				errors: output.errors,
+			});
+			if (
+				userMemory &&
+				claim("memory", userMemory.name, userMemory.configPath ?? root)
+			) {
+				foundAny = true;
+				memoryCandidates.push(userMemory);
+			}
+			for (const candidate of await projectMemoryCandidates({
+				reader: fs,
+				client: "qoder",
+				projectsDir: join(root, "projects"),
+				warnings: output.warnings,
+				errors: output.errors,
+			})) {
+				foundAny = true;
+				if (claim("memory", candidate.name, candidate.configPath ?? root)) {
+					memoryCandidates.push(candidate);
+				}
+			}
+
+			const knowledge = await rootManifestCandidate({
+				reader: fs,
+				kind: "knowledge",
+				client: "qoder",
+				name: "qoder-knowledge",
+				root: join(root, "qoder-knowledge"),
+				scope: "user",
+				warnings: output.warnings,
+				errors: output.errors,
+			});
+			if (
+				knowledge &&
+				claim("knowledge", knowledge.name, knowledge.configPath ?? root)
+			) {
+				foundAny = true;
+				knowledgeCandidates.push(knowledge);
 			}
 		}
 
-		const skillCandidates = await collectSkills({
-			reader: fs,
-			kind: "qoder",
-			skillsDir,
-			warnings: output.warnings,
-			errors: output.errors,
-			hashes: output.hashes,
-		});
-
-		if (read === null && skillCandidates.length === 0) {
+		if (!foundAny) {
 			output.warnings.push({
 				kind: "qoder",
 				code: "missing-config",
 				message: "Qoder config not found",
-				path: settingsPath,
+				path: configPaths[0],
 			});
 			return output;
 		}
@@ -119,19 +212,23 @@ export const qoderAdapter: ScanAdapter = {
 			agentCandidate({
 				kind: "qoder",
 				name: DISPLAY_NAME,
-				configPath: read?.path ?? null,
-				configHash: read?.hash ?? null,
+				configPath: primaryConfig?.path ?? null,
+				configHash: primaryConfig?.hash ?? null,
 				detail: {
 					client: "qoder",
-					configPaths: [settingsPath],
-					skillsDir,
+					configPaths,
+					skillsDirs,
 					mcpServerCount: mcpCandidates.length,
 					skillCount: skillCandidates.length,
-					version: settings ? (stringField(settings, "version") ?? null) : null,
+					memoryCount: memoryCandidates.length,
+					knowledgeCount: knowledgeCandidates.length,
+					version,
 				},
 			}),
 			...mcpCandidates,
 			...skillCandidates,
+			...memoryCandidates,
+			...knowledgeCandidates,
 		);
 		return output;
 	},

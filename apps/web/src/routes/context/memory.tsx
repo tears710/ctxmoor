@@ -18,10 +18,10 @@ import {
 	formatNumber,
 	PageHeader,
 	Panel,
+	ScopeChip,
 	ScreenEmpty,
 	ScreenError,
 	ScreenSkeleton,
-	ScopeChip,
 	StatCard,
 } from "@/features/context/ui";
 
@@ -97,7 +97,9 @@ function MemoryScreen() {
 	const selected =
 		visible.find((term) => term.id === selectedId) ?? visible[0] ?? null;
 	const entityTerms = (terms ?? []).filter((term) => term.kind === "entity");
-	const relationTerms = (terms ?? []).filter((term) => term.kind === "relation");
+	const relationTerms = (terms ?? []).filter(
+		(term) => term.kind === "relation",
+	);
 	const scopeSet = new Set((terms ?? []).flatMap((term) => term.scopes));
 
 	if (!terms && !error) {
@@ -111,9 +113,9 @@ function MemoryScreen() {
 		<div className="space-y-5">
 			<PageHeader
 				tone="violet"
-				eyebrow="L3 · 编译与配置层"
-				title="编译词条"
-				description="人物、主题与关系词条。词条从 L1 派生并可全量重建，重建不触碰 L0 原文；当前版本只读展示词表与覆盖范围。"
+				eyebrow="我的资料 · 词条"
+				title="词条整理"
+				description="整理出的人物、主题与关系词条。可以随时全部重新整理，不会改动原始文件；这里只读展示词表和覆盖范围。"
 				actions={
 					<Button
 						variant="outline"
@@ -174,7 +176,11 @@ function MemoryScreen() {
 											: "border-border text-muted-foreground",
 									)}
 								>
-									{kind === "all" ? "全部" : kind === "entity" ? "实体" : "关系"}
+									{kind === "all"
+										? "全部"
+										: kind === "entity"
+											? "实体"
+											: "关系"}
 								</button>
 							))}
 						</div>
@@ -186,7 +192,7 @@ function MemoryScreen() {
 							value={query}
 							onChange={(event) => setQuery(event.target.value)}
 							placeholder="搜索词条名、标签或描述"
-							className="text-foreground placeholder:text-muted-foreground w-full bg-transparent outline-none"
+							className="text-foreground placeholder:text-muted-foreground focus-visible:ring-ring/35 w-full rounded-md bg-transparent outline-none focus-visible:ring-2"
 						/>
 					</label>
 					<div className="divide-border/70 mt-2 max-h-[420px] divide-y overflow-y-auto">
@@ -236,7 +242,9 @@ function MemoryScreen() {
 					title={selected ? (selected.label ?? selected.name) : "选择词条"}
 					badge={
 						selected ? (
-							<StatusPill tone={selected.kind === "entity" ? "healthy" : "syncing"}>
+							<StatusPill
+								tone={selected.kind === "entity" ? "healthy" : "syncing"}
+							>
 								{selected.kind === "entity" ? "实体词" : "关系词"}
 							</StatusPill>
 						) : null
@@ -273,22 +281,29 @@ function MemoryScreen() {
 							</div>
 
 							<div>
-								<div className="text-muted-foreground text-[10.5px]">覆盖范围</div>
+								<div className="text-muted-foreground text-[10.5px]">
+									覆盖范围
+								</div>
 								<div className="mt-1 flex flex-wrap gap-1">
 									{selected.scopes.length > 0 ? (
 										selected.scopes.map((scope) => (
 											<ScopeChip key={scope}>{scope}</ScopeChip>
 										))
 									) : (
-										<span className="text-muted-foreground text-[11px]">全域</span>
+										<span className="text-muted-foreground text-[11px]">
+											全域
+										</span>
 									)}
 								</div>
 							</div>
 
 							<div className="border-border/70 border-t pt-2">
-								<div className="text-muted-foreground mb-1 text-[10.5px]">证据链</div>
+								<div className="text-muted-foreground mb-1 text-[10.5px]">
+									证据链
+								</div>
 								<p className="text-muted-foreground text-[11px] leading-5">
-									词条由 L1 文档确定性抽取，聚合证据随实体记录保存；此处不展示 L0 原文。
+									词条由 L1 文档确定性抽取，聚合证据随实体记录保存；此处不展示
+									L0 原文。
 								</p>
 							</div>
 						</div>
@@ -296,7 +311,7 @@ function MemoryScreen() {
 						<ScreenEmpty
 							icon={<FileText />}
 							title="尚未生成词条"
-							description="接入来源并同步后，点击「全量重建」从 L1 派生词条层。"
+							description="加入来源并同步后，点「全部重新整理」生成词条。"
 						/>
 					)}
 				</Panel>
@@ -305,7 +320,7 @@ function MemoryScreen() {
 			<Panel
 				kicker="Rebuild policy"
 				title="重建与取代"
-				description="词条层可从 L1 全量重建，不修改 L0 原文；重建结果覆盖旧词条，不删除来源文档。"
+				description="词条可以全部重新整理，不修改原始文件；新结果覆盖旧词条，不删除来源文档。"
 			>
 				<div className="grid gap-2 text-[11.5px] sm:grid-cols-3">
 					<div className="border-border/70 rounded border p-2">
@@ -324,7 +339,8 @@ function MemoryScreen() {
 					<div className="border-border/70 rounded border p-2">
 						<div className="font-medium">L3 词条</div>
 						<p className="text-muted-foreground mt-0.5 text-[10.5px]">
-							{formatNumber(terms?.length ?? 0)} 条，覆盖 {scopeSet.size} 个 scope。
+							{formatNumber(terms?.length ?? 0)} 条，覆盖 {scopeSet.size} 个
+							scope。
 						</p>
 					</div>
 				</div>

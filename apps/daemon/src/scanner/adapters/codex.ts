@@ -10,15 +10,19 @@ import {
 import type { ScanAdapter } from "../types";
 import {
 	agentCandidate,
+	collectSkills,
 	disabledWarning,
 	emptyOutput,
 	mcpCandidate,
+	rootManifestCandidate,
 	tryReadConfig,
 } from "./helpers";
 
 const DISPLAY_NAME = "Codex";
 const CONFIG_RELATIVE_PATH = join(".codex", "config.toml");
 const AGENTS_MD_RELATIVE_PATH = join(".codex", "AGENTS.md");
+const MEMORIES_RELATIVE_DIR = join(".codex", "memories");
+const SKILLS_RELATIVE_DIR = join(".codex", "skills");
 
 interface CodexServer {
 	name: string;
@@ -113,7 +117,45 @@ export const codexAdapter: ScanAdapter = {
 			output.hashes[agentsMd.read.path] = agentsMd.read.hash;
 		}
 
-		if (config.read === null && agentsMd.read === null) {
+		const skillCandidates = await collectSkills({
+			reader: fs,
+			kind: "codex",
+			skillsDir: join(homeDir, SKILLS_RELATIVE_DIR),
+			warnings: output.warnings,
+			errors: output.errors,
+			hashes: output.hashes,
+		});
+
+		const memoryCandidates: ScanCandidate[] = [];
+		const agentsMemory = await rootManifestCandidate({
+			reader: fs,
+			kind: "memory",
+			client: "codex",
+			name: "agents-md",
+			root: agentsMdPath,
+			scope: "user",
+			warnings: output.warnings,
+			errors: output.errors,
+		});
+		if (agentsMemory) memoryCandidates.push(agentsMemory);
+		const memoriesDir = await rootManifestCandidate({
+			reader: fs,
+			kind: "memory",
+			client: "codex",
+			name: "user-memory",
+			root: join(homeDir, MEMORIES_RELATIVE_DIR),
+			scope: "user",
+			warnings: output.warnings,
+			errors: output.errors,
+		});
+		if (memoriesDir) memoryCandidates.push(memoriesDir);
+
+		if (
+			config.read === null &&
+			agentsMd.read === null &&
+			skillCandidates.length === 0 &&
+			memoryCandidates.length === 0
+		) {
 			output.warnings.push({
 				kind: "codex",
 				code: "missing-config",
@@ -134,11 +176,14 @@ export const codexAdapter: ScanAdapter = {
 					configPaths: [configPath, agentsMdPath],
 					agentsMdHash,
 					mcpServerCount: mcpCandidates.length,
-					skillCount: 0,
+					skillCount: skillCandidates.length,
+					memoryCount: memoryCandidates.length,
 					version: null,
 				},
 			}),
 			...mcpCandidates,
+			...skillCandidates,
+			...memoryCandidates,
 		);
 		return output;
 	},

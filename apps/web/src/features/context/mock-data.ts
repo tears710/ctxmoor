@@ -60,7 +60,7 @@ export interface CapabilityMeta {
 }
 
 export interface PackMountView {
-	kind: "skill" | "tool" | "credential" | "policy";
+	kind: "skill" | "tool" | "credential" | "policy" | "source";
 	label: string;
 	detail: string;
 }
@@ -664,7 +664,7 @@ const capabilityMeta: Record<string, CapabilityMeta> = {
 		lastUsed: "未调用",
 	},
 	[CAPABILITY_IDS.credDingtalk]: {
-		description: "钉钉 OA 会话凭据，仅保存在本机钥匙串，按句柄短期签发。",
+		description: "钉钉 OA 会话凭据，仅保存在本机钥匙串，按代号短期签发。",
 		evalScore: null,
 		lastUsed: "09:42",
 	},
@@ -695,7 +695,7 @@ const packPreviews: Record<string, PackPreviewView> = {
 			},
 			{
 				kind: "credential",
-				label: "凭据句柄 · 不暴露明文",
+				label: "凭据代号 · 不暴露明文",
 				detail: "ctx_live_9f2a1c7b · customer:read",
 			},
 			{

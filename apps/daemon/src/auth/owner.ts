@@ -3,6 +3,11 @@ import { eq } from "drizzle-orm";
 import type { DaemonDatabase } from "../db/client";
 import { auditEvents, ownerBindings } from "../db/schema";
 import { newId } from "../services/ids";
+import {
+	findPersonalTokenByAuthorization,
+	type PersonalTokenScope,
+	touchPersonalToken,
+} from "../services/personal-token-service";
 import { AuthError, type AuthSession, type SessionVerifier } from "./session";
 
 export class OwnerAuthService {
@@ -70,6 +75,45 @@ export class OwnerAuthService {
 		});
 		this.#verified.add(verified);
 		return verified;
+	}
+
+	/**
+	 * System-issued personal tokens (CLI / automation) resolve to the bound
+	 * owner, never to a new identity. Revoked or expired tokens are rejected;
+	 * scope enforcement happens at the HTTP layer.
+	 */
+	resolveTokenSession(authorization: string): {
+		session: AuthSession;
+		scopes: PersonalTokenScope[];
+	} {
+		const found = findPersonalTokenByAuthorization(
+			this.#database,
+			authorization,
+		);
+		if (!found) {
+			throw new AuthError("AUTH_REQUIRED");
+		}
+		const { token } = found;
+		const now = this.#now();
+		if (token.status === "revoked" || token.expiresAt <= now) {
+			throw new AuthError("AUTH_REQUIRED");
+		}
+		const owner = this.#database
+			.select({ userId: ownerBindings.userId })
+			.from(ownerBindings)
+			.where(eq(ownerBindings.id, "owner"))
+			.get();
+		if (!owner) {
+			throw new AuthError("OWNER_REQUIRED");
+		}
+		const verified = Object.freeze({
+			userId: owner.userId,
+			sessionId: `ptoken_${token.id}`,
+			expiresAt: token.expiresAt,
+		});
+		this.#verified.add(verified);
+		touchPersonalToken(this.#database, token.id, now);
+		return { session: verified, scopes: token.scopes };
 	}
 
 	status(session: AuthSession | null): {

@@ -87,7 +87,7 @@ function TwinsScreen() {
 
 	const create = async () => {
 		if (!name.trim() || !packId.trim()) {
-			setActionError("分身需要名称与场景包。");
+			setActionError("分身需要名称与任务包。");
 			return;
 		}
 		const scopes = splitList(scopeText);
@@ -140,7 +140,7 @@ function TwinsScreen() {
 			<PageHeader
 				eyebrow="L4 · 数字分身"
 				title="场景上下文分发"
-				description="一个分身是场景包上的命名人格：固定 grant 子集 + scope 上限。解析时再与实时授权取交集，Agent 拿走的是短期租约，而不是长期权限。"
+				description="每个分身是挂在任务包上的一份设定：只能用其中一部分允许项，范围还有上限。实际使用时再和当时的允许设置对照；助手拿到的是限时通行证，不是长期权限。"
 				actions={
 					<Button
 						variant="outline"
@@ -157,10 +157,10 @@ function TwinsScreen() {
 			<Panel
 				kicker="Create"
 				title="新建数字分身"
-				description="只能从场景包已有的 grant 中选子集；scope 会自动收窄到包上限，越界直接拒绝。"
+				description="只能从任务包已有的允许项里挑选；范围会自动收紧到包的上限，超出就拒绝。"
 				badge={
 					<StatusPill tone={activePacks.length > 0 ? "violet" : "attention"}>
-						{activePacks.length} 个可用场景包
+						{activePacks.length} 个可用任务包
 					</StatusPill>
 				}
 			>
@@ -176,7 +176,7 @@ function TwinsScreen() {
 						value={packId}
 						onChange={(event) => setPackId(event.target.value)}
 					>
-						<option value="">选择场景包</option>
+						<option value="">选择任务包</option>
 						{activePacks.map((pack) => (
 							<option key={pack.id} value={pack.id}>
 								{pack.task} · {pack.id}
@@ -230,7 +230,7 @@ function TwinsScreen() {
 				<ScreenEmpty
 					icon={<Bot />}
 					title="还没有数字分身"
-					description="先在上方为一个已激活的场景包创建分身；Agent 通过 MCP context.pack 的 twin 参数获取租约。"
+					description="先在上方为一个已激活的任务包创建分身；Agent 通过 MCP context.pack 的 twin 参数获取临时授权。"
 				/>
 			) : (
 				<div className="grid gap-4 md:grid-cols-2">
@@ -245,7 +245,7 @@ function TwinsScreen() {
 											{twin.name}
 										</div>
 										<div className="text-muted-foreground truncate font-mono text-[10.5px]">
-											{twin.packId ?? "无场景包"}
+											{twin.packId ?? "无任务包"}
 										</div>
 									</div>
 									<StatusPill tone={paused ? "neutral" : "healthy"}>
@@ -259,7 +259,7 @@ function TwinsScreen() {
 
 								<div className="mt-2 flex flex-wrap gap-1">
 									{twin.scopes.length === 0 ? (
-										<ScopeChip muted>跟随场景包</ScopeChip>
+										<ScopeChip muted>跟随任务包</ScopeChip>
 									) : (
 										twin.scopes.map((scope) => (
 											<ScopeChip key={scope} muted>

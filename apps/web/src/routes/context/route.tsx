@@ -1,4 +1,6 @@
+import { Button } from "@ctxmoor/ui/components/button";
 import { cn } from "@ctxmoor/ui/lib/utils";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	createFileRoute,
 	Link,
@@ -10,6 +12,7 @@ import {
 	Blocks,
 	BookOpen,
 	Bot,
+	Brain,
 	Database,
 	FileStack,
 	Fingerprint,
@@ -30,15 +33,12 @@ import {
 	Sun,
 	User,
 } from "lucide-react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-
-import { Button } from "@ctxmoor/ui/components/button";
 import { useTheme } from "@/components/theme-provider";
 import {
 	bindOwner,
-	type OwnerStatus,
 	fetchOwnerStatus,
+	type OwnerStatus,
 } from "@/features/context/daemon-client";
 import { MockStateProvider, useSnapshot } from "@/features/context/mock-state";
 import {
@@ -98,58 +98,59 @@ const SPACES = [
 		label: "今日",
 		icon: LayoutDashboard,
 		items: [
-			{ to: "/context", label: "驾驶舱", icon: LayoutDashboard },
-			{ to: "/context/onboarding", label: "首次激活", icon: PlugZap },
+			{ to: "/context", label: "总览", icon: LayoutDashboard },
+			{ to: "/context/onboarding", label: "开始使用", icon: PlugZap },
 		],
 	},
 	{
 		id: "context",
-		label: "上下文",
+		label: "我的资料",
 		icon: Fingerprint,
 		items: [
-			{ to: "/context/connect", label: "接入与数据", icon: Database },
-			{ to: "/context/sources", label: "来源纳管", icon: Network },
-			{ to: "/context/packs", label: "场景包", icon: Package },
-			{ to: "/context/ontology", label: "本体与证据", icon: Network },
-			{ to: "/context/identity", label: "身份归一", icon: Fingerprint },
-			{ to: "/context/memory", label: "编译词条", icon: BookOpen },
+			{ to: "/context/connect", label: "资料接入", icon: Database },
+			{ to: "/context/sources", label: "资料来源", icon: Network },
+			{ to: "/context/packs", label: "任务包", icon: Package },
+			{ to: "/context/ontology", label: "关系与出处", icon: Network },
+			{ to: "/context/identity", label: "重复项合并", icon: Fingerprint },
+			{ to: "/context/memory", label: "词条整理", icon: BookOpen },
 		],
 	},
 	{
 		id: "connect",
-		label: "接入",
+		label: "添加内容",
 		icon: PlugZap,
 		items: [
-			{ to: "/context/skills-mcp", label: "技能与 MCP", icon: Blocks },
-			{ to: "/context/im", label: "IM 接入", icon: MessagesSquare },
+			{ to: "/context/skills-mcp", label: "技能与工具", icon: Blocks },
+			{ to: "/context/memory-knowledge", label: "记忆与知识", icon: Brain },
+			{ to: "/context/im", label: "聊天软件接入", icon: MessagesSquare },
 			{ to: "/context/local-files", label: "本地文件", icon: FolderOpen },
-			{ to: "/context/cookie-bridge", label: "Cookie 桥接", icon: Globe },
-			{ to: "/context/raw-data", label: "原始数据", icon: FileStack },
+			{ to: "/context/cookie-bridge", label: "网页登录态", icon: Globe },
+			{ to: "/context/raw-data", label: "原始文件", icon: FileStack },
 		],
 	},
 	{
 		id: "agent",
-		label: "Agent",
+		label: "AI 助手",
 		icon: Bot,
 		items: [
-			{ to: "/context/agents", label: "Agent 接入", icon: Bot },
-			{ to: "/context/capabilities", label: "能力与权限", icon: ShieldCheck },
+			{ to: "/context/agents", label: "助手与密钥", icon: Bot },
+			{ to: "/context/capabilities", label: "允许使用的范围", icon: ShieldCheck },
 		],
 	},
 	{
 		id: "govern",
-		label: "治理",
+		label: "审批与记录",
 		icon: Gavel,
 		items: [
-			{ to: "/context/governance", label: "审批中心", icon: Gavel },
-			{ to: "/context/audit", label: "审计回放", icon: History },
+			{ to: "/context/governance", label: "待我审批", icon: Gavel },
+			{ to: "/context/audit", label: "操作记录", icon: History },
 		],
 	},
 	{
 		id: "grow",
-		label: "成长",
+		label: "助手性格",
 		icon: Sparkles,
-		items: [{ to: "/context/persona", label: "人格与评测", icon: Sparkles }],
+		items: [{ to: "/context/persona", label: "性格与试用检查", icon: Sparkles }],
 	},
 	{
 		id: "account",
@@ -158,7 +159,7 @@ const SPACES = [
 		items: [
 			{ to: "/context/account/profile", label: "个人资料", icon: User },
 			{ to: "/context/account/security", label: "账号安全", icon: ShieldCheck },
-			{ to: "/context/account/tokens", label: "MCP 令牌", icon: KeyRound },
+			{ to: "/context/account/tokens", label: "令牌管理", icon: KeyRound },
 			{ to: "/context/account/appearance", label: "外观与语言", icon: Palette },
 		],
 	},
@@ -171,7 +172,7 @@ const ALL_ITEMS = SPACES.flatMap((space) =>
 function isActive(pathname: string, to: string) {
 	return to === "/context"
 		? pathname === "/context" || pathname === "/context/"
-		: pathname.startsWith(to);
+		: pathname === to || pathname.startsWith(`${to}/`);
 }
 
 function currentSpace(pathname: string) {
@@ -360,6 +361,12 @@ function ContextShell() {
 			data-compact={prefs.compact}
 			data-reduce-motion={prefs.reduceMotion}
 		>
+			<a
+				href="#ctx-main"
+				className="bg-background text-foreground border-border sr-only rounded-md border px-3 py-2 text-[12px] focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50"
+			>
+				跳到主内容
+			</a>
 			<ContextRail spaceId={space.id} />
 			<div className="ctx-workspace">
 				<div className="ctx-card">
@@ -399,7 +406,7 @@ function ContextShell() {
 							})}
 						</nav>
 						<div className="ctx-page-body" ref={bodyRef}>
-							<div className="ctx-content">
+							<div className="ctx-content" id="ctx-main" tabIndex={-1}>
 								<Outlet />
 							</div>
 						</div>
@@ -444,7 +451,9 @@ function OwnerGate() {
 			<div className="ctx-owner-gate">
 				<p>无法连接本机 daemon，请确认 `bun run dev:daemon` 已启动。</p>
 				<p className="text-muted-foreground text-[12px]">
-					{owner.error instanceof Error ? owner.error.message : String(owner.error)}
+					{owner.error instanceof Error
+						? owner.error.message
+						: String(owner.error)}
 				</p>
 				<Button size="sm" variant="outline" onClick={() => owner.refetch()}>
 					重试
@@ -459,7 +468,8 @@ function OwnerGate() {
 					先完成本机 Owner 确认
 				</h2>
 				<p className="text-muted-foreground text-[12px]">
-					人类登录不能替代本机绑定。daemon 启动时会在终端打印一次性确认码（5 分钟内有效）。
+					人类登录不能替代本机绑定。daemon 启动时会在终端打印一次性确认码（5
+					分钟内有效）。
 				</p>
 				<div className="flex w-full max-w-sm gap-2">
 					<input

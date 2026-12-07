@@ -53,6 +53,7 @@ const KIND_LABEL = {
 	skill: "Skill",
 	mcp: "MCP",
 	credential: "本地凭据",
+	source: "记忆/知识来源",
 } as const;
 
 const MODE_OPTIONS: Array<{ value: GrantMode; label: string }> = [
@@ -199,7 +200,7 @@ function CapabilitiesScreen() {
 					secret,
 				});
 				setCredentialDialog(null);
-				succeed("凭据已轮换，旧句柄已失效。");
+				succeed("凭据已换新，旧代号立即失效。");
 			} catch (cause) {
 				setDialogError(cause instanceof Error ? cause.message : String(cause));
 			} finally {
@@ -232,7 +233,7 @@ function CapabilitiesScreen() {
 				ttlSeconds: ttlMinutes * 60,
 			});
 			setCredentialDialog(null);
-			succeed("凭据已写入本机钥匙串，页面只保留句柄。");
+			succeed("凭据已存进本机钥匙串，页面只留代号。");
 		} catch (cause) {
 			setDialogError(cause instanceof Error ? cause.message : String(cause));
 		} finally {
@@ -345,7 +346,7 @@ function CapabilitiesScreen() {
 				<PageHeader
 					eyebrow="能力与权限"
 					title="能力注册表与授权矩阵"
-					description="每项能力按允许 / 只读 / 草稿 / 未授权四档授权，凭据只以句柄形式出现在调用链里。"
+					description="每项能力分四档：允许 / 只读 / 草稿 / 不允许。凭据在调用链里只以代号出现。"
 				/>
 				<ScreenEmpty
 					icon={<ShieldCheck />}
@@ -404,7 +405,7 @@ function CapabilitiesScreen() {
 			<PageHeader
 				eyebrow="能力与权限"
 				title="能力注册表与授权矩阵"
-				description="每项能力按允许 / 只读 / 草稿 / 未授权四档授权，凭据只以句柄形式出现在调用链里。"
+				description="每项能力分四档：允许 / 只读 / 草稿 / 不允许。凭据在调用链里只以代号出现。"
 				actions={
 					<>
 						<Button
@@ -489,7 +490,7 @@ function CapabilitiesScreen() {
 					<Panel
 						kicker="Grant matrix"
 						title="Agent × 能力 授权矩阵"
-						description="点击任意格子调整当前生效档位；组内交集在场景包生成时再收窄。"
+						description="点格子改当前档位；生成任务包时还会再收紧一次。"
 					>
 						<GrantMatrix
 							agents={matrix.agents}
@@ -622,8 +623,8 @@ function CapabilitiesScreen() {
 					{activeGrantView ? (
 						<Panel
 							kicker="Policy"
-							title="场景包放行预演"
-							description="取自当前场景包的实时 scope 交集；任一环为空即阻断。"
+							title="任务包放行预演"
+							description="按当前任务包实时计算共同允许的范围；任何一层为空就拦下。"
 							badge={<Sparkles className="size-3.5 text-violet-400" />}
 						>
 							<EffectiveGrant view={activeGrantView} />
@@ -633,7 +634,7 @@ function CapabilitiesScreen() {
 					<Panel
 						kicker="Credential broker"
 						title="本地凭据代理"
-						description="明文只存在于本机钥匙串；对外只签发短期句柄。"
+						description="明文只存在本机钥匙串；对外只发限时凭据代号。"
 					>
 						<CredentialBroker
 							credentials={brokerCredentials}
@@ -690,7 +691,7 @@ function CapabilitiesScreen() {
 						? `轮换凭据 · ${credentialDialog.name}`
 						: "新增本地凭据"
 				}
-				description="明文只在写入本机钥匙串时经过一次，不进入返回值、日志或页面；列表里只保留句柄。"
+				description="明文只在存进本机钥匙串时经过一次，不进返回值、日志或页面；列表里只留代号。"
 				footer={
 					<>
 						<Button
@@ -756,7 +757,7 @@ function CapabilitiesScreen() {
 				) : null}
 				<FormField
 					label="明文密钥"
-					hint="轮换后旧句柄立即失效；该值不会被回显。"
+					hint="换新后旧代号立即失效；该值不会再显示。"
 				>
 					<Input
 						type="password"
@@ -866,7 +867,7 @@ function CapabilitiesScreen() {
 				open={credentialToRevoke !== null}
 				onClose={() => setCredentialToRevoke(null)}
 				title={`撤销凭据 · ${credentialToRevoke?.name ?? ""}`}
-				description="撤销会删除本机钥匙串项，旧句柄立即失效；审计记录保留。"
+				description="撤销会删掉本机钥匙串里的这条凭据，旧代号立即失效；操作记录保留。"
 				footer={
 					<>
 						<Button

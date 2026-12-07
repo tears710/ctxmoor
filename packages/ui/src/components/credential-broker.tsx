@@ -50,7 +50,7 @@ const VAULT_META: Record<VaultStatus, { label: string; className: string }> = {
 		className: "text-amber-600 dark:text-amber-300",
 	},
 	unavailable: {
-		label: "钥匙串不可用 · 当前只能查看句柄",
+		label: "钥匙串不可用 · 当前只能查看代号",
 		className: "text-rose-600 dark:text-rose-300",
 	},
 };
@@ -141,7 +141,7 @@ function CredentialBroker({
 												variant="ghost"
 												size="icon-xs"
 												aria-label={`轮换 ${credential.name}`}
-												title="轮换：旧句柄立即失效"
+												title="轮换：旧代号立即失效"
 												onClick={() => onRotate(credential)}
 											>
 												<RefreshCw />
@@ -168,7 +168,7 @@ function CredentialBroker({
 
 			<div className="flex items-center justify-between gap-2">
 				<p className="text-muted-foreground text-[10.5px]">
-					句柄不是密钥，不能反推明文；轮换后旧句柄立即失效。
+					代号不是密钥，不能反推明文；轮换后旧代号立即失效。
 				</p>
 				{onCreate ? (
 					<Button variant="outline" size="sm" onClick={onCreate}>

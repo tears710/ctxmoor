@@ -63,7 +63,7 @@ const STEP_META: Record<
 };
 
 const REASON_LABELS: Record<string, string> = {
-	pack_scopes_empty: "场景包没有携带任何 scope",
+	pack_scopes_empty: "任务包没有带任何允许范围",
 	grant_expired: "能力授权已过期",
 	grant_mode_deny: "能力授权为拒绝",
 	grant_scopes_empty: "能力授权没有 scope",
@@ -115,7 +115,7 @@ function StepChip({ step }: { step: EffectiveGrantStepView }) {
 function EffectiveGrant({
 	view,
 	title = "有效授权",
-	summary = "场景包 ∩ 能力授权 ∩ 工具授权 ∩ 凭据 scope ∩ 动作策略",
+	summary = "任务包 ∩ 助手允许 ∩ 工具允许 ∩ 凭据范围 ∩ 动作策略",
 	className,
 	emptyLabel = "没有可用的授权输入",
 }: EffectiveGrantProps) {

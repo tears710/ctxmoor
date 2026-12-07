@@ -177,7 +177,7 @@ function CookieBridgeScreen() {
 					</div>
 					<div className="flex items-center justify-between gap-2">
 						<span className="text-muted-foreground">凭据存储</span>
-						<span className="font-mono text-[10.5px]">Keychain · 句柄入 daemon</span>
+						<span className="font-mono text-[10.5px]">Keychain · 代号入 daemon</span>
 					</div>
 				</div>
 			</Panel>
@@ -185,7 +185,7 @@ function CookieBridgeScreen() {
 			<SourceBrowser
 				kind="cookie_http"
 				title="已接入的 Cookie 外部系统"
-				description="同步受 URL 校验与 Cookie 有效期约束；暂停后租约不会再解析到该来源的新文档。"
+				description="同步受网址校验和登录态有效期限制；暂停后临时授权不会再拿到这个来源的新文件。"
 				emptyTitle="还没有 Cookie 桥接"
 				emptyDescription="在上方填入目标 URL、scope 与浏览器导出的 Cookie 后接入。"
 				refreshToken={version}

@@ -128,9 +128,9 @@ function PersonaScreen() {
 		<div className="space-y-5">
 			<PageHeader
 				tone="violet"
-				eyebrow="L3 · 人格与元评测"
-				title="人格与评测"
-				description="每个分身是一套人格档案：绑定场景包、范围与授权。人格只提供默认偏好，动作仍按风险单独计算 G1 / G2 / G3。"
+				eyebrow="助手性格"
+				title="性格与试用检查"
+				description="每个分身一份性格档案：绑定任务包和允许范围。性格只给默认偏好；每个动作仍按风险单独判断。"
 				actions={
 					<Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void load()}>
 						<RefreshCw className="size-3.5" />
@@ -147,14 +147,14 @@ function PersonaScreen() {
 				<Panel>
 					<ScreenEmpty
 						icon={<Bot />}
-						title="还没有人格档案"
-						description="人格档案由分身定义：先到「场景包」确认包模板，再在分身里绑定人格。"
+						title="还没有性格档案"
+						description="性格档案跟着分身走：先到「任务包」确认模板，再在分身里绑定性格。"
 						action={
 							<Link
 								to="/context/packs"
 								className={buttonVariants({ size: "sm" })}
 							>
-								前往场景包
+								前往任务包
 							</Link>
 						}
 					/>
@@ -170,7 +170,7 @@ function PersonaScreen() {
 						/>
 						<StatCard label="启用中" value={formatNumber(activeCount)} hint="可被 Agent 解析" />
 						<StatCard
-							label="场景包"
+							label="任务包"
 							value={formatNumber(snapshot?.packs.length ?? 0)}
 							hint="绑定来源"
 						/>
@@ -285,7 +285,7 @@ function PersonaScreen() {
 									<div className="space-y-3">
 										<div className="grid gap-1.5 text-[11.5px]">
 											<div className="flex items-center justify-between gap-2">
-												<span className="text-muted-foreground">场景包</span>
+												<span className="text-muted-foreground">任务包</span>
 												<span className="font-mono text-[10.5px]">
 													{packName.get(selected.packId ?? "") ?? selected.packId ?? "—"}
 												</span>
@@ -352,7 +352,7 @@ function PersonaScreen() {
 													))}
 													{resolvedSelected.capabilities.length === 0 ? (
 														<p className="text-muted-foreground py-2 text-[11px]">
-															该人格当前解析不到能力，检查场景包与授权。
+															该人格当前解析不到能力，检查任务包与授权。
 														</p>
 													) : null}
 												</div>

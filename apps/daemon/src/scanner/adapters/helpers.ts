@@ -158,3 +158,177 @@ export async function collectSkills(input: {
 export function emptyOutput(): AdapterOutput {
 	return { candidates: [], warnings: [], errors: [], hashes: {} };
 }
+
+export interface ManifestEntry {
+	path: string;
+	bytes: number;
+	hash: string;
+}
+
+const MANIFEST_MAX_ENTRIES = 200;
+const MANIFEST_MAX_DEPTH = 4;
+
+/**
+ * Inventory of a memory/knowledge root: paths, sizes and content hashes only.
+ * File bodies are read to hash them but never returned or persisted, so the
+ * manifest stays usable while content ingestion remains gated (roadmap §5.3).
+ */
+export async function collectManifest(input: {
+	reader: FileReader;
+	root: string;
+	client: AgentKind;
+	warnings: ScanWarning[];
+	errors: string[];
+}): Promise<ManifestEntry[]> {
+	const entries: ManifestEntry[] = [];
+	// A root may be a single file (CLAUDE.md, AGENTS.md) or a directory.
+	try {
+		const text = await input.reader.readFile(input.root);
+		entries.push({
+			path: input.root,
+			bytes: Buffer.byteLength(text, "utf8"),
+			hash: sha256Hex(text),
+		});
+		return entries;
+	} catch (error) {
+		const code = (error as { code?: string } | null)?.code;
+		if (code === "ENOENT") return entries;
+		if (code !== "EISDIR" && code !== "ENOTDIR") {
+			const message = error instanceof Error ? error.message : String(error);
+			input.errors.push(redact(message));
+			return entries;
+		}
+	}
+	const walk = async (dir: string, depth: number): Promise<void> => {
+		if (depth > MANIFEST_MAX_DEPTH || entries.length >= MANIFEST_MAX_ENTRIES) {
+			return;
+		}
+		let listed: Awaited<ReturnType<FileReader["readDir"]>>;
+		try {
+			listed = await input.reader.readDir(dir);
+		} catch (error) {
+			if (isMissingError(error)) return;
+			const message = error instanceof Error ? error.message : String(error);
+			input.errors.push(redact(message));
+			return;
+		}
+		for (const entry of listed.sort((left, right) =>
+			left.name.localeCompare(right.name),
+		)) {
+			if (entries.length >= MANIFEST_MAX_ENTRIES) {
+				input.warnings.push({
+					kind: input.client,
+					code: "config-drift",
+					path: dir,
+					message: `manifest truncated at ${MANIFEST_MAX_ENTRIES} entries`,
+				});
+				return;
+			}
+			const path = join(dir, entry.name);
+			if (entry.isDirectory) {
+				await walk(path, depth + 1);
+				continue;
+			}
+			const { read, error } = await tryReadConfig(input.reader, path);
+			if (error) {
+				input.errors.push(error);
+				continue;
+			}
+			if (!read) continue;
+			entries.push({
+				path,
+				bytes: Buffer.byteLength(read.text, "utf8"),
+				hash: read.hash,
+			});
+		}
+	};
+	await walk(input.root, 0);
+	return entries;
+}
+
+/** Memory/knowledge candidate carrying an inventory, never file bodies. */
+export function manifestCandidate(input: {
+	kind: "memory" | "knowledge";
+	client: AgentKind;
+	name: string;
+	root: string;
+	scope: "user" | "project";
+	entries: ManifestEntry[];
+}): ScanCandidate {
+	const single = input.entries.length === 1 ? input.entries[0] : null;
+	return {
+		kind: input.kind,
+		name: input.name,
+		configPath: single ? single.path : input.root,
+		configHash: single ? single.hash : null,
+		detail: {
+			client: input.client,
+			scope: input.scope,
+			root: input.root,
+			entryCount: input.entries.length,
+			totalBytes: input.entries.reduce((sum, entry) => sum + entry.bytes, 0),
+			entries: input.entries,
+			contentIngested: false,
+		},
+	};
+}
+
+/** One inventory candidate for a root, or null when the root holds nothing. */
+export async function rootManifestCandidate(input: {
+	reader: FileReader;
+	kind: "memory" | "knowledge";
+	client: AgentKind;
+	name: string;
+	root: string;
+	scope: "user" | "project";
+	warnings: ScanWarning[];
+	errors: string[];
+}): Promise<ScanCandidate | null> {
+	const entries = await collectManifest({
+		reader: input.reader,
+		root: input.root,
+		client: input.client,
+		warnings: input.warnings,
+		errors: input.errors,
+	});
+	if (entries.length === 0) return null;
+	return manifestCandidate({ ...input, entries });
+}
+
+/** Per-project memory lives at `<projectsDir>/<slug>/memory`. */
+export async function projectMemoryCandidates(input: {
+	reader: FileReader;
+	client: AgentKind;
+	projectsDir: string;
+	warnings: ScanWarning[];
+	errors: string[];
+}): Promise<ScanCandidate[]> {
+	let projects: Awaited<ReturnType<FileReader["readDir"]>>;
+	try {
+		projects = await input.reader.readDir(input.projectsDir);
+	} catch (error) {
+		if (isMissingError(error)) return [];
+		const message = error instanceof Error ? error.message : String(error);
+		input.errors.push(redact(message));
+		return [];
+	}
+	const candidates: ScanCandidate[] = [];
+	for (const project of projects.sort((left, right) =>
+		left.name.localeCompare(right.name),
+	)) {
+		if (!project.isDirectory) continue;
+		const root = join(input.projectsDir, project.name, "memory");
+		const candidate = await rootManifestCandidate({
+			reader: input.reader,
+			kind: "memory",
+			client: input.client,
+			name: `project-memory:${project.name}`,
+			root,
+			scope: "project",
+			warnings: input.warnings,
+			errors: input.errors,
+		});
+		if (candidate) candidates.push(candidate);
+	}
+	return candidates;
+}

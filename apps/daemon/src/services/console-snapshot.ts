@@ -47,7 +47,7 @@ export interface CapabilityMetaView {
 }
 
 export interface PackMountView {
-	kind: "skill" | "tool" | "credential" | "policy";
+	kind: "skill" | "tool" | "credential" | "policy" | "source";
 	label: string;
 	detail: string;
 }
@@ -319,6 +319,17 @@ function buildPackPreviews(
 			label: "动作策略",
 			detail: pack.scopes.length > 0 ? pack.scopes.join(" · ") : "未设置 scope",
 		});
+		const allowedSources = summary.sources.filter((source) => source.allowed);
+		for (const source of allowedSources) {
+			mounts.push({
+				kind: "source",
+				label:
+					source.kind === "agent_memory"
+						? "记忆清单 · 正文未入库"
+						: "知识清单 · 正文未入库",
+				detail: `${source.name} · ${source.entryCount} 项 · ${source.scopes.join(" · ")}`,
+			});
+		}
 		const evidenceCount = db
 			.select()
 			.from(activationEvidence)
@@ -326,10 +337,13 @@ function buildPackPreviews(
 			.all().length;
 		previews[pack.id] = {
 			mounts,
-			sources: allowed.map(
-				(capability) =>
-					names.get(capability.capabilityId) ?? capability.capabilityId,
-			),
+			sources: [
+				...allowed.map(
+					(capability) =>
+						names.get(capability.capabilityId) ?? capability.capabilityId,
+				),
+				...allowedSources.map((source) => source.name),
+			],
 			evidenceCount,
 			grantInput: {
 				packScopes: pack.scopes,
@@ -340,7 +354,14 @@ function buildPackPreviews(
 							expiresAt: null,
 							status: first.status ?? "active",
 						}
-					: { mode: "deny", scopes: [], expiresAt: null, status: "active" },
+					: allowedSources[0]
+						? {
+								mode: "readonly",
+								scopes: allowedSources[0].scopes,
+								expiresAt: null,
+								status: "active",
+							}
+						: { mode: "deny", scopes: [], expiresAt: null, status: "active" },
 				toolGrant: firstTool
 					? {
 							mode: firstTool.mode,

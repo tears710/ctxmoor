@@ -2,7 +2,7 @@ import type { ScanCandidate } from "@ctxmoor/core";
 import { Button } from "@ctxmoor/ui/components/button";
 import { Input } from "@ctxmoor/ui/components/input";
 import { StatusPill } from "@ctxmoor/ui/components/status-pill";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
 	Blocks,
 	Check,
@@ -19,6 +19,7 @@ import {
 	activateCapability,
 	deprecateCapability,
 	importScanCandidates,
+	registerCapability,
 	type ScanImportSelector,
 	startDaemonScan,
 } from "@/features/context/daemon-client";
@@ -36,6 +37,14 @@ import {
 
 export const Route = createFileRoute("/context/skills-mcp")({
 	component: SkillsMcpScreen,
+	validateSearch: (
+		search: Record<string, unknown>,
+	): { kind: CapabilityFilter; client: string; q: string } => ({
+		kind:
+			search.kind === "skill" || search.kind === "mcp" ? search.kind : "all",
+		client: typeof search.client === "string" ? search.client : "all",
+		q: typeof search.q === "string" ? search.q : "",
+	}),
 });
 
 const KIND_TEXT: Record<string, string> = {
@@ -105,10 +114,37 @@ function SkillsMcpScreen() {
 	const [busyKey, setBusyKey] = useState<string | null>(null);
 	const [actionError, setActionError] = useState<string | null>(null);
 	const [actionMessage, setActionMessage] = useState<string | null>(null);
-	const [filter, setFilter] = useState<CapabilityFilter>("all");
-	const [clientFilter, setClientFilter] = useState<string>("all");
-	const [query, setQuery] = useState("");
+	const { kind: filter, client: clientFilter, q: query } = Route.useSearch();
+	const navigate = useNavigate();
+	const setFilter = (value: CapabilityFilter) =>
+		void navigate({
+			to: "/context/skills-mcp",
+			search: { kind: value, client: clientFilter, q: query },
+			replace: true,
+		});
+	const setClientFilter = (value: string) =>
+		void navigate({
+			to: "/context/skills-mcp",
+			search: { kind: filter, client: value, q: query },
+			replace: true,
+		});
+	const setQuery = (value: string) =>
+		void navigate({
+			to: "/context/skills-mcp",
+			search: { kind: filter, client: clientFilter, q: value },
+			replace: true,
+		});
 	const [selected, setSelected] = useState<Set<string>>(new Set());
+	const [manualType, setManualType] = useState<"skill" | "mcp">("skill");
+	const [manualName, setManualName] = useState("");
+	const [manualVersion, setManualVersion] = useState("0.0.0");
+	const [manualPath, setManualPath] = useState("");
+	const [manualTransport, setManualTransport] = useState<"stdio" | "http">(
+		"http",
+	);
+	const [manualEndpoint, setManualEndpoint] = useState("");
+	const [manualCommand, setManualCommand] = useState("");
+	const [manualBusy, setManualBusy] = useState(false);
 
 	const candidateList = snapshot?.candidates ?? [];
 
@@ -237,10 +273,68 @@ function SkillsMcpScreen() {
 		}
 	};
 
+	const registerManual = async () => {
+		const name = manualName.trim();
+		const version = manualVersion.trim() || "0.0.0";
+		if (!name) {
+			fail(new Error("请填写能力名称。"));
+			return;
+		}
+		if (manualType === "skill" && !manualPath.trim()) {
+			fail(new Error("请填写技能目录或 SKILL.md 路径。"));
+			return;
+		}
+		if (
+			manualType === "mcp" &&
+			(manualTransport === "http"
+				? !manualEndpoint.trim()
+				: !manualCommand.trim())
+		) {
+			fail(new Error("请填写 MCP endpoint 或启动命令。"));
+			return;
+		}
+		setManualBusy(true);
+		setActionError(null);
+		try {
+			if (manualType === "skill") {
+				await registerCapability({
+					type: "skill",
+					name,
+					version,
+					sourcePath: manualPath.trim(),
+					manifest: { origin: "manual" },
+				});
+			} else {
+				const tokens = manualCommand.trim().split(/\s+/);
+				await registerCapability({
+					type: "mcp",
+					name,
+					version,
+					transport: manualTransport,
+					endpoint: manualTransport === "http" ? manualEndpoint.trim() : null,
+					command:
+						manualTransport === "stdio"
+							? { command: tokens[0], args: tokens.slice(1), envKeys: [] }
+							: null,
+				});
+			}
+			setActionMessage(`已手动加入 ${name}（不属于任何 Agent 扫描）。`);
+			setManualName("");
+			setManualPath("");
+			setManualEndpoint("");
+			setManualCommand("");
+			retry();
+		} catch (cause) {
+			fail(cause);
+		} finally {
+			setManualBusy(false);
+		}
+	};
+
 	const importRows = async (targets: CapabilityRow[]) => {
 		const scanId = snapshot?.scan.id;
 		if (!scanId) {
-			fail(new Error("没有可用的扫描记录，请先扫描本机能力。"));
+			fail(new Error("还没有检查记录，请先点「检查本机」。"));
 			return;
 		}
 		if (targets.length === 0) {
@@ -258,7 +352,7 @@ function SkillsMcpScreen() {
 			const imported =
 				result.report.imported.skills.length +
 				result.report.imported.mcp.length;
-			const parts = [`已纳管 ${imported} 项`];
+			const parts = [`已加入 ${imported} 项`];
 			if (result.report.skipped.length > 0) {
 				parts.push(`跳过 ${result.report.skipped.length} 项`);
 			}
@@ -362,9 +456,9 @@ function SkillsMcpScreen() {
 	return (
 		<div className="space-y-4">
 			<PageHeader
-				eyebrow="接入 · 技能与 MCP"
-				title="技能与 MCP"
-				description="扫描本机各编程 Agent 的 Skill 与 MCP 配置，统一查看来源、重复与冲突，再按需纳管进能力注册表。扫描只读，不写回 Agent 配置。"
+				eyebrow="添加内容 · 技能与工具"
+				title="技能与工具"
+				description="检查本机 Qoder、Claude Code、Codex 里的技能和工具服务，列出重复和冲突，由你勾选哪些加入管理。只读配置，不会改它们。"
 				actions={
 					<>
 						<Button
@@ -374,7 +468,7 @@ function SkillsMcpScreen() {
 							disabled={scanning}
 						>
 							<RefreshCw className="size-3.5" />
-							{scanning ? "扫描中…" : "扫描本机能力"}
+							{scanning ? "检查中…" : "检查本机"}
 						</Button>
 						<span className="text-muted-foreground text-[11px]">
 							最近扫描 {shortTime(snapshot.scan.startedAt)}
@@ -399,16 +493,16 @@ function SkillsMcpScreen() {
 					label="Skill 发现"
 					value={formatNumber(skillCount)}
 					unit="个"
-					hint={`${snapshot.skills.length} 个已纳管`}
+					hint={`${snapshot.skills.length} 个已加入`}
 				/>
 				<StatCard
 					label="MCP 发现"
 					value={formatNumber(mcpCount)}
 					unit="个"
-					hint={`${snapshot.mcpServers.length} 个已纳管`}
+					hint={`${snapshot.mcpServers.length} 个已加入`}
 				/>
 				<StatCard
-					label="待纳管"
+					label="待加入"
 					value={formatNumber(pendingRows.length)}
 					unit="项"
 					hint="未注册、未禁用且无冲突"
@@ -433,8 +527,8 @@ function SkillsMcpScreen() {
 
 			<Panel
 				kicker="Unified inventory"
-				title="本机技能与 MCP 清单"
-				description="按配置路径只读枚举；正文不离开本机，仅保留名称、版本、描述与哈希。"
+				title="本机检查到的技能与工具"
+				description="只列名称、版本、描述和文件指纹；文件内容不离开本机。"
 				badge={
 					<StatusPill tone={rows.length > 0 ? "healthy" : "neutral"}>
 						{rows.length} 项
@@ -453,8 +547,8 @@ function SkillsMcpScreen() {
 					>
 						<Check className="size-3" />
 						{busyKey === "batch"
-							? "纳管中…"
-							: `纳管所选${selectedPending.length > 0 ? ` (${selectedPending.length})` : ""}`}
+							? "加入中…"
+							: `加入管理${selectedPending.length > 0 ? ` (${selectedPending.length})` : ""}`}
 					</Button>
 				}
 			>
@@ -515,12 +609,12 @@ function SkillsMcpScreen() {
 				{rows.length === 0 ? (
 					<ScreenEmpty
 						icon={<Blocks />}
-						title="还没有扫描到技能或 MCP"
-						description="运行「扫描本机能力」后会读取 Qoder、Claude Code、Codex 的配置目录与 SKILL.md 元数据。daemon 重启后需要重新扫描。"
+						title="还没检查到技能或工具服务"
+						description="点「检查本机」后会读三个助手的配置目录和技能说明文件。重启服务后需要再检查一次。"
 						action={
 							<Button size="sm" onClick={runScan} disabled={scanning}>
 								<RefreshCw className="size-3.5" />
-								{scanning ? "扫描中…" : "扫描本机能力"}
+								{scanning ? "检查中…" : "检查本机"}
 							</Button>
 						}
 					/>
@@ -532,7 +626,7 @@ function SkillsMcpScreen() {
 									<th className="w-8 pb-2">
 										<input
 											type="checkbox"
-											aria-label="全选待纳管项"
+											aria-label="全选待加入项"
 											checked={allVisibleSelected}
 											onChange={toggleSelectVisible}
 										/>
@@ -551,7 +645,7 @@ function SkillsMcpScreen() {
 									const busy = busyKey === row.key;
 									const selectable = selectableKeys.has(row.key);
 									return (
-										<tr key={row.key}>
+										<tr key={row.key} className="cv-row">
 											<td className="py-2 pr-1">
 												<input
 													type="checkbox"
@@ -590,9 +684,9 @@ function SkillsMcpScreen() {
 												) : row.conflict ? (
 													<StatusPill tone="risk">同名冲突</StatusPill>
 												) : row.registered ? (
-													<StatusPill tone="healthy">已纳管</StatusPill>
+													<StatusPill tone="healthy">已加入</StatusPill>
 												) : (
-													<StatusPill tone="attention">待纳管</StatusPill>
+													<StatusPill tone="attention">待加入</StatusPill>
 												)}
 											</td>
 											<td className="py-2 text-right">
@@ -619,7 +713,7 @@ function SkillsMcpScreen() {
 															onClick={() => void importRows([row])}
 														>
 															<ShieldCheck className="size-3" />
-															{busy ? "纳管中…" : "纳管"}
+															{busy ? "加入中…" : "加入"}
 														</Button>
 													)}
 												</div>
@@ -641,9 +735,106 @@ function SkillsMcpScreen() {
 			</Panel>
 
 			<Panel
+				kicker="Manual intake"
+				title="手动添加"
+				description="手动添加不在助手目录里的技能文件夹或工具服务地址。添加后和检查出来的能力走同一套允许流程。"
+			>
+				<div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+					<div className="space-y-1 text-[12px]">
+						<span className="text-muted-foreground">类型</span>
+						<select
+							className="border-border bg-background focus-visible:ring-ring/35 w-full rounded-md border px-2 py-1.5 text-[12px] outline-none focus-visible:ring-2"
+							aria-label="类型"
+							value={manualType}
+							onChange={(event) =>
+								setManualType(event.target.value as "skill" | "mcp")
+							}
+						>
+							<option value="skill">Skill</option>
+							<option value="mcp">MCP</option>
+						</select>
+					</div>
+					<div className="space-y-1 text-[12px]">
+						<span className="text-muted-foreground">名称</span>
+						<Input
+							aria-label="名称"
+							value={manualName}
+							onChange={(event) => setManualName(event.target.value)}
+							placeholder="例如 deal-room…"
+						/>
+					</div>
+					<div className="space-y-1 text-[12px]">
+						<span className="text-muted-foreground">版本</span>
+						<Input
+							aria-label="版本"
+							value={manualVersion}
+							onChange={(event) => setManualVersion(event.target.value)}
+							placeholder="0.0.0"
+						/>
+					</div>
+					{manualType === "skill" ? (
+						<div className="space-y-1 text-[12px]">
+							<span className="text-muted-foreground">技能路径</span>
+							<Input
+								aria-label="技能路径"
+								value={manualPath}
+								onChange={(event) => setManualPath(event.target.value)}
+								placeholder="/path/to/skill 或 SKILL.md…"
+							/>
+						</div>
+					) : (
+						<div className="space-y-1 text-[12px]">
+							<span className="text-muted-foreground">传输</span>
+							<select
+								className="border-border bg-background focus-visible:ring-ring/35 w-full rounded-md border px-2 py-1.5 text-[12px] outline-none focus-visible:ring-2"
+								aria-label="传输"
+								value={manualTransport}
+								onChange={(event) =>
+									setManualTransport(event.target.value as "stdio" | "http")
+								}
+							>
+								<option value="http">http</option>
+								<option value="stdio">stdio</option>
+							</select>
+						</div>
+					)}
+					{manualType === "mcp" ? (
+						<div className="space-y-1 text-[12px] md:col-span-2">
+							<span className="text-muted-foreground">
+								{manualTransport === "http" ? "Endpoint" : "启动命令"}
+							</span>
+							<Input
+								aria-label={
+									manualTransport === "http" ? "Endpoint" : "启动命令"
+								}
+								value={
+									manualTransport === "http" ? manualEndpoint : manualCommand
+								}
+								onChange={(event) =>
+									manualTransport === "http"
+										? setManualEndpoint(event.target.value)
+										: setManualCommand(event.target.value)
+								}
+								placeholder={
+									manualTransport === "http"
+										? "https://example.com/mcp"
+										: "npx -y some-mcp-server"
+								}
+							/>
+						</div>
+					) : null}
+					<div className="flex items-end">
+						<Button size="sm" disabled={manualBusy} onClick={registerManual}>
+							{manualBusy ? "加入中…" : "手动加入"}
+						</Button>
+					</div>
+				</div>
+			</Panel>
+
+			<Panel
 				kicker="Conflict diagnosis"
-				title="同名冲突与共享副本"
-				description="与 Skills Manager 的冲突诊断一致：跨 Agent 同名技能只告警不合并，纳管前由人确认保留哪一份。"
+				title="同名但内容不同"
+				description="不同助手里有同名但内容不同的技能时，这里只提醒，不自动合并；加入管理前由你选留哪一份。"
 				badge={
 					<StatusPill tone={conflictRows.length > 0 ? "risk" : "healthy"}>
 						{conflictRows.length > 0
@@ -673,7 +864,7 @@ function SkillsMcpScreen() {
 											<span className="font-medium">{name}</span>
 											<StatusPill tone="risk">同名冲突</StatusPill>
 											<span className="text-muted-foreground">
-												{group.length} 份副本 · 建议先确认版本与内容再纳管
+												{group.length} 份副本 · 建议先确认版本与内容再加入
 											</span>
 										</div>
 										<ul className="text-muted-foreground mt-1 space-y-0.5 font-mono text-[10.5px]">
@@ -695,8 +886,8 @@ function SkillsMcpScreen() {
 
 			<Panel
 				kicker="Registry"
-				title="已纳管能力"
-				description="纳管后进入能力注册表：技能默认未评估、MCP 工具集为空，授权前仍需评估与授 grant。"
+				title="已加入的能力"
+				description="加入管理后还不能直接用：技能要先通过试用检查，工具服务要先登记工具清单，再给助手授权。"
 				badge={
 					<StatusPill tone="neutral">
 						{snapshot.skills.length + snapshot.mcpServers.length} 项
@@ -705,7 +896,7 @@ function SkillsMcpScreen() {
 			>
 				{snapshot.skills.length + snapshot.mcpServers.length === 0 ? (
 					<div className="text-muted-foreground py-3 text-[12px]">
-						还没有纳管能力。在上方勾选待纳管项后点击「纳管所选」。
+						还没有加入任何能力。先在上方勾选，再点「加入管理」。
 					</div>
 				) : (
 					<div className="overflow-x-auto">
@@ -722,7 +913,7 @@ function SkillsMcpScreen() {
 							</thead>
 							<tbody className="divide-border/50 divide-y">
 								{snapshot.skills.map((skill) => (
-									<tr key={skill.id}>
+									<tr key={skill.id} className="cv-row">
 										<td className="max-w-[220px] truncate py-2 pr-2">
 											{skill.name}
 										</td>
@@ -784,7 +975,7 @@ function SkillsMcpScreen() {
 									</tr>
 								))}
 								{snapshot.mcpServers.map((server) => (
-									<tr key={server.id}>
+									<tr key={server.id} className="cv-row">
 										<td className="max-w-[220px] truncate py-2 pr-2">
 											{server.name}
 										</td>

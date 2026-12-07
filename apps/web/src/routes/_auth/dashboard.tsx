@@ -139,7 +139,7 @@ function RouteComponent() {
 					<Link
 						key={to}
 						to={to}
-						className="glass-panel group rounded-2xl p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20"
+						className="glass-panel group rounded-2xl p-4 transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-white/20"
 					>
 						<div className="flex items-center justify-between">
 							<div className="border-border/60 bg-card/40 text-primary grid size-9 place-items-center rounded-xl border">

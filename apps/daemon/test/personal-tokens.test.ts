@@ -3,7 +3,12 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { eq } from "drizzle-orm";
 import { createApp } from "../src/app";
-import { auditEvents, personalMcpTokens } from "../src/db/schema";
+import { OwnerAuthService } from "../src/auth/owner";
+import {
+	auditEvents,
+	ownerBindings,
+	personalMcpTokens,
+} from "../src/db/schema";
 import { authenticatePersonalToken } from "../src/mcp/auth";
 import { createMcpGateway } from "../src/mcp/gateway";
 import {
@@ -12,6 +17,7 @@ import {
 	PERSONAL_TOKEN_PREFIX,
 	revokePersonalToken,
 } from "../src/services/personal-token-service";
+import { SourceService } from "../src/services/source-service";
 import { createHarness, type Harness } from "./fixtures/ctx5";
 
 const open: Array<() => void> = [];
@@ -59,18 +65,10 @@ describe("personal token service", () => {
 			{ name: "CI 构建机", expiryDays: 30 },
 			h.clock.now,
 		);
-		const revoked = revokePersonalToken(
-			h.db,
-			issued.token.id,
-			h.clock.now,
-		);
+		const revoked = revokePersonalToken(h.db, issued.token.id, h.clock.now);
 		expect(revoked.status).toBe("revoked");
 		expect(() =>
-			authenticatePersonalToken(
-				h.db,
-				`Bearer ${issued.secret}`,
-				h.clock.now,
-			),
+			authenticatePersonalToken(h.db, `Bearer ${issued.secret}`, h.clock.now),
 		).toThrow("personal token revoked");
 	});
 
@@ -83,11 +81,7 @@ describe("personal token service", () => {
 		);
 		h.clock.advance(31 * 24 * 60 * 60 * 1000);
 		expect(() =>
-			authenticatePersonalToken(
-				h.db,
-				`Bearer ${issued.secret}`,
-				h.clock.now,
-			),
+			authenticatePersonalToken(h.db, `Bearer ${issued.secret}`, h.clock.now),
 		).toThrow("personal token expired");
 	});
 });
@@ -105,13 +99,20 @@ describe("personal token MCP access", () => {
 			services: h.services,
 			mcpGateway: gateway,
 		});
-		const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: app.fetch });
+		const server = Bun.serve({
+			hostname: "127.0.0.1",
+			port: 0,
+			fetch: app.fetch,
+		});
 		open.push(() => server.stop(true));
 		return `http://127.0.0.1:${server.port}`;
 	}
 
 	async function connect(url: string, secret: string): Promise<Client> {
-		const client = new Client({ name: "personal-token-test", version: "0.1.0" });
+		const client = new Client({
+			name: "personal-token-test",
+			version: "0.1.0",
+		});
 		const transport = new StreamableHTTPClientTransport(new URL(`${url}/mcp`), {
 			requestInit: { headers: { Authorization: `Bearer ${secret}` } },
 		});
@@ -166,5 +167,116 @@ describe("personal token MCP access", () => {
 		);
 		revokePersonalToken(h.db, issued.token.id, h.clock.now);
 		await expect(connect(url, issued.secret)).rejects.toThrow();
+	});
+});
+
+describe("personal tokens on the tRPC owner path", () => {
+	function appWithOwner(h: Harness) {
+		const at = h.clock.now();
+		h.db
+			.insert(ownerBindings)
+			.values({
+				id: "owner",
+				userId: "user_owner",
+				createdAt: at,
+				updatedAt: at,
+			})
+			.run();
+		const ownerAuth = new OwnerAuthService(h.db, async () => null, {
+			now: h.clock.now,
+		});
+		return createApp({
+			db: h.db,
+			sqlite: h.sqlite,
+			services: h.services,
+			ownerAuth,
+		});
+	}
+
+	const headers = (secret: string) => ({
+		authorization: `Bearer ${secret}`,
+		origin: "http://127.0.0.1:8788",
+		"content-type": "application/json",
+	});
+
+	test("read token queries but cannot write; govern token manages", async () => {
+		const h = harness();
+		const app = appWithOwner(h);
+		const read = createPersonalToken(
+			h.db,
+			{ name: "cli-read", scope: "read", expiryDays: 90 },
+			h.clock.now,
+		);
+		const govern = createPersonalToken(
+			h.db,
+			{ name: "cli-govern", scope: "govern", expiryDays: 90 },
+			h.clock.now,
+		);
+		const source = new SourceService({ db: h.db }).createManifest({
+			kind: "agent_memory",
+			name: "qoder:mem",
+			config: {
+				root: "/tmp/m",
+				scope: "user",
+				client: "qoder",
+				entryCount: 1,
+				totalBytes: 5,
+				entries: [],
+				contentIngested: false,
+			},
+			scopes: ["memory:read"],
+		});
+
+		const listed = await app.request("/trpc/sources.list", {
+			headers: headers(read.secret),
+		});
+		expect(listed.status).toBe(200);
+
+		const pausedWithRead = await app.request("/trpc/sources.pause", {
+			method: "POST",
+			headers: headers(read.secret),
+			body: JSON.stringify({ id: source.id }),
+		});
+		expect(pausedWithRead.status).toBe(403);
+
+		const pausedWithGovern = await app.request("/trpc/sources.pause", {
+			method: "POST",
+			headers: headers(govern.secret),
+			body: JSON.stringify({ id: source.id }),
+		});
+		expect(pausedWithGovern.status).toBe(200);
+
+		const row = h.db
+			.select()
+			.from(personalMcpTokens)
+			.where(eq(personalMcpTokens.id, govern.token.id))
+			.get();
+		expect(row?.lastUsedAt).not.toBeNull();
+	});
+
+	test("revoked and expired tokens are rejected", async () => {
+		const h = harness();
+		const app = appWithOwner(h);
+		const issued = createPersonalToken(
+			h.db,
+			{ name: "cli-temp", scope: "govern", expiryDays: 30 },
+			h.clock.now,
+		);
+		revokePersonalToken(h.db, issued.token.id, h.clock.now);
+		const revoked = await app.request("/trpc/sources.list", {
+			headers: headers(issued.secret),
+		});
+		expect(revoked.status).toBe(401);
+
+		const fresh = createPersonalToken(
+			h.db,
+			{ name: "cli-exp", scope: "read", expiryDays: 30 },
+			h.clock.now,
+		);
+		h.clock.advance(31 * 24 * 60 * 60 * 1000);
+		const expired = await app.request("/trpc/sources.list", {
+			headers: headers(fresh.secret),
+		});
+		expect(expired.status).toBe(401);
 	});
 });

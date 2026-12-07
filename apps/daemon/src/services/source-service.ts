@@ -68,9 +68,24 @@ export interface CookieHttpConfig {
 	allowPrivate?: boolean;
 }
 
+/**
+ * Inventory-only connection for agent memory/knowledge. Bodies stay on the
+ * host until the encryption, versioned-snapshot and deletion chain exists
+ * (roadmap §5.3); `contentIngested` records that gate explicitly.
+ */
+export interface ManifestConfig {
+	root: string;
+	scope: "user" | "project";
+	client: string;
+	entryCount: number;
+	totalBytes: number;
+	entries: Array<{ path: string; bytes: number; hash: string }>;
+	contentIngested: false;
+}
+
 export interface SourceDto {
 	id: string;
-	kind: "local_file" | "cookie_http";
+	kind: "local_file" | "cookie_http" | "agent_memory" | "agent_knowledge";
 	name: string;
 	scopes: Scope[];
 	status: "active" | "paused" | "error";
@@ -285,6 +300,9 @@ export class SourceService {
 		if (input.scopes.length === 0) {
 			throw new DomainError("INVALID_INPUT");
 		}
+		if (input.kind === "agent_memory" || input.kind === "agent_knowledge") {
+			throw new DomainError("INVALID_INPUT");
+		}
 		if (input.kind === "local_file") {
 			const config = input.config as LocalFileConfig;
 			if (!config.path) {
@@ -314,6 +332,83 @@ export class SourceService {
 			credentialId: input.credentialId ?? null,
 			scopesJson: JSON.stringify(input.scopes),
 			status: "active",
+			lastSyncedAt: null,
+			lastError: null,
+			createdAt: at,
+			updatedAt: at,
+		};
+		this.db.insert(sourceConnections).values(row).run();
+		return this.toDto(row);
+	}
+
+	/**
+	 * Registers a scanned memory/knowledge inventory. Idempotent by name: a
+	 * rescan refreshes the manifest without touching status or documents.
+	 */
+	createManifest(input: {
+		kind: "agent_memory" | "agent_knowledge";
+		name: string;
+		config: ManifestConfig;
+		scopes: Scope[];
+	}): SourceDto {
+		if (input.scopes.length === 0) {
+			throw new DomainError("INVALID_INPUT");
+		}
+		const at = this.now();
+		const configJson = JSON.stringify(input.config);
+		const existing = this.db
+			.select()
+			.from(sourceConnections)
+			.where(eq(sourceConnections.name, input.name))
+			.get();
+		if (existing) {
+			this.db
+				.update(sourceConnections)
+				.set({ configJson, updatedAt: at })
+				.where(eq(sourceConnections.id, existing.id))
+				.run();
+			return this.toDto({ ...existing, configJson, updatedAt: at });
+		}
+		// Same root scanned under another client name: merge, keep one source.
+		const sameRoot = this.db
+			.select()
+			.from(sourceConnections)
+			.all()
+			.find((row) => {
+				if (row.kind !== "agent_memory" && row.kind !== "agent_knowledge") {
+					return false;
+				}
+				const config = parseObject(row.configJson);
+				return config.root === input.config.root;
+			});
+		if (sameRoot) {
+			const old = parseObject(sameRoot.configJson);
+			const clients = [
+				...new Set([
+					...(Array.isArray(old.clients) ? old.clients : [old.client]),
+					input.config.client,
+				]),
+			].filter((client): client is string => typeof client === "string");
+			const mergedJson = JSON.stringify({
+				...input.config,
+				client: old.client ?? input.config.client,
+				clients,
+			});
+			this.db
+				.update(sourceConnections)
+				.set({ configJson: mergedJson, updatedAt: at })
+				.where(eq(sourceConnections.id, sameRoot.id))
+				.run();
+			return this.toDto({ ...sameRoot, configJson: mergedJson, updatedAt: at });
+		}
+		const row: SourceRow = {
+			id: createId("src"),
+			kind: input.kind,
+			name: input.name,
+			configJson,
+			credentialId: null,
+			scopesJson: JSON.stringify(input.scopes),
+			status: "paused",
 			lastSyncedAt: null,
 			lastError: null,
 			createdAt: at,
@@ -390,6 +485,9 @@ export class SourceService {
 		options: { cookieHeader?: string | null } = {},
 	): Promise<SyncReport> {
 		const source = this.get(sourceId);
+		if (source.kind === "agent_memory" || source.kind === "agent_knowledge") {
+			throw new DomainError("CONTENT_INGESTION_GATED");
+		}
 		if (source.status === "paused") {
 			throw new DomainError("SOURCE_SYNC_FAILED");
 		}
@@ -702,6 +800,14 @@ export class SourceService {
 				extensions: Array.isArray(config.extensions)
 					? config.extensions
 					: undefined,
+				root: typeof config.root === "string" ? config.root : undefined,
+				scope: typeof config.scope === "string" ? config.scope : undefined,
+				client: typeof config.client === "string" ? config.client : undefined,
+				entryCount:
+					typeof config.entryCount === "number" ? config.entryCount : undefined,
+				totalBytes:
+					typeof config.totalBytes === "number" ? config.totalBytes : undefined,
+				contentIngested: config.contentIngested === true,
 			},
 			createdAt: row.createdAt,
 		};

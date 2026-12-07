@@ -328,7 +328,7 @@ function AuditScreen() {
 						</div>
 						<p className="text-muted-foreground mt-2 text-[10.5px] leading-relaxed">
 							回放会按时间顺序展开同 trace
-							的授权、审批与执行事件；凭据始终以句柄表示。
+							的允许、审批与执行事件；凭据始终以代号表示。
 						</p>
 						{replay ? (
 							<div className="border-border/50 mt-3 space-y-1.5 border-t pt-3">
@@ -368,7 +368,7 @@ function AuditScreen() {
 			<Panel
 				kicker="Evidence"
 				title="证据链"
-				description="每条证据都绑定 traceId 与场景包，可用于事后核对。"
+				description="每条记录都带调用编号和所属任务包，可以事后逐条核对。"
 			>
 				<div className="overflow-x-auto">
 					<table className="w-full min-w-[640px] border-collapse text-left text-[11.5px]">

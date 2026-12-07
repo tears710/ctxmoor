@@ -18,10 +18,10 @@ import {
 	formatNumber,
 	PageHeader,
 	Panel,
+	ScopeChip,
 	ScreenEmpty,
 	ScreenError,
 	ScreenSkeleton,
-	ScopeChip,
 	StatCard,
 } from "@/features/context/ui";
 
@@ -136,11 +136,16 @@ function RawDataScreen() {
 		<div className="space-y-5">
 			<PageHeader
 				tone="cyan"
-				eyebrow="L0 · 原始数据 · 只读"
-				title="原始数据"
+				eyebrow="我的资料 · 原始文件"
+				title="原始文件"
 				description="把接入后的文档从「顺着来源找」升级为「按数据找」：跨来源浏览、检索证据引用与派生实体。正文按需读取，删除未开放。"
 				actions={
-					<Button variant="outline" size="sm" disabled={loading} onClick={() => void load()}>
+					<Button
+						variant="outline"
+						size="sm"
+						disabled={loading}
+						onClick={() => void load()}
+					>
 						<RefreshCw className="size-3.5" />
 						{loading ? "加载中…" : "刷新"}
 					</Button>
@@ -148,16 +153,31 @@ function RawDataScreen() {
 			/>
 
 			<div className="grid gap-3 sm:grid-cols-4">
-				<StatCard label="文档总数" value={formatNumber(rows.length)} hint="全部来源合计" />
-				<StatCard label="占用" value={formatBytes(totalBytes)} hint="正文 + 元数据" />
+				<StatCard
+					label="文档总数"
+					value={formatNumber(rows.length)}
+					hint="全部来源合计"
+				/>
+				<StatCard
+					label="占用"
+					value={formatBytes(totalBytes)}
+					hint="正文 + 元数据"
+				/>
 				<StatCard
 					label="来源"
 					value={formatNumber(sources?.length ?? 0)}
-					hint={sources?.map((source) => source.name).slice(0, 2).join(" · ") || "暂无来源"}
+					hint={
+						sources
+							?.map((source) => source.name)
+							.slice(0, 2)
+							.join(" · ") || "暂无来源"
+					}
 				/>
 				<StatCard
 					label="派生实体"
-					value={formatNumber(entities.filter((entity) => entity.documentId).length)}
+					value={formatNumber(
+						entities.filter((entity) => entity.documentId).length,
+					)}
 					hint="可从证据反查"
 				/>
 			</div>
@@ -175,7 +195,7 @@ function RawDataScreen() {
 							value={query}
 							onChange={(event) => setQuery(event.target.value)}
 							placeholder="搜索路径"
-							className="text-foreground placeholder:text-muted-foreground w-full bg-transparent outline-none"
+							className="text-foreground placeholder:text-muted-foreground focus-visible:ring-ring/35 w-full rounded-md bg-transparent outline-none focus-visible:ring-2"
 						/>
 					</label>
 					<select
@@ -224,9 +244,12 @@ function RawDataScreen() {
 									)}
 								>
 									<span className="truncate font-medium">{row.sourceName}</span>
-									<span className="truncate font-mono text-[10.5px]">{row.path}</span>
+									<span className="truncate font-mono text-[10.5px]">
+										{row.path}
+									</span>
 									<span className="text-muted-foreground truncate">
-										{(row.mime ?? "text").split(";")[0]} · {formatBytes(row.bytes)}
+										{(row.mime ?? "text").split(";")[0]} ·{" "}
+										{formatBytes(row.bytes)}
 									</span>
 									<span className="whitespace-nowrap">
 										{new Date(row.fetchedAt).toLocaleString()}
@@ -241,7 +264,7 @@ function RawDataScreen() {
 						className="mt-3"
 						icon={<FileText />}
 						title="还没有已接入的文档"
-						description="先到「本地文件」或「来源纳管」接入目录并同步。"
+						description="先到「本地文件」或「来源加入」接入目录并同步。"
 					/>
 				)}
 			</Panel>
@@ -249,7 +272,9 @@ function RawDataScreen() {
 			<Panel
 				kicker="Evidence"
 				title="文档详情"
-				badge={selected ? <StatusPill tone="syncing">L0 原文</StatusPill> : null}
+				badge={
+					selected ? <StatusPill tone="syncing">L0 原文</StatusPill> : null
+				}
 			>
 				{selected ? (
 					<div className="space-y-3">
@@ -268,7 +293,9 @@ function RawDataScreen() {
 							</div>
 							<div className="flex items-center justify-between gap-2">
 								<span className="text-muted-foreground">哈希</span>
-								<span className="font-mono text-[10.5px]">{selected.hash.slice(0, 24)}…</span>
+								<span className="font-mono text-[10.5px]">
+									{selected.hash.slice(0, 24)}…
+								</span>
 							</div>
 							<div className="flex items-center justify-between gap-2">
 								<span className="text-muted-foreground">证据引用</span>
@@ -286,7 +313,9 @@ function RawDataScreen() {
 
 						<div>
 							<div className="mb-1 flex items-center justify-between">
-								<span className="text-muted-foreground text-[10.5px]">正文预览</span>
+								<span className="text-muted-foreground text-[10.5px]">
+									正文预览
+								</span>
 								<Button
 									variant="outline"
 									size="sm"

@@ -8,12 +8,14 @@ import {
 } from "@ctxmoor/core";
 import { eq } from "drizzle-orm";
 import type { DaemonDatabase } from "../db/client";
+import { parseObject } from "../db/json";
 import {
 	agentGrants,
 	contextPacks,
 	credentialBindings,
 	mcpServers,
 	skillPacks,
+	sourceConnections,
 	toolGrants,
 } from "../db/schema";
 import { ContextError } from "./errors";
@@ -25,6 +27,9 @@ export const PACK_DEFAULT_TOKEN_BUDGET = 4000;
 const TOKEN_CHARS_PER_TOKEN = 4;
 const TOKEN_CAPABILITY_OVERHEAD = 200;
 const TOKEN_UNKNOWN_CAPABILITY = 400;
+/** Manifest-only sources cost an inventory line per entry, never bodies. */
+const TOKEN_SOURCE_OVERHEAD = 50;
+const TOKEN_MANIFEST_ENTRY = 6;
 
 type PackRow = typeof contextPacks.$inferSelect;
 type GrantRow = typeof agentGrants.$inferSelect;
@@ -59,9 +64,26 @@ export interface CapabilityEffective {
 	tools: ToolEffective[];
 }
 
+export interface SourceEffective {
+	sourceId: string;
+	grantId: string | null;
+	name: string;
+	kind: string;
+	client: string | null;
+	scope: string | null;
+	root: string | null;
+	entryCount: number;
+	totalBytes: number;
+	contentIngested: boolean;
+	allowed: boolean;
+	scopes: Scope[];
+	reasons: string[];
+}
+
 export interface EffectiveSummary {
 	packScopes: Scope[];
 	capabilities: CapabilityEffective[];
+	sources: SourceEffective[];
 	effectiveScopes: Scope[];
 	allowed: boolean;
 	estimatedTokens: number;
@@ -84,6 +106,7 @@ export interface CreatePackInput {
 	scopes: Scope[];
 	capabilityRefs?: string[];
 	grantIds?: string[];
+	sourceRefs?: string[];
 	ttlSeconds?: number;
 	tokenBudget?: number;
 }
@@ -96,6 +119,7 @@ export interface PackDto {
 	scopes: Scope[];
 	capabilityRefs: string[];
 	grantIds: string[];
+	sourceRefs: string[];
 	ttlSeconds: number;
 	tokenBudget: number;
 	status: PackRow["status"];
@@ -184,6 +208,7 @@ export class PackCompiler {
 			scopesJson: JSON.stringify(scopes),
 			capabilityRefsJson: JSON.stringify(input.capabilityRefs ?? []),
 			grantIdsJson: JSON.stringify(input.grantIds ?? []),
+			sourceRefsJson: JSON.stringify(input.sourceRefs ?? []),
 			policyJson: JSON.stringify({}),
 			ttlSeconds,
 			tokenBudget,
@@ -380,20 +405,36 @@ export class PackCompiler {
 			if (agentId !== undefined && grant.agentId !== agentId) {
 				continue;
 			}
+			// Source grants are adjudicated by sourcesFor, not as capabilities.
+			if (grant.capabilityType === "source") {
+				continue;
+			}
 			capabilities.push(this.effectiveForGrant(grant, packScopes, now));
 		}
 
-		const effectiveScopes = unique(
-			capabilities.flatMap((cap) => cap.scopes),
-		) as Scope[];
-		const estimatedTokens = this.estimateTokens(
-			parseJsonArray(pack.capabilityRefsJson),
-		);
+		const sources = this.sourcesFor(pack, grantIds, now, agentId);
+
+		const effectiveScopes = unique([
+			...capabilities.flatMap((cap) => cap.scopes),
+			...sources.flatMap((source) => source.scopes),
+		]) as Scope[];
+		const estimatedTokens =
+			this.estimateTokens(parseJsonArray(pack.capabilityRefsJson)) +
+			sources
+				.filter((source) => source.allowed)
+				.reduce(
+					(sum, source) =>
+						sum +
+						TOKEN_SOURCE_OVERHEAD +
+						source.entryCount * TOKEN_MANIFEST_ENTRY,
+					0,
+				);
 		const budgetExceeded =
 			pack.tokenBudget > 0 && estimatedTokens > pack.tokenBudget;
 		return {
 			packScopes,
 			capabilities,
+			sources,
 			effectiveScopes,
 			allowed: effectiveScopes.length > 0 && !budgetExceeded,
 			estimatedTokens,
@@ -401,6 +442,97 @@ export class PackCompiler {
 			budgetExceeded,
 			ttlSeconds: pack.ttlSeconds,
 		};
+	}
+
+	/**
+	 * Manifest sources ride the same grant intersection as capabilities. Only
+	 * inventory metadata is assembled; bodies stay gated (roadmap §5.3).
+	 */
+	private sourcesFor(
+		pack: PackRow,
+		grantIds: string[],
+		now: number,
+		agentId?: string,
+	): SourceEffective[] {
+		const packScopes = parseJsonArray(pack.scopesJson) as Scope[];
+		const grants = grantIds
+			.map((id) =>
+				this.db.select().from(agentGrants).where(eq(agentGrants.id, id)).get(),
+			)
+			.filter((grant): grant is GrantRow => !!grant)
+			.filter(
+				(grant) =>
+					grant.capabilityType === "source" &&
+					(agentId === undefined || grant.agentId === agentId),
+			);
+		return parseJsonArray(pack.sourceRefsJson).map((ref) => {
+			const row = this.db
+				.select()
+				.from(sourceConnections)
+				.where(eq(sourceConnections.id, ref))
+				.get();
+			const config = row ? parseObject(row.configJson) : {};
+			const base = {
+				sourceId: ref,
+				name: row?.name ?? ref,
+				kind: row?.kind ?? "unknown",
+				client: typeof config.client === "string" ? config.client : null,
+				scope: typeof config.scope === "string" ? config.scope : null,
+				root: typeof config.root === "string" ? config.root : null,
+				entryCount:
+					typeof config.entryCount === "number" ? config.entryCount : 0,
+				totalBytes:
+					typeof config.totalBytes === "number" ? config.totalBytes : 0,
+				contentIngested: config.contentIngested === true,
+			};
+			if (!row) {
+				return {
+					...base,
+					grantId: null,
+					allowed: false,
+					scopes: [],
+					reasons: ["source_not_found"],
+				};
+			}
+			const grant = grants.find((item) => item.capabilityId === ref);
+			if (!grant) {
+				return {
+					...base,
+					grantId: null,
+					allowed: false,
+					scopes: [],
+					reasons: ["grant_not_found"],
+				};
+			}
+			if (row.status !== "active") {
+				return {
+					...base,
+					grantId: grant.id,
+					allowed: false,
+					scopes: [],
+					reasons: [`source_${row.status}`],
+				};
+			}
+			const result = effectiveGrant({
+				packScopes,
+				capabilityGrant: {
+					mode: grant.mode,
+					scopes: parseJsonArray(grant.scopesJson) as Scope[],
+					status: grant.status,
+					expiresAt: grant.expiresAt,
+				},
+				credentialScope: undefined,
+				actionPolicy: { scopes: packScopes },
+				now,
+			});
+			return {
+				...base,
+				grantId: grant.id,
+				allowed: result.allowed,
+				scopes: result.scopes,
+				reasons: result.reasons,
+			};
+		});
 	}
 
 	private effectiveForGrant(
@@ -578,6 +710,7 @@ export function toPackDto(pack: PackRow): PackDto {
 		scopes: parseJsonArray(pack.scopesJson) as Scope[],
 		capabilityRefs: parseJsonArray(pack.capabilityRefsJson),
 		grantIds: parseJsonArray(pack.grantIdsJson),
+		sourceRefs: parseJsonArray(pack.sourceRefsJson),
 		ttlSeconds: pack.ttlSeconds,
 		tokenBudget: pack.tokenBudget,
 		status: pack.status,

@@ -153,8 +153,8 @@ function OntologyScreen() {
 	return (
 		<div className="space-y-6">
 			<PageHeader
-				eyebrow="L3 · 标准化本体"
-				title={tab === "business" ? "业务本体与对象" : "实体、关系与作用域"}
+				eyebrow="我的资料 · 整理结果"
+				title={tab === "business" ? "业务对象" : "人物、事物与它们的关系"}
 				description={
 					tab === "business"
 						? "业务本体定义客户、项目、合同、人员等业务对象与允许的关系；Owner 手工维护的实体带 manual 证据，重建时保留。"
@@ -249,7 +249,7 @@ function OntologyScreen() {
 							<label className="glass-row flex flex-1 items-center gap-2 rounded-lg px-3 py-2">
 								<Search className="text-muted-foreground size-3.5" />
 								<input
-									className="w-full bg-transparent text-[12px] outline-none"
+									className="focus-visible:ring-ring/35 w-full rounded-md bg-transparent text-[12px] outline-none focus-visible:ring-2"
 									placeholder="按名称或别名搜索"
 									value={query}
 									onChange={(event) => setQuery(event.target.value)}
@@ -305,7 +305,7 @@ function OntologyScreen() {
 							<ScreenEmpty
 								icon={<Network />}
 								title="没有匹配的实体"
-								description="先接入来源并同步，或扫描本机能力后重建本体。"
+								description="先加入来源并同步，或检查本机能力后重新整理。"
 							/>
 						) : (
 							<div className="overflow-x-auto">

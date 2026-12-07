@@ -1,19 +1,38 @@
 import { trpcServer } from "@hono/trpc-server";
 import { Hono } from "hono";
-import { cors } from "hono/cors";
 import { bodyLimit } from "hono/body-limit";
+import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
-import type { AuthProxy } from "./auth/proxy";
 import type { OwnerAuthService } from "./auth/owner";
+import type { AuthProxy } from "./auth/proxy";
 import { AuthError, type AuthSession } from "./auth/session";
 import type { SecretStore } from "./broker/secret-store";
-import { type DbHandle, probeDatabase } from "./db/client";
 import { DAEMON_VERSION } from "./daemon-env";
+import { type DbHandle, probeDatabase } from "./db/client";
 import { createMcpGateway, type McpGateway } from "./mcp/gateway";
 import { appRouter } from "./routers";
 import { createScanService, type ScanService } from "./scanner/service";
 import { createServices, type Services } from "./services";
+import {
+	PERSONAL_TOKEN_PREFIX,
+	type PersonalTokenScope,
+} from "./services/personal-token-service";
+
+const SCOPE_RANK: Record<PersonalTokenScope, number> = {
+	read: 0,
+	write: 1,
+	govern: 2,
+};
+
+/** Management/distribution mutations need govern; other writes need write. */
+const GOVERN_PROCEDURE =
+	/^(owner\.|grants\.|leases\.issue|scan\.(import|onboard)|capabilities\.(register|evaluate|deprecate|activate)|packs\.(activate|revoke)|sources\.(pause|resume|createLocal|createCookie|sync)|agents\.(register|issueKey|pause|resume)|.*\.revoke)/;
+
+function requiredScope(method: string, procedure: string): PersonalTokenScope {
+	if (method === "GET") return "read";
+	return GOVERN_PROCEDURE.test(procedure) ? "govern" : "write";
+}
 
 export interface AppDependencies extends Pick<DbHandle, "db" | "sqlite"> {
 	secrets?: SecretStore;
@@ -71,7 +90,8 @@ export function createApp(deps: AppDependencies): Hono<{
 		const host = c.req.header("host");
 		if (
 			(hostname !== "127.0.0.1" && hostname !== "localhost") ||
-			(host !== undefined && !/^(127\.0\.0\.1|localhost)(?::\d{1,5})?$/.test(host))
+			(host !== undefined &&
+				!/^(127\.0\.0\.1|localhost)(?::\d{1,5})?$/.test(host))
 		) {
 			return c.json({ error: "Untrusted host" }, 403);
 		}
@@ -138,6 +158,47 @@ export function createApp(deps: AppDependencies): Hono<{
 			);
 		}
 		let session: AuthSession | null;
+		const authorization = c.req.header("authorization");
+		const procedure = new URL(c.req.url).pathname.slice("/trpc/".length);
+		if (authorization?.includes(PERSONAL_TOKEN_PREFIX)) {
+			let tokenSession: { session: AuthSession; scopes: PersonalTokenScope[] };
+			try {
+				tokenSession = ownerAuth.resolveTokenSession(authorization);
+			} catch (error) {
+				const ownerRequired =
+					error instanceof AuthError && error.code === "OWNER_REQUIRED";
+				return c.json(
+					{
+						error: {
+							message: ownerRequired
+								? "Owner binding required"
+								: "Invalid or expired personal token",
+							data: { code: ownerRequired ? "OWNER_REQUIRED" : "UNAUTHORIZED" },
+						},
+					},
+					ownerRequired ? 403 : 401,
+				);
+			}
+			const required = requiredScope(c.req.method, procedure);
+			const rank = Math.max(
+				...tokenSession.scopes.map((scope) => SCOPE_RANK[scope]),
+			);
+			if (rank < SCOPE_RANK[required]) {
+				return c.json(
+					{
+						error: {
+							message: `personal token lacks the ${required} scope`,
+							data: { code: "FORBIDDEN" },
+						},
+					},
+					403,
+				);
+			}
+			session = tokenSession.session;
+			c.set("authSession", session);
+			await next();
+			return;
+		}
 		try {
 			session = await ownerAuth.resolveSession(c.req.raw.headers);
 		} catch (error) {
@@ -149,7 +210,9 @@ export function createApp(deps: AppDependencies): Hono<{
 						message: unavailable
 							? "Authentication unavailable"
 							: "Authentication required",
-						data: { code: unavailable ? "INTERNAL_SERVER_ERROR" : "UNAUTHORIZED" },
+						data: {
+							code: unavailable ? "INTERNAL_SERVER_ERROR" : "UNAUTHORIZED",
+						},
 					},
 				},
 				unavailable ? 503 : 401,
@@ -157,15 +220,20 @@ export function createApp(deps: AppDependencies): Hono<{
 		}
 		if (!session) {
 			return c.json(
-				{ error: { message: "Authentication required", data: { code: "UNAUTHORIZED" } } },
+				{
+					error: {
+						message: "Authentication required",
+						data: { code: "UNAUTHORIZED" },
+					},
+				},
 				401,
 			);
 		}
 		c.set("authSession", session);
-		const procedure = new URL(c.req.url).pathname
-			.slice("/trpc/".length)
-			.split("?")[0] ?? "";
-		if (!PRE_BIND_PROCEDURES.has(procedure) && !ownerAuth.status(session).isOwner) {
+		if (
+			!PRE_BIND_PROCEDURES.has(procedure) &&
+			!ownerAuth.status(session).isOwner
+		) {
 			return c.json(
 				{ error: { message: "Owner required", data: { code: "FORBIDDEN" } } },
 				403,

@@ -1,0 +1,1 @@
+ALTER TABLE `context_packs` ADD `source_refs_json` text DEFAULT '[]' NOT NULL;

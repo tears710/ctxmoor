@@ -374,3 +374,73 @@ describe("scan service", () => {
 		expect(view?.run?.agentsFound).toBe(1);
 	});
 });
+
+describe("memory and knowledge manifests", () => {
+	test("qoder CN root yields user/project memory and knowledge inventories", async () => {
+		const output = await qoderAdapter.scan({
+			homeDir: fixturePath("qoder-cn"),
+			fs: reader,
+		});
+		expect(output.errors).toEqual([]);
+		const memory = output.candidates.filter((item) => item.kind === "memory");
+		const knowledge = output.candidates.filter(
+			(item) => item.kind === "knowledge",
+		);
+		expect(memory.map((item) => item.name)).toEqual([
+			"user-memory",
+			"project-memory:-tmp-proj",
+		]);
+		expect(knowledge.map((item) => item.name)).toEqual(["qoder-knowledge"]);
+
+		const user = memory[0];
+		expect(user?.detail).toMatchObject({
+			scope: "user",
+			entryCount: 2,
+			contentIngested: false,
+		});
+		if (!user) throw new Error("user-memory candidate missing");
+		const entries = (
+			user.detail as {
+				entries: Array<{ path: string; bytes: number; hash: string }>;
+			}
+		).entries;
+		expect(
+			entries.every(
+				(entry) => /^[0-9a-f]{64}$/.test(entry.hash) && entry.bytes > 0,
+			),
+		).toBe(true);
+		expect(serialize(output)).not.toContain("prefers concise answers");
+
+		expect(memory[1]?.detail).toMatchObject({
+			scope: "project",
+			entryCount: 1,
+		});
+		expect(knowledge[0]?.detail).toMatchObject({ entryCount: 1 });
+	});
+
+	test("claude global CLAUDE.md and project memory are inventoried", async () => {
+		const output = await claudeCodeAdapter.scan({
+			homeDir: fixturePath("claude_code-memory"),
+			fs: reader,
+		});
+		const memory = output.candidates.filter((item) => item.kind === "memory");
+		expect(memory.map((item) => item.name)).toEqual([
+			"user-memory",
+			"project-memory:-tmp-proj",
+		]);
+		expect(memory[0]?.configPath).toEndWith(".claude/CLAUDE.md");
+	});
+
+	test("codex AGENTS.md and memories dir are inventoried", async () => {
+		const output = await codexAdapter.scan({
+			homeDir: fixturePath("codex-memory"),
+			fs: reader,
+		});
+		const memory = output.candidates.filter((item) => item.kind === "memory");
+		expect(memory.map((item) => item.name)).toEqual([
+			"agents-md",
+			"user-memory",
+		]);
+		expect(output.candidates.some((item) => item.kind === "agent")).toBe(true);
+	});
+});

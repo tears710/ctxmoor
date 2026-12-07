@@ -16,7 +16,7 @@ import {
 import { Panel, ScopeChip, ScreenEmpty } from "@/features/context/ui";
 
 const inputClass =
-	"glass-row rounded-lg px-3 py-2 text-[12px] bg-transparent outline-none";
+	"glass-row rounded-lg px-3 py-2 text-[12px] bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-ring/35 rounded-md";
 
 function splitList(value: string): string[] {
 	return value

@@ -129,8 +129,8 @@ function IdentityScreen() {
 		<div className="space-y-5">
 			<PageHeader
 				tone="violet"
-				eyebrow="L4 · 身份归一 · 只读派生"
-				title="身份归一"
+				eyebrow="我的资料 · 重复项合并"
+				title="重复项合并"
 				description="微信张三 = 钉钉张三 = CRM 张三。按实体名、别名与来源数量派生归一候选；合并建议只读展示，不自动改写 L1。"
 				actions={
 					<Button
@@ -154,13 +154,13 @@ function IdentityScreen() {
 					<ScreenEmpty
 						icon={<Users />}
 						title="图谱里还没有可归一的实体"
-						description="接入来源并同步后，本体服务会抽取人物与组织。先到「来源纳管」接入一个目录。"
+						description="加入来源并同步后，系统会整理出人物与组织。先到「资料来源」加一个目录。"
 					/>
 				</Panel>
 			) : (
 				<>
 					<div className="grid gap-3 sm:grid-cols-4">
-						<StatCard label="实体" value={formatNumber(stats?.entities ?? 0)} hint="来自本体服务" />
+						<StatCard label="实体" value={formatNumber(stats?.entities ?? 0)} hint="来自整理结果" />
 						<StatCard label="关系" value={formatNumber(stats?.relations ?? 0)} hint="解析出的实体关系" />
 						<StatCard label="归一候选" value={candidates.length} unit="组" hint="多来源或带别名" />
 						<StatCard label="已扫文档" value={formatNumber(stats?.documentsScanned ?? 0)} hint="只读元数据" />

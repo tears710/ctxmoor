@@ -19,13 +19,16 @@ import {
 	type AgentSnippet,
 	fetchAgentSnippet,
 	fetchAgents,
+	fetchSources,
 	isAgentKind,
 	issueAgentKey,
 	pauseAgent,
 	registerAgent,
 	resumeAgent,
+	type SourceDto,
 	startDaemonScan,
 } from "@/features/context/daemon-client";
+import { Modal } from "@/features/context/dialog";
 import { shortTime } from "@/features/context/mock-data";
 import { useSnapshot } from "@/features/context/mock-state";
 import {
@@ -40,6 +43,9 @@ import {
 
 export const Route = createFileRoute("/context/agents")({
 	component: AgentsScreen,
+	validateSearch: (search: Record<string, unknown>): { agent?: string } => ({
+		agent: typeof search.agent === "string" ? search.agent : undefined,
+	}),
 });
 
 const KIND_TEXT: Record<string, string> = {
@@ -64,7 +70,7 @@ const LOGO_STYLE: Record<string, string> = {
 };
 
 const SCOPE_DOMAIN: Record<string, string> = {
-	pack: "场景包",
+	pack: "任务包",
 	mcp: "MCP",
 	skill: "Skill",
 	entity: "实体",
@@ -74,7 +80,7 @@ const SCOPE_DOMAIN: Record<string, string> = {
 const GATEWAY_TOOLS = [
 	{
 		name: "capability.search",
-		description: "在已纳管能力中检索，默认只返回元数据。",
+		description: "在已加入的能力里搜索，默认只返回名称等说明信息。",
 		grade: "读",
 	},
 	{
@@ -84,7 +90,7 @@ const GATEWAY_TOOLS = [
 	},
 	{
 		name: "context.pack",
-		description: "生成任务级上下文包：scope 交集 + 短期租约。",
+		description: "为一件事生成任务包：共同允许的范围 + 限时临时授权。",
 		grade: "读 + pack",
 	},
 	{
@@ -164,6 +170,22 @@ function AgentsScreen() {
 	const [masked, setMasked] = useState<AgentSnippet | null>(null);
 	const [copied, setCopied] = useState(false);
 	const [keyPicker, setKeyPicker] = useState(false);
+	const [confirmPauseAll, setConfirmPauseAll] = useState(false);
+	const { agent: searchAgent } = Route.useSearch();
+	const viewAgentId = searchAgent ?? "";
+	const setViewAgentId = (value: string) =>
+		void navigate({
+			to: "/context/agents",
+			search: { agent: value },
+			replace: true,
+		});
+	const [viewSources, setViewSources] = useState<SourceDto[]>([]);
+
+	useEffect(() => {
+		fetchSources()
+			.then(setViewSources)
+			.catch(() => setViewSources([]));
+	}, []);
 
 	const firstAgentId = snapshot?.agents[0]?.id;
 
@@ -405,8 +427,8 @@ function AgentsScreen() {
 	const issuedPanel = issued ? (
 		<Panel
 			kicker="Connect · 一次性"
-			title="新签发的 Agent Key（仅显示一次）"
-			description="关闭后无法再次读取，只能重新签发。写入 Agent 配置前请自行确认内容。"
+			title="新生成的助手密钥（仅显示一次）"
+			description="关闭后就看不到了，只能重新生成。写进助手配置前自己再核对一遍。"
 			badge={<StatusPill tone="attention">未保存</StatusPill>}
 			action={
 				<Button
@@ -437,8 +459,8 @@ function AgentsScreen() {
 		keyPicker && snapshot.agents.length > 0 ? (
 			<Panel
 				kicker="API keys"
-				title="选择要签发 Key 的 Agent"
-				description="每个 Agent 一个独立 Key；新 Key 会立即使旧 Key 失效。"
+				title="选择要生成密钥的助手"
+				description="每个助手一把独立密钥；生成新密钥后旧的立即失效。"
 				badge={<StatusPill tone="violet">待签发</StatusPill>}
 			>
 				<ul className="divide-border/50 divide-y">
@@ -470,16 +492,16 @@ function AgentsScreen() {
 	return (
 		<div className="space-y-6">
 			<PageHeader
-				eyebrow="L1 · 可插拔消费端"
-				title="Agent 接入"
-				description="发现本机 Skills、MCP 与凭据句柄，统一注册后按 Agent 收窄。换模型，不换上下文与授权关系。"
+				eyebrow="AI 助手"
+				title="助手与密钥"
+				description="列出本机的技能、工具服务和凭据代号，统一登记后按助手逐个收紧允许范围。"
 				actions={
 					<>
 						<Button
 							variant="destructive"
 							size="sm"
 							disabled={activeCount === 0 || pausingAll}
-							onClick={() => void pauseAll()}
+							onClick={() => setConfirmPauseAll(true)}
 						>
 							<Pause className="size-3.5" />
 							{pausingAll ? "暂停中…" : "全部暂停"}
@@ -511,8 +533,8 @@ function AgentsScreen() {
 			{snapshot.agents.length === 0 ? (
 				<ScreenEmpty
 					icon={<Server />}
-					title="还没有接入 Agent"
-					description="扫描本机配置后，在下方「本机发现与授权差异」里选择要接入的 Agent；扫描只读配置，不读取任何密钥。"
+					title="还没有加入助手"
+					description="检查本机配置后，在下方「本机发现与授权差异」里勾选要接入的助手。只读配置，不读密钥。"
 					action={
 						<Button size="sm" onClick={runScan} disabled={scanning}>
 							<RefreshCw className="size-3.5" />
@@ -554,7 +576,7 @@ function AgentsScreen() {
 								<div className="grid grid-cols-3 gap-2">
 									{[
 										["今日调用", formatNumber(callsToday(agent.id))],
-										["场景包", formatNumber(packsFor(agent.id))],
+										["任务包", formatNumber(packsFor(agent.id))],
 										["p95", "—"],
 									].map(([label, value]) => (
 										<div
@@ -625,7 +647,7 @@ function AgentsScreen() {
 			<Panel
 				kicker="Local discovery"
 				title="本机发现与授权差异"
-				description="只读配置与元数据；不把密钥明文交给模型，也不直接覆盖 Agent 配置。"
+				description="只读配置和说明信息；密钥明文不给模型，也不覆盖助手自己的配置。"
 				badge={
 					<StatusPill tone={pendingCount > 0 ? "attention" : "healthy"}>
 						{pendingCount > 0 ? `${pendingCount} 项待接入` : "已全部接入"}
@@ -678,7 +700,7 @@ function AgentsScreen() {
 										</td>
 										<td className="py-2 pr-2">
 											<StatusPill tone={registered ? "healthy" : "attention"}>
-												{registered ? "已纳管" : "待接入"}
+												{registered ? "已加入" : "待加入"}
 											</StatusPill>
 										</td>
 										<td className="py-2 text-right">
@@ -737,8 +759,8 @@ function AgentsScreen() {
 
 			<Panel
 				kicker="API keys"
-				title="最小权限凭据"
-				description="每个 Agent 一个 Key；Key 只存哈希，明文仅在签发时显示一次。"
+				title="助手密钥"
+				description="每个助手一把密钥；服务器只存指纹，明文只在生成时显示一次。"
 				badge={
 					<StatusPill tone={keyedCount > 0 ? "healthy" : "neutral"}>
 						{keyedCount} 个已签发
@@ -824,11 +846,110 @@ function AgentsScreen() {
 				</div>
 			</Panel>
 
+			<Panel
+				kicker="Agent view"
+				title="助手视角 · 已加入的资产"
+				description="这个助手实际被允许用的技能、工具、凭据和记忆/知识来源，以及它在哪些任务包里、有几条生效的临时授权。"
+				action={
+					<select
+						aria-label="选择要查看的 Agent"
+						className="border-border bg-background focus-visible:ring-ring/35 rounded-md border px-2 py-1 text-[11px] outline-none focus-visible:ring-2"
+						value={viewAgentId || snapshot.agents[0]?.id || ""}
+						onChange={(event) => setViewAgentId(event.target.value)}
+					>
+						{snapshot.agents.map((agent) => (
+							<option key={agent.id} value={agent.id}>
+								{agent.name}
+							</option>
+						))}
+					</select>
+				}
+			>
+				{(() => {
+					const agentId = viewAgentId || snapshot.agents[0]?.id || "";
+					const grants = snapshot.grants.filter(
+						(grant) =>
+							grant.agentId === agentId &&
+							grant.status === "active" &&
+							grant.mode !== "deny",
+					);
+					const nameOf = (type: string, id: string): string => {
+						if (type === "skill") {
+							return snapshot.skills.find((item) => item.id === id)?.name ?? id;
+						}
+						if (type === "mcp") {
+							return (
+								snapshot.mcpServers.find((item) => item.id === id)?.name ?? id
+							);
+						}
+						if (type === "source") {
+							return viewSources.find((item) => item.id === id)?.name ?? id;
+						}
+						return (
+							snapshot.credentials.find((item) => item.id === id)?.provider ??
+							id
+						);
+					};
+					const grantIds = new Set(grants.map((grant) => grant.id));
+					const packs = snapshot.packs.filter((pack) =>
+						pack.grantIds.some((id) => grantIds.has(id)),
+					);
+					const leases = snapshot.leases.filter(
+						(lease) => lease.agentId === agentId && lease.status === "active",
+					);
+					if (grants.length === 0) {
+						return (
+							<p className="text-muted-foreground text-[12px]">
+								该 Agent
+								还没有生效授权；到能力页或记忆与知识页授权后这里会列出可用资产。
+							</p>
+						);
+					}
+					return (
+						<div className="space-y-2">
+							{grants.map((grant) => (
+								<div
+									key={grant.id}
+									className="border-border/70 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2"
+								>
+									<StatusPill tone="violet">
+										{grant.capabilityType === "skill"
+											? "Skill"
+											: grant.capabilityType === "mcp"
+												? "MCP"
+												: grant.capabilityType === "source"
+													? "记忆/知识"
+													: "凭据"}
+									</StatusPill>
+									<span className="text-[12.5px] font-medium">
+										{nameOf(grant.capabilityType, grant.capabilityId)}
+									</span>
+									<span className="text-muted-foreground text-[11px]">
+										{grant.mode}
+									</span>
+									<span className="flex flex-wrap gap-1">
+										{grant.scopes.map((scope) => (
+											<ScopeChip key={scope} muted>
+												{scope}
+											</ScopeChip>
+										))}
+									</span>
+								</div>
+							))}
+							<div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 border-t pt-2 text-[11px]">
+								<span>参与任务包 {packs.length} 个</span>
+								<span>生效临时授权 {leases.length} 条</span>
+							</div>
+						</div>
+					);
+				})()}
+			</Panel>
+
 			<div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
 				<Panel
 					kicker="MCP tools"
 					title="可用工具"
-					description="除此之外的调用一律拒绝；工具入参在网关侧二次校验。"
+					description="清单之外的调用一律拒绝；参数在服务端再校验一次。"
 					badge={<StatusPill tone="violet">9 个已暴露</StatusPill>}
 				>
 					<div className="grid gap-2 sm:grid-cols-2">
@@ -853,7 +974,7 @@ function AgentsScreen() {
 				<Panel
 					kicker="Connect"
 					title="MCP 接入片段"
-					description="默认连本机 daemon；私有域部署时把地址换成你的域名。"
+					description="默认连本机服务；部署到自有域名时把地址换掉。"
 					badge={
 						<span className="text-muted-foreground inline-flex items-center gap-1 text-[10.5px]">
 							<ShieldCheck className="size-3" />
@@ -880,7 +1001,7 @@ function AgentsScreen() {
 					<div className="text-muted-foreground mt-3 flex items-center gap-1.5 text-[11px]">
 						<Terminal className="size-3.5" />
 						网关校验 Agent Key
-						后，再按场景包租约校验能力与动作等级；拒绝原因会连同 traceId
+						后，再按任务包临时授权校验能力与动作等级；拒绝原因会连同 traceId
 						写入审计。
 					</div>
 				</Panel>
@@ -889,6 +1010,40 @@ function AgentsScreen() {
 			{actionError ? (
 				<p className="text-destructive text-sm">{actionError}</p>
 			) : null}
+
+			<Modal
+				open={confirmPauseAll}
+				onClose={() => setConfirmPauseAll(false)}
+				title="暂停全部 Agent"
+				description={`将暂停 ${activeCount} 个在线助手；它们的临时授权和调用立即被拒绝，可随时逐个恢复。`}
+				footer={
+					<>
+						<Button
+							variant="outline"
+							size="sm"
+							onClick={() => setConfirmPauseAll(false)}
+							disabled={pausingAll}
+						>
+							取消
+						</Button>
+						<Button
+							variant="destructive"
+							size="sm"
+							disabled={pausingAll}
+							onClick={() => {
+								setConfirmPauseAll(false);
+								void pauseAll();
+							}}
+						>
+							{pausingAll ? "暂停中…" : "确认全部暂停"}
+						</Button>
+					</>
+				}
+			>
+				<p className="text-muted-foreground text-[11.5px]">
+					暂停不会删除允许设置或密钥；恢复后助手要重新领临时授权。
+				</p>
+			</Modal>
 		</div>
 	);
 }

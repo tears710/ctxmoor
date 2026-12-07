@@ -10,8 +10,18 @@ import {
 import { createFileSecretStore } from "../src/broker/secret-store";
 import { type DbHandle, openDatabase } from "../src/db/client";
 import { migrateDatabase } from "../src/db/migrate";
-import { agentClients } from "../src/db/schema";
+import {
+	agentClients,
+	mcpServers,
+	skillPacks,
+	sourceConnections,
+} from "../src/db/schema";
 import { appRouter } from "../src/routers";
+import {
+	registerMcp,
+	registerSkill,
+} from "../src/services/capability-registry";
+import { SourceService } from "../src/services/source-service";
 
 const QODER = "agent_qoder";
 const CLAUDE = "agent_claude";
@@ -315,5 +325,126 @@ describe("authorization routers (integration)", () => {
 		expect(diff.grantId).toBeTruthy();
 		expect(diff.widened).toEqual(["skill:diffable"]);
 		expect(diff.removed).toEqual(["skill:diffable:read"]);
+	});
+});
+
+describe("same-name auto merge", () => {
+	let dir: string;
+	let handle: DbHandle;
+
+	beforeAll(() => {
+		dir = mkdtempSync(join(tmpdir(), "ctxmoor-merge-"));
+		handle = openDatabase(join(dir, "ctxmoor.db"));
+		migrateDatabase(handle.db);
+	});
+
+	afterAll(() => {
+		handle.close();
+		rmSync(dir, { recursive: true, force: true });
+	});
+
+	test("same name and content hash merge provenance into one skill", () => {
+		const first = registerSkill(handle.db, {
+			name: "deal-room",
+			version: "1.0.0",
+			sourcePath: "/claude/skills/deal-room",
+			manifest: { configHash: "a".repeat(64) },
+			compatibleAgents: ["claude_code"],
+		});
+		const merged = registerSkill(handle.db, {
+			name: "deal-room",
+			version: "1.0.0",
+			sourcePath: "/qoder/skills/deal-room",
+			manifest: { configHash: "a".repeat(64) },
+			compatibleAgents: ["qoder"],
+		});
+		expect(merged.id).toBe(first.id);
+		const rows = handle.db.select().from(skillPacks).all();
+		expect(rows.length).toBe(1);
+		const skillRow = rows[0];
+		if (!skillRow) throw new Error("skill row missing");
+		expect(JSON.parse(skillRow.compatibleAgentsJson).sort()).toEqual([
+			"claude_code",
+			"qoder",
+		]);
+		expect(JSON.parse(skillRow.originsJson).length).toBe(2);
+	});
+
+	test("same name with different content stays a conflict", () => {
+		registerSkill(handle.db, {
+			name: "divergent",
+			version: "1.0.0",
+			sourcePath: "/claude/skills/divergent",
+			manifest: { configHash: "b".repeat(64) },
+			compatibleAgents: ["claude_code"],
+		});
+		expect(() =>
+			registerSkill(handle.db, {
+				name: "divergent",
+				version: "1.0.0",
+				sourcePath: "/qoder/skills/divergent",
+				manifest: { configHash: "c".repeat(64) },
+				compatibleAgents: ["qoder"],
+			}),
+		).toThrow("CAPABILITY_EXISTS");
+	});
+
+	test("same name and definition merge MCP provenance", () => {
+		const first = registerMcp(handle.db, {
+			name: "github",
+			version: "scan",
+			transport: "stdio",
+			command: { command: "npx", args: ["-y", "gh-mcp"], envKeys: [] },
+			tools: [],
+			ownerAgentId: null,
+		});
+		const merged = registerMcp(handle.db, {
+			name: "github",
+			version: "scan",
+			transport: "stdio",
+			command: { command: "npx", args: ["-y", "gh-mcp"], envKeys: [] },
+			tools: [],
+			ownerAgentId: null,
+		});
+		expect(merged.id).toBe(first.id);
+		const mcpRows = handle.db.select().from(mcpServers).all();
+		expect(mcpRows.length).toBe(1);
+		const mcpRow = mcpRows[0];
+		if (!mcpRow) throw new Error("mcp row missing");
+		expect(JSON.parse(mcpRow.originsJson).length).toBe(1);
+	});
+
+	test("same root under another client name merges into one source", () => {
+		const sources = new SourceService({ db: handle.db });
+		const config = {
+			root: "/shared/memory",
+			scope: "user" as const,
+			client: "qoder",
+			entryCount: 1,
+			totalBytes: 10,
+			entries: [],
+			contentIngested: false as const,
+		};
+		const first = sources.createManifest({
+			kind: "agent_memory",
+			name: "qoder:user-memory",
+			config,
+			scopes: ["memory:read"],
+		});
+		const merged = sources.createManifest({
+			kind: "agent_memory",
+			name: "claude_code:user-memory",
+			config: { ...config, client: "claude_code" },
+			scopes: ["memory:read"],
+		});
+		expect(merged.id).toBe(first.id);
+		const rows = handle.db.select().from(sourceConnections).all();
+		expect(rows.length).toBe(1);
+		const sourceRow = rows[0];
+		if (!sourceRow) throw new Error("source row missing");
+		expect(JSON.parse(sourceRow.configJson).clients.sort()).toEqual([
+			"claude_code",
+			"qoder",
+		]);
 	});
 });
