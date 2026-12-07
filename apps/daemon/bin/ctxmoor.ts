@@ -34,6 +34,8 @@ Groups:
   entity search | get | neighbors
   ontology rebuild | stats | terms | export
   audit query | replay
+  quality run | list                  memory-pack quality evaluations
+  feedback list | confirm | dispute   agent citation feedback + owner decision
 
 Common flags:
   --scope <s>        repeatable scope tag, e.g. --scope mcp:github:read
@@ -849,6 +851,58 @@ async function run(argv: string[]): Promise<void> {
 				return;
 			}
 			throw new Error("audit expects query | replay");
+		}
+
+		case "quality": {
+			if (action === "run") {
+				print(
+					await client.call("evaluations.run", "POST", {
+						versionId: args.required("version"),
+						baselineVersionId: args.text("baseline") ?? undefined,
+						minClaims: args.number("min-claims"),
+					}),
+					raw,
+				);
+				return;
+			}
+			if (action === "list") {
+				print(
+					await client.call("evaluations.list", "GET", {
+						packId: args.text("pack") ?? undefined,
+						versionId: args.text("version") ?? undefined,
+						limit: args.number("limit"),
+					}),
+					raw,
+				);
+				return;
+			}
+			throw new Error("quality expects run | list");
+		}
+
+		case "feedback": {
+			if (action === "list") {
+				print(
+					await client.call("feedback.list", "GET", {
+						packId: args.text("pack") ?? undefined,
+						claimId: args.text("claim") ?? undefined,
+						status: args.text("status") ?? undefined,
+						limit: args.number("limit"),
+					}),
+					raw,
+				);
+				return;
+			}
+			if (action === "confirm" || action === "dispute") {
+				print(
+					await client.call("feedback.decide", "POST", {
+						id: args.required("id"),
+						decision: action === "confirm" ? "confirmed" : "disputed",
+					}),
+					raw,
+				);
+				return;
+			}
+			throw new Error("feedback expects list | confirm <id> | dispute <id>");
 		}
 
 		default:
