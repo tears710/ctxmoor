@@ -198,8 +198,13 @@ mocked response is not evidence that a loop closed. See
 - Actions execute only after approval. `file.write` is sandboxed with realpath
   escape checks; `webhook.post` is https-only with DNS-rebind and private-IP
   blocking. Ambiguous side effects are recorded as `unknown` and never retried.
-- Every non-`NOT_FOUND` domain error maps to `PRECONDITION_FAILED` (HTTP 412).
-  Read the domain message, not the status code.
+- Error codes are mapped in two places. `DomainError` becomes `NOT_FOUND` for
+  the ten `*_NOT_FOUND` codes, `CONFLICT` for `SOURCE_NAME_EXISTS`, and
+  `PRECONDITION_FAILED` (HTTP 412) otherwise (`apps/daemon/src/errors.ts`).
+  Service-layer `ContextError` has its own table — `BAD_REQUEST`, `CONFLICT`,
+  `FORBIDDEN`, `PRECONDITION_FAILED`, `INTERNAL_SERVER_ERROR`
+  (`apps/daemon/src/routers/errors.ts`). Read the error code and message, not the
+  HTTP status.
 
 Report vulnerabilities privately — see [SECURITY.md](./SECURITY.md).
 
