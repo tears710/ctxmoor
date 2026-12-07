@@ -37,6 +37,7 @@ import type { ContentCipher } from "../services/content-cipher";
 import { ContextError } from "../services/errors";
 import { newId } from "../services/ids";
 import { OntologyService } from "../services/ontology-service";
+import { blockedDerivedSourceIds } from "../services/pack-evaluation";
 import { SourceService } from "../services/source-service";
 import type { AgentPrincipal } from "./auth";
 import {
@@ -334,8 +335,21 @@ export function registerGatewayTools(
 		async ({ leaseToken, sourceId, path, query, limit, maxChars, cursor }) =>
 			runTool(runtime, "load", async (refs) => {
 				const usable = requireLease(runtime, leaseToken, refs);
-				const sources = usable.summary.sources.filter(
+				const allowedSources = usable.summary.sources.filter(
 					(source) => source.allowed,
+				);
+				const blocked = blockedDerivedSourceIds(
+					runtime.db,
+					allowedSources.map((source) => source.sourceId),
+				);
+				if (sourceId && blocked.has(sourceId)) {
+					throw new ContextError(
+						"DENIED",
+						"source is blocked by its quality evaluation",
+					);
+				}
+				const sources = allowedSources.filter(
+					(source) => !blocked.has(source.sourceId),
 				);
 				const source = sourceId
 					? sources.find((item) => item.sourceId === sourceId)
@@ -458,9 +472,16 @@ export function registerGatewayTools(
 			runTool(runtime, "cite", async (refs) => {
 				const usable = requireLease(runtime, leaseToken, refs);
 				const needle = query.toLowerCase();
-				const sources = usable.summary.sources
+				const searchable = usable.summary.sources
 					.filter((source) => source.allowed && source.contentIngested)
 					.filter((source) => !sourceId || source.sourceId === sourceId);
+				const blocked = blockedDerivedSourceIds(
+					runtime.db,
+					searchable.map((source) => source.sourceId),
+				);
+				const sources = searchable.filter(
+					(source) => !blocked.has(source.sourceId),
+				);
 				const service = new SourceService({
 					db: runtime.db,
 					cipher: runtime.cipher,
@@ -557,9 +578,16 @@ export function registerGatewayTools(
 		async ({ leaseToken, question, sourceId }) =>
 			runTool(runtime, "cite", async (refs) => {
 				const usable = requireLease(runtime, leaseToken, refs);
-				const sources = usable.summary.sources
+				const searchable = usable.summary.sources
 					.filter((source) => source.allowed && source.contentIngested)
 					.filter((source) => !sourceId || source.sourceId === sourceId);
+				const blocked = blockedDerivedSourceIds(
+					runtime.db,
+					searchable.map((source) => source.sourceId),
+				);
+				const sources = searchable.filter(
+					(source) => !blocked.has(source.sourceId),
+				);
 				const result = new AnswerabilityService({
 					db: runtime.db,
 					cipher: runtime.cipher,
@@ -617,7 +645,10 @@ export function registerGatewayTools(
 						.map((source) => source.sourceId),
 				);
 				if (sourceId && !allowed.has(sourceId)) {
-					throw new ContextError("DENIED", `source not authorized: ${sourceId}`);
+					throw new ContextError(
+						"DENIED",
+						`source not authorized: ${sourceId}`,
+					);
 				}
 				if (snapshotId) {
 					const snapshot = runtime.db

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
 	evaluatePackVersion,
+	evaluationGate,
 	listPackEvaluations,
 } from "../services/pack-evaluation";
 import { domainProcedure, router } from "../trpc/init";
@@ -33,4 +34,10 @@ export const evaluationsRouter = router({
 	list: domainProcedure
 		.input(listInput)
 		.query(({ ctx, input }) => guard(() => listPackEvaluations(ctx.db, input))),
+
+	gate: domainProcedure
+		.input(z.object({ versionId: z.string().min(1) }))
+		.query(({ ctx, input }) =>
+			guard(() => evaluationGate(ctx.db, input.versionId)),
+		),
 });

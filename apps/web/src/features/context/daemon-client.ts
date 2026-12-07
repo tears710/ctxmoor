@@ -694,6 +694,16 @@ export interface EvaluationMetrics {
 	staleEvidence: number;
 	scopeEscapes: number;
 	tokenEstimate: number;
+	feedback: {
+		reported: number;
+		adopted: number;
+		conflict: number;
+		insufficient: number;
+		confirmed: number;
+		disputed: number;
+		confirmedConflicts: number;
+		confirmedInsufficient: number;
+	};
 	issues: EvaluationIssue[];
 }
 
@@ -725,6 +735,24 @@ export function fetchEvaluations(
 	filter: { packId?: string; versionId?: string; limit?: number } = {},
 ): Promise<EvaluationDto[]> {
 	return trpcRequest("evaluations.list", { method: "GET", input: filter });
+}
+
+export interface EvaluationGate {
+	versionId: string;
+	verdict: EvaluationVerdict | "unverified";
+	allowed: boolean;
+	hardBlocked: boolean;
+	reasons: string[];
+	evaluationId: string | null;
+}
+
+export function fetchEvaluationGate(
+	versionId: string,
+): Promise<EvaluationGate> {
+	return trpcRequest("evaluations.gate", {
+		method: "GET",
+		input: { versionId },
+	});
 }
 
 export interface CitationFeedbackDto {

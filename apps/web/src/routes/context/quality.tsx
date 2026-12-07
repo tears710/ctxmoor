@@ -9,8 +9,10 @@ import {
 	type CitationFeedbackDto,
 	decideCitationFeedback,
 	type EvaluationDto,
+	type EvaluationGate,
 	type EvaluationVerdict,
 	fetchCitationFeedback,
+	fetchEvaluationGate,
 	fetchEvaluations,
 	fetchMemoryPacks,
 	fetchMemoryPackVersions,
@@ -58,6 +60,14 @@ const LOCAL_ZH = {
 	metricStaleEvidence: "失效证据",
 	metricScope: "Scope 越界",
 	metricTokens: "估算 tokens",
+	gateLabel: "分发门禁",
+	gateAllowed: "允许分发",
+	gateBlocked: "禁止分发",
+	gateUnverified: "未验证",
+	metricFeedbackReported: "反馈（自报）",
+	metricFeedbackConfirmed: "反馈已确认",
+	metricFeedbackDisputed: "反馈已质疑",
+	metricConfirmedConflicts: "确认冲突",
 	issuesTitle: "问题切片",
 	noIssues: "没有发现问题切片。",
 	compareTitle: "与基线比较",
@@ -116,6 +126,14 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	metricStaleEvidence: "Stale evidence",
 	metricScope: "Scope escapes",
 	metricTokens: "Estimated tokens",
+	gateLabel: "Distribution gate",
+	gateAllowed: "Allowed",
+	gateBlocked: "Blocked",
+	gateUnverified: "Unverified",
+	metricFeedbackReported: "Feedback (reported)",
+	metricFeedbackConfirmed: "Feedback confirmed",
+	metricFeedbackDisputed: "Feedback disputed",
+	metricConfirmedConflicts: "Confirmed conflicts",
 	issuesTitle: "Issue slices",
 	noIssues: "No issue slices found.",
 	compareTitle: "Compared with baseline",
@@ -176,6 +194,7 @@ function QualityScreen() {
 	const [baselineId, setBaselineId] = useState("");
 	const [minClaims, setMinClaims] = useState("3");
 	const [result, setResult] = useState<EvaluationDto | null>(null);
+	const [gate, setGate] = useState<EvaluationGate | null>(null);
 	const [history, setHistory] = useState<EvaluationDto[]>([]);
 	const [feedback, setFeedback] = useState<CitationFeedbackDto[]>([]);
 	const [busy, setBusy] = useState(false);
@@ -257,7 +276,12 @@ function QualityScreen() {
 				minClaims: Number(minClaims) > 0 ? Number(minClaims) : undefined,
 			});
 			setResult(evaluation);
-			setHistory(await fetchEvaluations({ versionId, limit: 10 }));
+			const [rows, currentGate] = await Promise.all([
+				fetchEvaluations({ versionId, limit: 10 }),
+				fetchEvaluationGate(versionId),
+			]);
+			setHistory(rows);
+			setGate(currentGate);
 		} catch (cause) {
 			setActionError(cause instanceof Error ? cause.message : String(cause));
 		} finally {
@@ -406,6 +430,29 @@ function QualityScreen() {
 						</StatusPill>
 					}
 				>
+					{gate ? (
+						<div className="mb-3 flex flex-wrap items-center gap-2 text-[11.5px]">
+							<span className="text-muted-foreground">{t("gateLabel")}</span>
+							<StatusPill
+								tone={
+									gate.allowed
+										? "healthy"
+										: gate.hardBlocked
+											? "risk"
+											: "attention"
+								}
+							>
+								{gate.allowed
+									? t("gateAllowed")
+									: gate.hardBlocked
+										? t("gateBlocked")
+										: t("gateUnverified")}
+							</StatusPill>
+							<span className="text-muted-foreground">
+								{gate.reasons.join(" · ")}
+							</span>
+						</div>
+					) : null}
 					<div className="grid gap-2 text-[12px] sm:grid-cols-2 xl:grid-cols-4">
 						<Metric
 							label={t("metricClaims")}
@@ -438,6 +485,22 @@ function QualityScreen() {
 						<Metric
 							label={t("metricTokens")}
 							value={result.metrics.tokenEstimate}
+						/>
+						<Metric
+							label={t("metricFeedbackReported")}
+							value={result.metrics.feedback.reported}
+						/>
+						<Metric
+							label={t("metricFeedbackConfirmed")}
+							value={result.metrics.feedback.confirmed}
+						/>
+						<Metric
+							label={t("metricFeedbackDisputed")}
+							value={result.metrics.feedback.disputed}
+						/>
+						<Metric
+							label={t("metricConfirmedConflicts")}
+							value={result.metrics.feedback.confirmedConflicts}
 						/>
 					</div>
 

@@ -10,10 +10,13 @@ import {
 	memoryClaims,
 	memoryPacks,
 	memoryPackVersions,
+	packEvaluations,
 	sourceConnections,
 } from "../src/db/schema";
 import {
+	blockedDerivedSourceIds,
 	evaluatePackVersion,
+	evaluationGate,
 	listPackEvaluations,
 } from "../src/services/pack-evaluation";
 import { SourceService } from "../src/services/source-service";
@@ -348,6 +351,82 @@ describe("pack evaluations", () => {
 				(issue) => issue.kind === "feedback_conflict",
 			),
 		).toBe(true);
+	});
+
+	test("gates distribution on the latest evaluation", async () => {
+		const h = harness();
+		const seeded = await seed(h, { version: 1, claims: 3, evidenceClaims: 3 });
+		expect(evaluationGate(h.db, seeded.versionId)).toMatchObject({
+			verdict: "unverified",
+			allowed: false,
+			hardBlocked: false,
+		});
+
+		evaluatePackVersion(
+			h.db,
+			{ versionId: seeded.versionId, createdBy: "owner" },
+			h.clock.now,
+		);
+		expect(evaluationGate(h.db, seeded.versionId).allowed).toBe(true);
+
+		const derivedId = "src_derived_eval";
+		h.db
+			.insert(sourceConnections)
+			.values({
+				id: derivedId,
+				kind: "derived",
+				name: "pack channel",
+				configJson: "{}",
+				credentialId: null,
+				scopesJson: JSON.stringify(["memory:test"]),
+				status: "active",
+				lastSyncedAt: null,
+				lastError: null,
+				deletedAt: null,
+				createdAt: START,
+				updatedAt: START,
+			})
+			.run();
+		h.db
+			.update(memoryPackVersions)
+			.set({ derivedSourceId: derivedId })
+			.where(eq(memoryPackVersions.id, seeded.versionId))
+			.run();
+		h.db
+			.insert(packEvaluations)
+			.values({
+				id: "eval_blocked",
+				packId: seeded.packId,
+				versionId: seeded.versionId,
+				baselineVersionId: null,
+				verdict: "blocked",
+				metricsJson: "{}",
+				comparisonJson: null,
+				createdBy: "owner",
+				createdAt: START + 10,
+			})
+			.run();
+		expect(evaluationGate(h.db, seeded.versionId).hardBlocked).toBe(true);
+		expect(blockedDerivedSourceIds(h.db, [derivedId]).has(derivedId)).toBe(
+			true,
+		);
+
+		h.db
+			.insert(packEvaluations)
+			.values({
+				id: "eval_pass_later",
+				packId: seeded.packId,
+				versionId: seeded.versionId,
+				baselineVersionId: null,
+				verdict: "pass",
+				metricsJson: "{}",
+				comparisonJson: null,
+				createdBy: "owner",
+				createdAt: START + 20,
+			})
+			.run();
+		expect(evaluationGate(h.db, seeded.versionId).allowed).toBe(true);
+		expect(blockedDerivedSourceIds(h.db, [derivedId]).size).toBe(0);
 	});
 
 	test("rejects baselines from another pack", async () => {

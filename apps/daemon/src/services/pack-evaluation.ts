@@ -375,6 +375,79 @@ export function evaluatePackVersion(
 	};
 }
 
+export interface EvaluationGate {
+	versionId: string;
+	verdict: EvaluationVerdict | "unverified";
+	allowed: boolean;
+	hardBlocked: boolean;
+	reasons: string[];
+	evaluationId: string | null;
+}
+
+function latestEvaluationRow(
+	db: DaemonDatabase,
+	versionId: string,
+): typeof packEvaluations.$inferSelect | undefined {
+	return db
+		.select()
+		.from(packEvaluations)
+		.where(eq(packEvaluations.versionId, versionId))
+		.orderBy(desc(packEvaluations.createdAt))
+		.all()[0];
+}
+
+export function evaluationGate(
+	db: DaemonDatabase,
+	versionId: string,
+): EvaluationGate {
+	const latest = latestEvaluationRow(db, versionId);
+	if (!latest) {
+		return {
+			versionId,
+			verdict: "unverified",
+			allowed: false,
+			hardBlocked: false,
+			reasons: ["no_evaluation"],
+			evaluationId: null,
+		};
+	}
+	const hardBlocked = latest.verdict === "blocked";
+	const allowed = latest.verdict === "pass" || latest.verdict === "warn";
+	return {
+		versionId,
+		verdict: latest.verdict,
+		allowed,
+		hardBlocked,
+		reasons: hardBlocked
+			? ["quality_blocked"]
+			: allowed
+				? []
+				: ["not_verified"],
+		evaluationId: latest.id,
+	};
+}
+
+/** Hard-blocked derived sources must not be read through MCP. */
+export function blockedDerivedSourceIds(
+	db: DaemonDatabase,
+	sourceIds: string[],
+): Set<string> {
+	if (sourceIds.length === 0) return new Set();
+	const versions = db
+		.select()
+		.from(memoryPackVersions)
+		.where(inArray(memoryPackVersions.derivedSourceId, sourceIds))
+		.all();
+	const blocked = new Set<string>();
+	for (const version of versions) {
+		if (!version.derivedSourceId) continue;
+		if (evaluationGate(db, version.id).hardBlocked) {
+			blocked.add(version.derivedSourceId);
+		}
+	}
+	return blocked;
+}
+
 export function listPackEvaluations(
 	db: DaemonDatabase,
 	filter: { packId?: string; versionId?: string; limit?: number } = {},
