@@ -97,6 +97,7 @@ export const zhCN = {
 			rawData: "原始文件",
 			identity: "重复项合并",
 			memory: "词条整理",
+			twins: "数字分身",
 			ontology: "关系与出处",
 			audit: "操作记录",
 			governance: "待我审批",

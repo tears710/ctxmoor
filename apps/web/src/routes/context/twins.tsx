@@ -25,6 +25,7 @@ import {
 	ScreenError,
 	ScreenSkeleton,
 } from "@/features/context/ui";
+import { useLocalize } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/twins")({
 	component: TwinsScreen,
@@ -37,7 +38,81 @@ function splitList(value: string): string[] {
 		.filter(Boolean);
 }
 
+const LOCAL_ZH = {
+	needNamePack: "分身需要名称与任务包。",
+	selectAgent: "先选择一个 Agent 再做解析试运行。",
+	eyebrow: "L4 · 数字分身",
+	title: "场景上下文分发",
+	description:
+		"每个分身是挂在任务包上的一份设定：只能用其中一部分允许项，范围还有上限。实际使用时再和当时的允许设置对照；助手拿到的是限时通行证，不是长期权限。",
+	refresh: "刷新",
+	createTitle: "新建数字分身",
+	createDescription:
+		"只能从任务包已有的允许项里挑选；范围会自动收紧到包的上限，超出就拒绝。",
+	packsAvailable: "{count} 个可用任务包",
+	namePlaceholder: "分身名称，例如 github-reviewer",
+	packPlaceholder: "选择任务包",
+	scopePlaceholder: "scope 上限，逗号分隔（可选）",
+	grantPlaceholder: "grant id 子集，逗号分隔（留空=包内全部）",
+	personaPlaceholder: "人格提示词，例如：只读审查 GitHub issue，不写入。",
+	creating: "创建中…",
+	create: "创建分身",
+	agentPlaceholder: "解析试运行使用的 Agent",
+	emptyTitle: "还没有数字分身",
+	emptyDescription:
+		"先在上方为一个已激活的任务包创建分身；Agent 通过 MCP context.pack 的 twin 参数获取临时授权。",
+	noPack: "无任务包",
+	paused: "已暂停",
+	online: "在线",
+	noPersona: "未设置人格提示词",
+	followPack: "跟随任务包",
+	resolve: "解析试运行",
+	resolveSummary: "{count} 个能力 · 估算 ",
+	resolving: "解析中…",
+	resume: "恢复",
+	pause: "暂停",
+	grantCount: "{count} 个 grant",
+} as const;
+
+const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
+	needNamePack: "A twin needs a name and a task pack.",
+	selectAgent: "Pick an Agent before running a resolve trial.",
+	eyebrow: "L4 · Digital twins",
+	title: "Scenario context dispatch",
+	description:
+		"Each twin is a profile bound to a task pack: it can only use part of the allowed items and its scopes stay capped. At runtime it is checked against the live allow settings; the assistant gets a time-boxed pass, not a permanent grant.",
+	refresh: "Refresh",
+	createTitle: "New digital twin",
+	createDescription:
+		"Pick only from the pack's allowed items; scopes are clamped to the pack ceiling and exceeding it is rejected.",
+	packsAvailable: "{count} packs available",
+	namePlaceholder: "Twin name, e.g. github-reviewer",
+	packPlaceholder: "Choose a task pack",
+	scopePlaceholder: "Scope ceiling, comma separated (optional)",
+	grantPlaceholder: "Grant ID subset, comma separated (empty = all in pack)",
+	personaPlaceholder:
+		"Persona prompt, e.g. review GitHub issues read-only, never write.",
+	creating: "Creating…",
+	create: "Create twin",
+	agentPlaceholder: "Agent for the resolve trial",
+	emptyTitle: "No digital twins yet",
+	emptyDescription:
+		"Create a twin above for an active task pack; agents fetch a temporary grant through the MCP context.pack twin argument.",
+	noPack: "No task pack",
+	paused: "Paused",
+	online: "Online",
+	noPersona: "No persona prompt",
+	followPack: "Follows the task pack",
+	resolve: "Resolve trial",
+	resolveSummary: "{count} capabilities · estimated ",
+	resolving: "Resolving…",
+	resume: "Resume",
+	pause: "Pause",
+	grantCount: "{count} grants",
+};
+
 function TwinsScreen() {
+	const t = useLocalize(LOCAL_ZH, LOCAL_EN);
 	const { snapshot } = useSnapshot();
 	const [twins, setTwins] = useState<TwinDto[] | null>(null);
 	const [agents, setAgents] = useState<AgentDto[]>([]);
@@ -87,7 +162,7 @@ function TwinsScreen() {
 
 	const create = async () => {
 		if (!name.trim() || !packId.trim()) {
-			setActionError("分身需要名称与任务包。");
+			setActionError(t("needNamePack"));
 			return;
 		}
 		const scopes = splitList(scopeText);
@@ -109,7 +184,7 @@ function TwinsScreen() {
 
 	const resolve = async (twin: TwinDto) => {
 		if (!resolveAgent) {
-			setActionError("先选择一个 Agent 再做解析试运行。");
+			setActionError(t("selectAgent"));
 			return;
 		}
 		setBusy(`resolve-${twin.id}`);
@@ -138,9 +213,9 @@ function TwinsScreen() {
 	return (
 		<div className="space-y-6">
 			<PageHeader
-				eyebrow="L4 · 数字分身"
-				title="场景上下文分发"
-				description="每个分身是挂在任务包上的一份设定：只能用其中一部分允许项，范围还有上限。实际使用时再和当时的允许设置对照；助手拿到的是限时通行证，不是长期权限。"
+				eyebrow={t("eyebrow")}
+				title={t("title")}
+				description={t("description")}
 				actions={
 					<Button
 						variant="outline"
@@ -149,25 +224,25 @@ function TwinsScreen() {
 						onClick={() => void load()}
 					>
 						<RefreshCw className="size-3.5" />
-						刷新
+						{t("refresh")}
 					</Button>
 				}
 			/>
 
 			<Panel
 				kicker="Create"
-				title="新建数字分身"
-				description="只能从任务包已有的允许项里挑选；范围会自动收紧到包的上限，超出就拒绝。"
+				title={t("createTitle")}
+				description={t("createDescription")}
 				badge={
 					<StatusPill tone={activePacks.length > 0 ? "violet" : "attention"}>
-						{activePacks.length} 个可用任务包
+						{t("packsAvailable", { count: activePacks.length })}
 					</StatusPill>
 				}
 			>
 				<div className="grid gap-2.5 md:grid-cols-2">
 					<input
 						className="glass-row rounded-lg px-3 py-2 text-[12px]"
-						placeholder="分身名称，例如 github-reviewer"
+						placeholder={t("namePlaceholder")}
 						value={name}
 						onChange={(event) => setName(event.target.value)}
 					/>
@@ -176,7 +251,7 @@ function TwinsScreen() {
 						value={packId}
 						onChange={(event) => setPackId(event.target.value)}
 					>
-						<option value="">选择任务包</option>
+						<option value="">{t("packPlaceholder")}</option>
 						{activePacks.map((pack) => (
 							<option key={pack.id} value={pack.id}>
 								{pack.task} · {pack.id}
@@ -185,19 +260,19 @@ function TwinsScreen() {
 					</select>
 					<input
 						className="glass-row rounded-lg px-3 py-2 font-mono text-[11.5px]"
-						placeholder="scope 上限，逗号分隔（可选）"
+						placeholder={t("scopePlaceholder")}
 						value={scopeText}
 						onChange={(event) => setScopeText(event.target.value)}
 					/>
 					<input
 						className="glass-row rounded-lg px-3 py-2 font-mono text-[11.5px]"
-						placeholder="grant id 子集，逗号分隔（留空=包内全部）"
+						placeholder={t("grantPlaceholder")}
 						value={grantText}
 						onChange={(event) => setGrantText(event.target.value)}
 					/>
 					<textarea
 						className="glass-row h-16 rounded-lg px-3 py-2 text-[12px] md:col-span-2"
-						placeholder="人格提示词，例如：只读审查 GitHub issue，不写入。"
+						placeholder={t("personaPlaceholder")}
 						value={persona}
 						onChange={(event) => setPersona(event.target.value)}
 					/>
@@ -209,14 +284,14 @@ function TwinsScreen() {
 						onClick={() => void create()}
 					>
 						<Sparkles className="size-3.5" />
-						{busy === "create" ? "创建中…" : "创建分身"}
+						{busy === "create" ? t("creating") : t("create")}
 					</Button>
 					<select
 						className="glass-row rounded-lg px-3 py-1.5 text-[11.5px]"
 						value={resolveAgent}
 						onChange={(event) => setResolveAgent(event.target.value)}
 					>
-						<option value="">解析试运行使用的 Agent</option>
+						<option value="">{t("agentPlaceholder")}</option>
 						{agents.map((agent) => (
 							<option key={agent.id} value={agent.id}>
 								{agent.name} · {agent.kind}
@@ -229,8 +304,8 @@ function TwinsScreen() {
 			{list.length === 0 ? (
 				<ScreenEmpty
 					icon={<Bot />}
-					title="还没有数字分身"
-					description="先在上方为一个已激活的任务包创建分身；Agent 通过 MCP context.pack 的 twin 参数获取临时授权。"
+					title={t("emptyTitle")}
+					description={t("emptyDescription")}
 				/>
 			) : (
 				<div className="grid gap-4 md:grid-cols-2">
@@ -245,21 +320,21 @@ function TwinsScreen() {
 											{twin.name}
 										</div>
 										<div className="text-muted-foreground truncate font-mono text-[10.5px]">
-											{twin.packId ?? "无任务包"}
+											{twin.packId ?? t("noPack")}
 										</div>
 									</div>
 									<StatusPill tone={paused ? "neutral" : "healthy"}>
-										{paused ? "已暂停" : "在线"}
+										{paused ? t("paused") : t("online")}
 									</StatusPill>
 								</div>
 
 								<p className="text-muted-foreground mt-2 line-clamp-2 text-[11.5px] leading-relaxed">
-									{twin.persona || "未设置人格提示词"}
+									{twin.persona || t("noPersona")}
 								</p>
 
 								<div className="mt-2 flex flex-wrap gap-1">
 									{twin.scopes.length === 0 ? (
-										<ScopeChip muted>跟随任务包</ScopeChip>
+										<ScopeChip muted>{t("followPack")}</ScopeChip>
 									) : (
 										twin.scopes.map((scope) => (
 											<ScopeChip key={scope} muted>
@@ -272,7 +347,7 @@ function TwinsScreen() {
 								{resolution ? (
 									<div className="glass-row mt-3 space-y-1.5 rounded-xl p-3">
 										<div className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
-											解析试运行
+											{t("resolve")}
 										</div>
 										<div className="flex flex-wrap gap-1">
 											{resolution.scopes.map((scope) => (
@@ -280,7 +355,9 @@ function TwinsScreen() {
 											))}
 										</div>
 										<div className="text-muted-foreground text-[10.5px]">
-											{resolution.capabilities.length} 个能力 · 估算{" "}
+											{t("resolveSummary", {
+												count: resolution.capabilities.length,
+											})}
 											{formatNumber(resolution.estimatedTokens)} /{" "}
 											{formatNumber(resolution.tokenBudget)} tokens
 										</div>
@@ -294,7 +371,9 @@ function TwinsScreen() {
 										disabled={busy !== null || !resolveAgent}
 										onClick={() => void resolve(twin)}
 									>
-										{busy === `resolve-${twin.id}` ? "解析中…" : "解析试运行"}
+										{busy === `resolve-${twin.id}`
+											? t("resolving")
+											: t("resolve")}
 									</Button>
 									<Button
 										variant="ghost"
@@ -311,10 +390,10 @@ function TwinsScreen() {
 										) : (
 											<Pause className="size-3" />
 										)}
-										{paused ? "恢复" : "暂停"}
+										{paused ? t("resume") : t("pause")}
 									</Button>
 									<span className="text-muted-foreground ml-auto text-[10px]">
-										{twin.grantIds.length} 个 grant
+										{t("grantCount", { count: twin.grantIds.length })}
 									</span>
 								</div>
 							</div>

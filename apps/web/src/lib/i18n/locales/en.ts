@@ -92,6 +92,7 @@ export const en: Dictionary = {
 			rawData: "Raw files",
 			identity: "Merge duplicates",
 			memory: "Entry cleanup",
+			twins: "Digital twins",
 			ontology: "Relations & provenance",
 			audit: "Audit log",
 			governance: "Pending approvals",

@@ -183,6 +183,11 @@ const SPACES = [
 				labelKey: "console.items.memory",
 				icon: BookOpen,
 			},
+			{
+				to: "/context/twins",
+				labelKey: "console.items.twins",
+				icon: Sparkles,
+			},
 		],
 	},
 	{
