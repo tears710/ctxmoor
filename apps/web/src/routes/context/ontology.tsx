@@ -23,6 +23,7 @@ import {
 	ScreenSkeleton,
 	StatCard,
 } from "@/features/context/ui";
+import { useI18n, useLocalize } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/ontology")({
 	component: OntologyScreen,
@@ -48,6 +49,118 @@ const TYPE_LABEL: Record<string, string> = {
 	team: "团队",
 };
 
+const TYPE_LABEL_EN: Record<string, string> = {
+	agent: "Agent",
+	skill: "Skill",
+	mcp_server: "MCP Server",
+	document: "Document",
+	source: "Source",
+	person: "Person",
+	organization: "Organization",
+	project: "Project",
+	account: "Account",
+	contact: "Contact",
+	opportunity: "Opportunity",
+	activity: "Activity",
+	contract: "Contract",
+	delivery: "Deliverable",
+	product: "Product",
+	solution: "Solution",
+	team: "Team",
+};
+
+const LOCAL_ZH = {
+	eyebrow: "我的资料 · 整理结果",
+	titleBusiness: "业务对象",
+	titleGraph: "人物、事物与它们的关系",
+	descriptionBusiness:
+		"业务本体定义客户、项目、合同、人员等业务对象与允许的关系；Owner 手工维护的实体带 manual 证据，重建时保留。",
+	descriptionGraph:
+		"由 capability 注册与来源文档确定性构建：实体是行，关系是边，每一行都带证据引用与 scope 标签。不支持 OWL 推理，查询结果可复现。",
+	exporting: "导出中…",
+	export: "导出 JSON-LD",
+	rebuilding: "重建中…",
+	rebuild: "重建本体",
+	statEntities: "实体",
+	statTypes: "{count} 种类型",
+	statRelations: "关系",
+	statRelationsHint: "确定性边，无推理",
+	statBusiness: "业务实体",
+	statBusinessHint: "人工维护 · 词表 {count} 项",
+	statDocs: "已扫描文档",
+	lastBuilt: "最近构建 {time}",
+	notBuilt: "尚未构建",
+	tabGraph: "实体图谱",
+	tabBusiness: "业务本体",
+	queryTitle: "检索与行级作用域",
+	queryDescription:
+		"留空 scope 表示控制面完整视图；填入 scope 后只返回未打标或标签被覆盖的实体。",
+	results: "{count} 条结果",
+	searchPlaceholder: "按名称或别名搜索",
+	allTypes: "全部类型",
+	scopePlaceholder: "scope 过滤，可留空",
+	searching: "检索中…",
+	search: "检索",
+	listTitle: "实体列表",
+	listDescription: "展开可查看属性、作用域标签与证据引用（来源 / 文档 id）。",
+	emptyTitle: "没有匹配的实体",
+	emptyDescription: "先加入来源并同步，或检查本机能力后重新整理。",
+	colName: "名称",
+	colType: "类型",
+	colEvidence: "证据",
+	colUpdated: "更新",
+	noAttributes: "（无属性）",
+	aliases: "别名: {value}",
+	untagged: "未打标",
+} as const;
+
+const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
+	eyebrow: "Assets · Derived graph",
+	titleBusiness: "Business objects",
+	titleGraph: "People, things and their relations",
+	descriptionBusiness:
+		"The business ontology defines customers, projects, contracts and people plus allowed relations. Manually maintained entities carry manual evidence and survive rebuilds.",
+	descriptionGraph:
+		"Built deterministically from capability registrations and source documents: entities are rows, relations are edges, and every row cites evidence and scope tags. No OWL reasoning; queries are reproducible.",
+	exporting: "Exporting…",
+	export: "Export JSON-LD",
+	rebuilding: "Rebuilding…",
+	rebuild: "Rebuild graph",
+	statEntities: "Entities",
+	statTypes: "{count} types",
+	statRelations: "Relations",
+	statRelationsHint: "Deterministic edges, no reasoning",
+	statBusiness: "Business entities",
+	statBusinessHint: "Manual · {count} vocabulary terms",
+	statDocs: "Documents scanned",
+	lastBuilt: "Built at {time}",
+	notBuilt: "Not built yet",
+	tabGraph: "Entity graph",
+	tabBusiness: "Business ontology",
+	queryTitle: "Search and row-level scopes",
+	queryDescription:
+		"An empty scope means the full control-plane view; with a scope, only untagged rows or rows covered by that tag are returned.",
+	results: "{count} rows",
+	searchPlaceholder: "Search name or alias",
+	allTypes: "All types",
+	scopePlaceholder: "Scope filter (optional)",
+	searching: "Searching…",
+	search: "Search",
+	listTitle: "Entities",
+	listDescription:
+		"Expand a row to inspect attributes, scope tags and evidence refs (source / document id).",
+	emptyTitle: "No matching entities",
+	emptyDescription:
+		"Add and sync a source first, or check local capabilities and rebuild.",
+	colName: "Name",
+	colType: "Type",
+	colEvidence: "Evidence",
+	colUpdated: "Updated",
+	noAttributes: "(no attributes)",
+	aliases: "Aliases: {value}",
+	untagged: "Untagged",
+};
+
 function splitScopes(value: string): string[] | undefined {
 	const scopes = value
 		.split(/[,\s]+/)
@@ -57,6 +170,10 @@ function splitScopes(value: string): string[] | undefined {
 }
 
 function OntologyScreen() {
+	const t = useLocalize(LOCAL_ZH, LOCAL_EN);
+	const { locale } = useI18n();
+	const typeLabel = (key: string) =>
+		(locale === "en" ? TYPE_LABEL_EN : TYPE_LABEL)[key] ?? key;
 	const { status: snapshotStatus } = useSnapshot();
 	const [stats, setStats] = useState<OntologyStats | null>(null);
 	const [entities, setEntities] = useState<OntologyEntity[] | null>(null);
@@ -153,12 +270,10 @@ function OntologyScreen() {
 	return (
 		<div className="space-y-6">
 			<PageHeader
-				eyebrow="我的资料 · 整理结果"
-				title={tab === "business" ? "业务对象" : "人物、事物与它们的关系"}
+				eyebrow={t("eyebrow")}
+				title={tab === "business" ? t("titleBusiness") : t("titleGraph")}
 				description={
-					tab === "business"
-						? "业务本体定义客户、项目、合同、人员等业务对象与允许的关系；Owner 手工维护的实体带 manual 证据，重建时保留。"
-						: "由 capability 注册与来源文档确定性构建：实体是行，关系是边，每一行都带证据引用与 scope 标签。不支持 OWL 推理，查询结果可复现。"
+					tab === "business" ? t("descriptionBusiness") : t("descriptionGraph")
 				}
 				actions={
 					<>
@@ -169,7 +284,7 @@ function OntologyScreen() {
 							onClick={() => void download()}
 						>
 							<Download className="size-3.5" />
-							{busy === "export" ? "导出中…" : "导出 JSON-LD"}
+							{busy === "export" ? t("exporting") : t("export")}
 						</Button>
 						<Button
 							size="sm"
@@ -177,7 +292,7 @@ function OntologyScreen() {
 							onClick={() => void rebuild()}
 						>
 							<RefreshCw className="size-3.5" />
-							{busy === "rebuild" ? "重建中…" : "重建本体"}
+							{busy === "rebuild" ? t("rebuilding") : t("rebuild")}
 						</Button>
 					</>
 				}
@@ -185,27 +300,29 @@ function OntologyScreen() {
 
 			<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
 				<StatCard
-					label="实体"
+					label={t("statEntities")}
 					value={formatNumber(stats?.entities ?? 0)}
-					hint={`${byType.length} 种类型`}
+					hint={t("statTypes", { count: byType.length })}
 				/>
 				<StatCard
-					label="关系"
+					label={t("statRelations")}
 					value={formatNumber(stats?.relations ?? 0)}
-					hint="确定性边，无推理"
+					hint={t("statRelationsHint")}
 				/>
 				<StatCard
-					label="业务实体"
+					label={t("statBusiness")}
 					value={formatNumber(stats?.businessEntities ?? 0)}
-					hint={`人工维护 · 词表 ${stats?.terms ?? 0} 项`}
+					hint={t("statBusinessHint", { count: stats?.terms ?? 0 })}
 				/>
 				<StatCard
-					label="已扫描文档"
+					label={t("statDocs")}
 					value={formatNumber(stats?.documentsScanned ?? 0)}
 					hint={
 						stats?.lastBuiltAt
-							? `最近构建 ${new Date(stats.lastBuiltAt).toLocaleTimeString("zh-CN")}`
-							: "尚未构建"
+							? t("lastBuilt", {
+									time: new Date(stats.lastBuiltAt).toLocaleTimeString(),
+								})
+							: t("notBuilt")
 					}
 				/>
 			</div>
@@ -213,8 +330,8 @@ function OntologyScreen() {
 			<div className="border-border bg-muted/40 inline-flex rounded-lg border p-0.5">
 				{(
 					[
-						["graph", "实体图谱"],
-						["business", "业务本体"],
+						["graph", t("tabGraph")],
+						["business", t("tabBusiness")],
 					] as const
 				).map(([value, label]) => (
 					<button
@@ -237,11 +354,11 @@ function OntologyScreen() {
 				<>
 					<Panel
 						kicker="Query"
-						title="检索与行级作用域"
-						description="留空 scope 表示控制面完整视图；填入 scope 后只返回未打标或标签被覆盖的实体。"
+						title={t("queryTitle")}
+						description={t("queryDescription")}
 						badge={
 							<StatusPill tone="violet">
-								{entities?.length ?? 0} 条结果
+								{t("results", { count: entities?.length ?? 0 })}
 							</StatusPill>
 						}
 					>
@@ -250,7 +367,7 @@ function OntologyScreen() {
 								<Search className="text-muted-foreground size-3.5" />
 								<input
 									className="focus-visible:ring-ring/35 w-full rounded-md bg-transparent text-[12px] outline-none focus-visible:ring-2"
-									placeholder="按名称或别名搜索"
+									placeholder={t("searchPlaceholder")}
 									value={query}
 									onChange={(event) => setQuery(event.target.value)}
 									onKeyDown={(event) => {
@@ -265,7 +382,7 @@ function OntologyScreen() {
 								value={type}
 								onChange={(event) => setType(event.target.value)}
 							>
-								<option value="">全部类型</option>
+								<option value="">{t("allTypes")}</option>
 								{Object.entries(TYPE_LABEL).map(([value, label]) => (
 									<option key={value} value={value}>
 										{label}
@@ -274,7 +391,7 @@ function OntologyScreen() {
 							</select>
 							<input
 								className="glass-row rounded-lg px-3 py-2 font-mono text-[11.5px] sm:w-56"
-								placeholder="scope 过滤，可留空"
+								placeholder={t("scopePlaceholder")}
 								value={scopeText}
 								onChange={(event) => setScopeText(event.target.value)}
 							/>
@@ -283,14 +400,14 @@ function OntologyScreen() {
 								disabled={busy !== null}
 								onClick={() => void search()}
 							>
-								{busy === "search" ? "检索中…" : "检索"}
+								{busy === "search" ? t("searching") : t("search")}
 							</Button>
 						</div>
 
 						<div className="mt-3 flex flex-wrap gap-1.5">
 							{byType.map(([entityType, count]) => (
 								<ScopeChip key={entityType} muted>
-									{TYPE_LABEL[entityType] ?? entityType} · {count}
+									{typeLabel(entityType)} · {count}
 								</ScopeChip>
 							))}
 						</div>
@@ -298,25 +415,25 @@ function OntologyScreen() {
 
 					<Panel
 						kicker="Entities"
-						title="实体列表"
-						description="展开可查看属性、作用域标签与证据引用（来源 / 文档 id）。"
+						title={t("listTitle")}
+						description={t("listDescription")}
 					>
 						{!entities || entities.length === 0 ? (
 							<ScreenEmpty
 								icon={<Network />}
-								title="没有匹配的实体"
-								description="先加入来源并同步，或检查本机能力后重新整理。"
+								title={t("emptyTitle")}
+								description={t("emptyDescription")}
 							/>
 						) : (
 							<div className="overflow-x-auto">
 								<table className="w-full border-collapse text-left text-[11.5px]">
 									<thead>
 										<tr className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
-											<th className="pb-2 font-medium">名称</th>
-											<th className="pb-2 font-medium">类型</th>
+											<th className="pb-2 font-medium">{t("colName")}</th>
+											<th className="pb-2 font-medium">{t("colType")}</th>
 											<th className="pb-2 font-medium">Scope</th>
-											<th className="pb-2 font-medium">证据</th>
-											<th className="pb-2 font-medium">更新</th>
+											<th className="pb-2 font-medium">{t("colEvidence")}</th>
+											<th className="pb-2 font-medium">{t("colUpdated")}</th>
 										</tr>
 									</thead>
 									<tbody className="divide-border/50 divide-y">
@@ -330,7 +447,7 @@ function OntologyScreen() {
 														<div className="text-muted-foreground mt-1 space-y-1 font-mono text-[10.5px]">
 															{Object.entries(entity.attributes).length ===
 															0 ? (
-																<span>（无属性）</span>
+																<span>{t("noAttributes")}</span>
 															) : (
 																Object.entries(entity.attributes).map(
 																	([key, value]) => (
@@ -341,19 +458,23 @@ function OntologyScreen() {
 																)
 															)}
 															{entity.aliases.length > 0 ? (
-																<div>别名: {entity.aliases.join(" / ")}</div>
+																<div>
+																	{t("aliases", {
+																		value: entity.aliases.join(" / "),
+																	})}
+																</div>
 															) : null}
 														</div>
 													</details>
 												</td>
 												<td className="py-2 pr-3 whitespace-nowrap">
-													{TYPE_LABEL[entity.type] ?? entity.type}
+													{typeLabel(entity.type)}
 												</td>
 												<td className="py-2 pr-3">
 													<div className="flex flex-wrap gap-1">
 														{entity.scopes.length === 0 ? (
 															<span className="text-muted-foreground">
-																未打标
+																{t("untagged")}
 															</span>
 														) : (
 															entity.scopes.map((scope) => (
