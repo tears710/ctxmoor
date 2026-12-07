@@ -16,7 +16,7 @@ import Header from "@/components/header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { identifyAnalyticsUser } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
-import { useI18n } from "@/lib/i18n";
+import { translateCurrent, useI18n } from "@/lib/i18n";
 import type { trpc } from "@/utils/trpc";
 
 import "../index.css";
@@ -31,12 +31,11 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 	head: () => ({
 		meta: [
 			{
-				title: "ctxmoor · 可信上下文控制台",
+				title: translateCurrent("app.title"),
 			},
 			{
 				name: "description",
-				content:
-					"ctxmoor 把 Agent、Skill、MCP 与本地来源收敛成带证据与作用域的业务本体，并按场景分发给数字分身。",
+				content: translateCurrent("app.description"),
 			},
 		],
 		links: [

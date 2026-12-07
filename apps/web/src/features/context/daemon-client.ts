@@ -1,4 +1,5 @@
 import { isTauri } from "@/lib/desktop";
+import { translateCurrent } from "@/lib/i18n";
 import type { ContextSnapshot } from "./mock-data";
 
 /**
@@ -44,7 +45,7 @@ export function readRemoteConfig(): RemoteDaemonConfig | null {
 export function saveRemoteConfig(config: RemoteDaemonConfig): void {
 	const url = new URL(config.url);
 	if (!remoteUrlAllowed(url)) {
-		throw new Error("远程地址必须使用 https（本机回环调试可用 http）");
+		throw new Error(translateCurrent("daemon.httpsRequired"));
 	}
 	window.localStorage.setItem(
 		REMOTE_STORAGE_KEY,
@@ -121,7 +122,10 @@ export function isAgentKind(value: unknown): value is AgentKind {
 
 function describeError(body: TrpcEnvelope<unknown> | null, status: number) {
 	const detail = body?.error?.data?.code ?? body?.error?.message ?? "";
-	return `daemon 请求失败（HTTP ${status}）${detail ? ` · ${detail}` : ""}`;
+	return translateCurrent("daemon.requestFailed", {
+		status,
+		detail: detail ? ` · ${detail}` : "",
+	});
 }
 
 async function trpcRequest<T>(
@@ -151,7 +155,7 @@ async function trpcRequest<T>(
 		});
 	} catch {
 		throw new Error(
-			`无法连接本地 daemon（${daemonUrl()}），请确认 \`bun run daemon:dev\` 已启动。`,
+			translateCurrent("daemon.unreachable", { url: daemonUrl() }),
 		);
 	}
 	const body = (await response
@@ -159,21 +163,21 @@ async function trpcRequest<T>(
 		.catch(() => null)) as TrpcEnvelope<T> | null;
 	if (response.status === 401) {
 		if (remote) {
-			throw new Error("远程令牌无效或已过期，请到「令牌管理」重新创建。");
+			throw new Error(translateCurrent("daemon.remoteTokenInvalid"));
 		}
 		if (typeof window !== "undefined") {
 			window.location.assign(
 				`/login?next=${encodeURIComponent(window.location.pathname)}`,
 			);
 		}
-		throw new Error("控制台会话已失效，请重新登录。");
+		throw new Error(translateCurrent("daemon.sessionExpired"));
 	}
 	if (response.status === 403) {
 		const detail = body?.error?.message ?? "";
 		throw new Error(
 			detail.includes("scope")
-				? `令牌作用域不足（${detail}）。到个人中心 → 令牌管理创建治理作用域令牌后重试。`
-				: "需要先完成本机 Owner 确认；若使用令牌，请确认其具备治理作用域。",
+				? translateCurrent("daemon.scopeInsufficient", { detail })
+				: translateCurrent("daemon.ownerRequired"),
 		);
 	}
 	if (!body || body.error || !body.result) {

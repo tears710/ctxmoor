@@ -14,6 +14,7 @@ import { toast } from "sonner";
 
 import { useAppActivity } from "@/lib/app-activity";
 import { isTauri } from "@/lib/desktop";
+import { useLocalize } from "@/lib/i18n";
 import {
 	jitteredDelay,
 	nextCheckDelay,
@@ -21,6 +22,61 @@ import {
 	UPDATER_TIMING,
 } from "@/lib/updater/schedule";
 import { addSkippedVersion, isVersionSkipped } from "@/lib/updater/skip-store";
+
+const LOCAL_ZH = {
+	installFailed: "更新安装失败，请稍后重试",
+	blockerActive: "{count} 个 AI 回复正在生成",
+	blockerWrites: "{count} 个写入尚未完成",
+	blockerJoin: "，",
+	downloadingTitle: "正在后台下载 {version}",
+	downloadingDesc: "下载完成后可一键安装并重启。",
+	readyTitle: "更新已就绪 {version}",
+	readyDesc: "包含稳定性与体验改进。",
+	installingTitle: "正在安装更新",
+	installingDesc: "应用即将重启，请稍候。",
+	errorTitle: "更新下载失败 {version}",
+	errorDesc: "网络异常或校验未通过，可重试下载。",
+	later: "稍后",
+	retryDownload: "重试下载",
+	laterUpdate: "稍后更新",
+	updateAnyway: "仍然更新",
+	skipVersion: "跳过此版本",
+	installRestart: "安装并重启",
+	progressAria: "更新下载进度",
+	downloadedBytes: "已下载 {size}",
+	downloadedPercent: "已下载 {percent}%",
+	blockedNote: "有工作正在进行：{blockers}。更新会重启应用并中断这些工作。",
+	installingNote: "正在安装，应用即将自动重启…",
+} as const;
+
+const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
+	installFailed: "Update installation failed; please try again later",
+	blockerActive: "{count} AI replies are being generated",
+	blockerWrites: "{count} writes are still in progress",
+	blockerJoin: ", ",
+	downloadingTitle: "Downloading in the background {version}",
+	downloadingDesc:
+		"Install and restart in one click when the download finishes.",
+	readyTitle: "Update ready {version}",
+	readyDesc: "Includes stability and experience improvements.",
+	installingTitle: "Installing update",
+	installingDesc: "The app will restart shortly.",
+	errorTitle: "Update download failed {version}",
+	errorDesc:
+		"Network error or verification failed; you can retry the download.",
+	later: "Later",
+	retryDownload: "Retry download",
+	laterUpdate: "Remind me later",
+	updateAnyway: "Update anyway",
+	skipVersion: "Skip this version",
+	installRestart: "Install & restart",
+	progressAria: "Update download progress",
+	downloadedBytes: "Downloaded {size}",
+	downloadedPercent: "Downloaded {percent}%",
+	blockedNote:
+		"Work in progress: {blockers}. Updating restarts the app and interrupts it.",
+	installingNote: "Installing; the app will restart automatically…",
+};
 
 const SNOOZE_MS = 30 * 60_000;
 
@@ -56,6 +112,7 @@ function formatBytes(bytes: number): string {
 }
 
 export function AppUpdater() {
+	const t = useLocalize(LOCAL_ZH, LOCAL_EN);
 	const [phase, setPhase] = useState<Phase>({ name: "idle" });
 	const [snoozedUntil, setSnoozedUntil] = useState(0);
 	const [confirmingBlocked, setConfirmingBlocked] = useState(false);
@@ -184,7 +241,7 @@ export function AppUpdater() {
 			} catch (error) {
 				if (disposed) return;
 				console.error("ctxmoor updater install failed", error);
-				toast.error("更新安装失败，请稍后重试");
+				toast.error(t("installFailed"));
 				applyPhase({
 					name: "ready",
 					version: candidate.version,
@@ -280,12 +337,12 @@ export function AppUpdater() {
 	function describeBlockers(): string {
 		const parts: string[] = [];
 		if (activity.active > 0) {
-			parts.push(`${activity.active} 个 AI 回复正在生成`);
+			parts.push(t("blockerActive", { count: activity.active }));
 		}
 		if (pendingMutations > 0) {
-			parts.push(`${pendingMutations} 个写入尚未完成`);
+			parts.push(t("blockerWrites", { count: pendingMutations }));
 		}
-		return parts.join("，");
+		return parts.join(t("blockerJoin"));
 	}
 
 	if (
@@ -300,20 +357,20 @@ export function AppUpdater() {
 	let description: string;
 	switch (phase.name) {
 		case "downloading":
-			title = `正在后台下载 ${phase.version}`;
-			description = "下载完成后可一键安装并重启。";
+			title = t("downloadingTitle", { version: phase.version });
+			description = t("downloadingDesc");
 			break;
 		case "ready":
-			title = `更新已就绪 ${phase.version}`;
-			description = phase.notes ?? "包含稳定性与体验改进。";
+			title = t("readyTitle", { version: phase.version });
+			description = phase.notes ?? t("readyDesc");
 			break;
 		case "installing":
-			title = "正在安装更新";
-			description = "应用即将重启，请稍候。";
+			title = t("installingTitle");
+			description = t("installingDesc");
 			break;
 		default:
-			title = `更新下载失败 ${phase.version}`;
-			description = "网络异常或校验未通过，可重试下载。";
+			title = t("errorTitle", { version: phase.version });
+			description = t("errorDesc");
 	}
 
 	const percent =
@@ -326,7 +383,7 @@ export function AppUpdater() {
 		footer = (
 			<CardFooter className="flex justify-end">
 				<Button variant="ghost" size="sm" onClick={snooze}>
-					稍后
+					{t("later")}
 				</Button>
 			</CardFooter>
 		);
@@ -334,10 +391,10 @@ export function AppUpdater() {
 		footer = (
 			<CardFooter className="flex justify-end gap-2">
 				<Button variant="ghost" size="sm" onClick={snooze}>
-					稍后
+					{t("later")}
 				</Button>
 				<Button size="sm" onClick={() => controlsRef.current.retry()}>
-					重试下载
+					{t("retryDownload")}
 				</Button>
 			</CardFooter>
 		);
@@ -345,10 +402,10 @@ export function AppUpdater() {
 		footer = confirmingBlocked ? (
 			<CardFooter className="flex justify-end gap-2">
 				<Button variant="ghost" size="sm" onClick={snooze}>
-					稍后更新
+					{t("laterUpdate")}
 				</Button>
 				<Button size="sm" onClick={forceInstall}>
-					仍然更新
+					{t("updateAnyway")}
 				</Button>
 			</CardFooter>
 		) : (
@@ -358,13 +415,13 @@ export function AppUpdater() {
 					size="sm"
 					onClick={() => controlsRef.current.skip()}
 				>
-					跳过此版本
+					{t("skipVersion")}
 				</Button>
 				<Button variant="ghost" size="sm" onClick={snooze}>
-					稍后
+					{t("later")}
 				</Button>
 				<Button size="sm" onClick={requestInstall}>
-					安装并重启
+					{t("installRestart")}
 				</Button>
 			</CardFooter>
 		);
@@ -383,7 +440,7 @@ export function AppUpdater() {
 				<CardContent>
 					<div
 						role="progressbar"
-						aria-label="更新下载进度"
+						aria-label={t("progressAria")}
 						aria-valuemin={0}
 						aria-valuemax={100}
 						aria-valuenow={percent ?? undefined}
@@ -396,23 +453,23 @@ export function AppUpdater() {
 					</div>
 					<p className="text-muted-foreground mt-2 text-xs">
 						{percent === null
-							? `已下载 ${formatBytes(phase.downloaded)}`
-							: `已下载 ${percent}%`}
+							? t("downloadedBytes", {
+									size: formatBytes(phase.downloaded),
+								})
+							: t("downloadedPercent", { percent })}
 					</p>
 				</CardContent>
 			) : null}
 			{phase.name === "ready" && confirmingBlocked ? (
 				<CardContent>
 					<p className="text-sm text-amber-600 dark:text-amber-400">
-						有工作正在进行：{describeBlockers()}。更新会重启应用并中断这些工作。
+						{t("blockedNote", { blockers: describeBlockers() })}
 					</p>
 				</CardContent>
 			) : null}
 			{phase.name === "installing" ? (
 				<CardContent>
-					<p className="text-muted-foreground text-sm">
-						正在安装，应用即将自动重启…
-					</p>
+					<p className="text-muted-foreground text-sm">{t("installingNote")}</p>
 				</CardContent>
 			) : null}
 			{footer}

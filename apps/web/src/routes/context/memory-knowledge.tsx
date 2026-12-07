@@ -61,10 +61,351 @@ import {
 	ScreenError,
 	ScreenSkeleton,
 } from "@/features/context/ui";
+import { useLocalize } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/memory-knowledge")({
 	component: MemoryKnowledgeScreen,
 });
+
+const LOCAL_ZH = {
+	eyebrow: "添加内容 · 记忆与知识",
+	title: "记忆与知识库",
+	description:
+		"检查各助手的记忆和知识库，挑选要管理的清单。收录后正文加密保存，可回滚版本、可彻底删除；只读，不改助手配置。",
+	scanning: "扫描中…",
+	scanMachine: "扫描本机",
+	scanStarted: "扫描已启动，结果约 1 秒后刷新。",
+	errNoScan: "还没有检查记录，请先点「检查本机」。",
+	importedManifests:
+		"已加入 {count} 份清单。点「收录内容」会把文件加密存好，之后可回滚版本、可彻底删除。",
+	errPickAgent: "先选择要授权的 Agent。",
+	granted: "已授权 {name}；到任务包勾选该授权与清单即可打包分发。",
+	ingested: "已加密收录 {docs} 个文件{versions}{skipped}。",
+	ingestedVersions: "，新增 {count} 个版本",
+	ingestedSkipped: "；{count} 个文件被跳过",
+	restored: "已把「{name}」恢复到所选版本，下次同步前一直生效。",
+	removeConfirm:
+		"把「{name}」移出管理？会撤销所有授权；已加密内容先放进隔离区。",
+	removed: "已移出管理并撤销 {count} 条授权；加密内容仍在隔离区，可彻底删除。",
+	purgeConfirm: "彻底删除「{name}」的全部加密内容？删后无法恢复。",
+	purged:
+		"已彻底清除 {docs} 个文件、{versions} 个版本，并从 {packs} 个任务包中移除。",
+	organizeDone:
+		"整理完成：读取 {sources} 个来源，新增 {created} 条候选，合并 {merged} 条重复证据{skipped}。批准后会进入记忆包。",
+	organizeSkipped: "，跳过 {count} 条",
+	approvedMsg: "已批准；到下方记忆包发布一个新版本即可分发。",
+	rejectedMsg: "已标记为不用，重新整理时不会自动恢复。",
+	reopenedMsg: "已恢复为待批准。",
+	retractedMsg: "已撤回；已发布的旧版本不受影响，需要再发新版才会同步。",
+	approveConflict:
+		"同一主题已有批准项。先在「被取代的已批准项」里选一条，再批准；或驳回这条。",
+	mergedMsg: "已合并：证据归到保留的那条，另一条留作历史。",
+	errPackFields: "先填记忆包名称，并选择一个范围。",
+	packCreated: "记忆包已建好。发布第一个版本后会生成可授权的来源。",
+	published:
+		"已发布 v{version}：{claims} 条声明，约 {tokens} tokens。到下方给 Agent 授权该版本即可读取。",
+	unchangedMsg: "内容和当前版本一致，没有需要发布的改动。",
+	rollbackConfirm:
+		"把 v{version} 的内容作为新版本发布？历史版本不会删除，已授权的 Agent 不受影响。",
+	rollbackDone: "已按 v{from} 的内容发布 v{to}。",
+	archiveConfirm: "归档「{name}」？归档后不能再发布新版本。",
+	archivedMsg: "记忆包已归档，历史版本与授权仍保留。",
+	errPublishFirst: "先发布版本并选择 Agent。",
+	grantedVersion:
+		"已授权当前版本 v{version}。到任务包勾选这条授权与对应来源即可分发。",
+	grantedFollow:
+		"已授权自动跟随版：以后发布新版本，这个 Agent 会自动读到最新内容。",
+	removePackConfirm:
+		"把「{name}」移入隔离区？会撤销所有授权；加密内容暂留，可再做彻底删除。",
+	removedPack: "已移入隔离区并撤销授权；可在隔离区彻底删除。",
+	purgePackConfirm: "彻底删除「{name}」的全部版本与加密内容？删后无法恢复。",
+	purgedPack: "已清除 {versions} 个版本、{sources} 个来源。",
+	cleanupConfirm:
+		"清理 v{version} 的正文？版本记录会保留，但内容与来源会删除。",
+	cleaned: "已清理 v{version} 的内容。",
+	unknownError: "未知错误",
+	scopeProject: "项目级",
+	scopeUser: "用户级",
+	checkedTitle: "检查到的清单",
+	countManifests: "{count} 份清单",
+	checkedDesc: "勾选后加入管理；已加入的不能重复选。",
+	selectAll: "全选",
+	deselectAll: "取消全选",
+	addManage: "加入管理（{count}）",
+	emptyChecked:
+		"还没检查到记忆或知识库。先点「检查本机」，或到「本地文件」手动加目录。",
+	registered: "已加入",
+	joinedTitle: "已加入的清单",
+	countSources: "{count} 个来源",
+	joinedDesc:
+		"收录后正文加密入库，可版本回滚；移除后进入隔离区，可再做彻底删除。",
+	emptyJoined: "还没有加入的记忆或知识来源。",
+	statusActive: "启用",
+	statusPaused: "暂停",
+	ingestedTag: "内容已收录 · {count} 个文件",
+	notIngested: "内容未收录",
+	entriesInline: "{count} 项",
+	grantAria: "授权 {name} 给 Agent",
+	selectAgent: "选择 Agent…",
+	authorize: "授权",
+	updateContent: "更新内容",
+	ingestContent: "收录内容",
+	resume: "恢复",
+	pause: "暂停",
+	versions: "版本",
+	remove: "移除",
+	noVersions: "还没有版本记录。",
+	current: "当前",
+	restoreVersion: "恢复此版本",
+	optimizeTitle: "优化提案",
+	pendingCount: "{count} 条待批准",
+	optimizeDesc:
+		"把各助手记忆里声明的条目合并去重，相似的只留一条、证据累加；批准后才会进入记忆包。",
+	tabPending: "待批准",
+	tabApproved: "已批准",
+	tabRejected: "已驳回",
+	organize: "整理候选",
+	similarTitle: "可能重复（本地近似匹配，需你确认）",
+	compare: "对比",
+	keepLeft: "保留左项",
+	keepRight: "保留右项",
+	conflictsTitle: "发现 {count} 组说法不一致，发布前要处理",
+	emptyCandidates: "没有待批准的条目。先给来源「收录内容」，再点「整理候选」。",
+	emptyApproved: "还没有批准过的条目。",
+	emptyRejected: "没有驳回过的条目。",
+	claimApproved: "已批准",
+	claimCandidate: "待批准",
+	claimRejected: "已驳回",
+	claimMeta: "置信度 {confidence} · 证据 {count} 条",
+	supersedeAria: "取代 {subject} 的已批准项",
+	noSupersede: "不取代…",
+	supersedeOption: "取代：{preview}",
+	approve: "批准",
+	approveReplace: "取代并批准",
+	rejectUse: "不用",
+	retract: "撤回",
+	reopen: "恢复为待批准",
+	packsTitle: "记忆包",
+	packCount: "{count} 个包",
+	packsDesc:
+		"一个记忆包是一条可分发的内容线：发布后冻结成版本，再授权给不同 Agent；历史版本不丢失。",
+	packNameAria: "记忆包名称",
+	packNamePlaceholder: "记忆包名称，如「工作偏好」",
+	packScopeAria: "记忆包范围",
+	selectScope: "选择范围…",
+	createPack: "创建记忆包",
+	scopeHint: "先批准候选条目，才会出现可选范围。",
+	emptyPacks: "还没有记忆包。批准几条候选后新建一个，再发布第一个版本。",
+	packActive: "使用中",
+	packArchived: "已归档",
+	currentVersion: "当前 v{version}",
+	notPublished: "还没有发布",
+	followEnabled: "自动跟随已启用",
+	scopeLabel: "范围：{scopes}",
+	publishNew: "发布新版本",
+	packGrantAria: "授权 {name} 给 Agent",
+	grantFixed: "授权固定版",
+	grantFollow: "自动跟随",
+	archive: "归档",
+	removeLabel: "移除",
+	noPackVersions: "还没有版本。点「发布新版本」冻结当前批准内容。",
+	versionArchived: "内容已清理",
+	versionCurrent: "当前",
+	versionHistory: "历史",
+	versionMeta: "{count} 条 · 约 {tokens} tokens",
+	rollback: "回滚为新版本",
+	cleanup: "清理内容",
+	quarantinePacksTitle: "隔离区 · 记忆包",
+	quarantinePacksCount: "{count} 个已移除记忆包",
+	quarantinePacksDesc:
+		"已移入隔离区并撤销授权；加密内容暂留，确认后可彻底删除。",
+	removedMark: "已移除",
+	scopeCipher: "范围：{scopes} · 密文保留中",
+	purgeFully: "彻底删除",
+	quarantineTitle: "隔离区",
+	quarantineCount: "{count} 个已移除来源",
+	quarantineDesc: "已移出管理且撤销授权；加密内容还在这里，确认后可彻底清除。",
+	cipherKept: "密文保留中",
+} as const;
+
+const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
+	eyebrow: "Add content · memory & knowledge",
+	title: "Memory & knowledge",
+	description:
+		"Inspect assistants' memory and knowledge bases and pick manifests to manage. Bodies are encrypted after ingestion, support version rollback and hard delete; read-only, never modifying assistant config.",
+	scanning: "Scanning…",
+	scanMachine: "Scan this machine",
+	scanStarted: "Scan started; results refresh in about 1 second.",
+	errNoScan: "No scan record yet; click “Check this machine” first.",
+	importedManifests:
+		"Added {count} manifests. “Ingest content” encrypts the files, after which you can roll back versions or hard delete.",
+	errPickAgent: "Select an Agent to authorize first.",
+	granted:
+		"Authorized {name}; tick this grant and manifest in a task pack to package and distribute.",
+	ingested: "Encrypted and ingested {docs} files{versions}{skipped}.",
+	ingestedVersions: ", {count} new versions",
+	ingestedSkipped: "; {count} files skipped",
+	restored:
+		"Restored “{name}” to the selected version; effective until the next sync.",
+	removeConfirm:
+		"Remove “{name}” from management? All grants are revoked; encrypted content goes to quarantine first.",
+	removed:
+		"Removed from management and revoked {count} grants; encrypted content stays in quarantine for hard delete.",
+	purgeConfirm:
+		"Hard delete all encrypted content of “{name}”? This cannot be undone.",
+	purged:
+		"Permanently cleared {docs} files, {versions} versions, and removed them from {packs} task packs.",
+	organizeDone:
+		"Organized: read {sources} sources, created {created} candidates, merged {merged} duplicate evidence{skipped}. Approved items enter memory packs.",
+	organizeSkipped: ", skipped {count}",
+	approvedMsg:
+		"Approved; publish a new version in a memory pack below to distribute.",
+	rejectedMsg:
+		"Marked as not used; re-organizing will not restore it automatically.",
+	reopenedMsg: "Restored to pending approval.",
+	retractedMsg:
+		"Retracted; published old versions are unaffected and require a new publish to sync.",
+	approveConflict:
+		"An approved item already exists for this subject. Pick one under “superseded approved items” before approving, or reject this one.",
+	mergedMsg:
+		"Merged: evidence goes to the kept item and the other stays as history.",
+	errPackFields: "Enter a pack name and choose a scope first.",
+	packCreated:
+		"Memory pack created. Publishing the first version produces an authorizable source.",
+	published:
+		"Published v{version}: {claims} claims, about {tokens} tokens. Authorize this version to an Agent below to read it.",
+	unchangedMsg: "Content matches the current version; nothing to publish.",
+	rollbackConfirm:
+		"Publish the content of v{version} as a new version? Historical versions are kept and authorized Agents are unaffected.",
+	rollbackDone: "Published v{to} based on the content of v{from}.",
+	archiveConfirm:
+		"Archive “{name}”? No new versions can be published after archiving.",
+	archivedMsg: "Memory pack archived; historical versions and grants are kept.",
+	errPublishFirst: "Publish a version and select an Agent first.",
+	grantedVersion:
+		"Authorized current version v{version}. Tick this grant and the source in a task pack to distribute.",
+	grantedFollow:
+		"Authorized auto-follow: future versions are read by this Agent automatically.",
+	removePackConfirm:
+		"Move “{name}” to quarantine? All grants are revoked; encrypted content stays for optional hard delete.",
+	removedPack:
+		"Moved to quarantine and revoked grants; hard delete from quarantine if needed.",
+	purgePackConfirm:
+		"Hard delete all versions and encrypted content of “{name}”? This cannot be undone.",
+	purgedPack: "Cleared {versions} versions and {sources} sources.",
+	cleanupConfirm:
+		"Clean the body of v{version}? The version record remains but content and sources are deleted.",
+	cleaned: "Cleaned the content of v{version}.",
+	unknownError: "Unknown error",
+	scopeProject: "Project",
+	scopeUser: "User",
+	checkedTitle: "Manifests found",
+	countManifests: "{count} manifests",
+	checkedDesc:
+		"Tick to add to management; already added items cannot be selected again.",
+	selectAll: "Select all",
+	deselectAll: "Deselect all",
+	addManage: "Add to manage ({count})",
+	emptyChecked:
+		"No memory or knowledge base found. Click “Check this machine” or add a directory under Local files.",
+	registered: "Added",
+	joinedTitle: "Added manifests",
+	countSources: "{count} sources",
+	joinedDesc:
+		"Bodies are encrypted on ingestion with version rollback; removal moves them to quarantine for optional hard delete.",
+	emptyJoined: "No memory or knowledge sources added yet.",
+	statusActive: "Active",
+	statusPaused: "Paused",
+	ingestedTag: "Content ingested · {count} files",
+	notIngested: "Content not ingested",
+	entriesInline: "{count} items",
+	grantAria: "Authorize {name} to an Agent",
+	selectAgent: "Select an Agent…",
+	authorize: "Authorize",
+	updateContent: "Update content",
+	ingestContent: "Ingest content",
+	resume: "Resume",
+	pause: "Pause",
+	versions: "Versions",
+	remove: "Remove",
+	noVersions: "No version records yet.",
+	current: "Current",
+	restoreVersion: "Restore this version",
+	optimizeTitle: "Optimization proposals",
+	pendingCount: "{count} pending approval",
+	optimizeDesc:
+		"Merge and dedupe claims declared in assistants' memory; similar ones keep one with accumulated evidence. Only approved claims enter memory packs.",
+	tabPending: "Pending",
+	tabApproved: "Approved",
+	tabRejected: "Rejected",
+	organize: "Organize candidates",
+	similarTitle: "Possible duplicates (local fuzzy match; confirm yourself)",
+	compare: "vs",
+	keepLeft: "Keep left",
+	keepRight: "Keep right",
+	conflictsTitle:
+		"Found {count} groups of inconsistent statements; resolve before publishing",
+	emptyCandidates:
+		"No pending claims. Ingest a source's content first, then click “Organize candidates”.",
+	emptyApproved: "No approved claims yet.",
+	emptyRejected: "No rejected claims.",
+	claimApproved: "Approved",
+	claimCandidate: "Pending",
+	claimRejected: "Rejected",
+	claimMeta: "Confidence {confidence} · evidence {count}",
+	supersedeAria: "Supersede approved item of {subject}",
+	noSupersede: "Do not supersede…",
+	supersedeOption: "Supersede: {preview}",
+	approve: "Approve",
+	approveReplace: "Supersede & approve",
+	rejectUse: "Not used",
+	retract: "Retract",
+	reopen: "Restore to pending",
+	packsTitle: "Memory packs",
+	packCount: "{count} packs",
+	packsDesc:
+		"A memory pack is a distributable content line: publish it into a frozen version, then authorize different Agents; historical versions are never lost.",
+	packNameAria: "Memory pack name",
+	packNamePlaceholder: "Pack name, e.g. “Work preferences”",
+	packScopeAria: "Memory pack scope",
+	selectScope: "Select a scope…",
+	createPack: "Create memory pack",
+	scopeHint: "Approve candidate claims to see selectable scopes.",
+	emptyPacks:
+		"No memory packs yet. Approve a few candidates, create one, then publish its first version.",
+	packActive: "In use",
+	packArchived: "Archived",
+	currentVersion: "Current v{version}",
+	notPublished: "Not published yet",
+	followEnabled: "Auto-follow enabled",
+	scopeLabel: "Scopes: {scopes}",
+	publishNew: "Publish new version",
+	packGrantAria: "Authorize {name} to an Agent",
+	grantFixed: "Authorize fixed version",
+	grantFollow: "Authorize auto-follow",
+	archive: "Archive",
+	removeLabel: "Remove",
+	noPackVersions:
+		"No versions yet. Click “Publish new version” to freeze the current approved content.",
+	versionArchived: "Content cleaned",
+	versionCurrent: "Current",
+	versionHistory: "History",
+	versionMeta: "{count} claims · ~{tokens} tokens",
+	rollback: "Roll back as new version",
+	cleanup: "Clean content",
+	quarantinePacksTitle: "Quarantine · memory packs",
+	quarantinePacksCount: "{count} removed memory packs",
+	quarantinePacksDesc:
+		"Moved to quarantine and grants revoked; encrypted content is kept until you hard delete.",
+	removedMark: "Removed",
+	scopeCipher: "Scopes: {scopes} · ciphertext kept",
+	purgeFully: "Hard delete",
+	quarantineTitle: "Quarantine",
+	quarantineCount: "{count} removed sources",
+	quarantineDesc:
+		"Removed from management and grants revoked; encrypted content is still here for optional hard delete.",
+	cipherKept: "Ciphertext kept",
+};
 
 const CLIENT_LABEL: Record<string, string> = {
 	qoder: "Qoder",
@@ -92,6 +433,7 @@ function formatBytes(bytes: number): string {
 }
 
 function MemoryKnowledgeScreen() {
+	const t = useLocalize(LOCAL_ZH, LOCAL_EN);
 	const { status, snapshot, error, retry } = useSnapshot();
 	const [sources, setSources] = useState<SourceDto[]>([]);
 	const [agents, setAgents] = useState<AgentDto[]>([]);
@@ -231,7 +573,7 @@ function MemoryKnowledgeScreen() {
 		try {
 			await startDaemonScan();
 			setTimeout(retry, 1200);
-			setActionMessage("扫描已启动，结果约 1 秒后刷新。");
+			setActionMessage(t("scanStarted"));
 		} catch (cause) {
 			fail(cause);
 		} finally {
@@ -242,7 +584,7 @@ function MemoryKnowledgeScreen() {
 	const importSelected = async () => {
 		const scanId = snapshot?.scan.id;
 		if (!scanId) {
-			fail(new Error("还没有检查记录，请先点「检查本机」。"));
+			fail(new Error(t("errNoScan")));
 			return;
 		}
 		const targets = selectable.filter((row) => selected.has(row.key));
@@ -262,9 +604,7 @@ function MemoryKnowledgeScreen() {
 			const count =
 				result.report.imported.memory.length +
 				result.report.imported.knowledge.length;
-			setActionMessage(
-				`已加入 ${count} 份清单。点「收录内容」会把文件加密存好，之后可回滚版本、可彻底删除。`,
-			);
+			setActionMessage(t("importedManifests", { count }));
 			if (result.report.errors.length > 0) {
 				setActionError(result.report.errors.join("；"));
 			}
@@ -281,7 +621,7 @@ function MemoryKnowledgeScreen() {
 	const grantToAgent = async (source: SourceDto) => {
 		const agentId = grantAgent[source.id];
 		if (!agentId) {
-			fail(new Error("先选择要授权的 Agent。"));
+			fail(new Error(t("errPickAgent")));
 			return;
 		}
 		setBusy(true);
@@ -294,9 +634,7 @@ function MemoryKnowledgeScreen() {
 				mode: "readonly",
 				scopes: source.scopes,
 			});
-			setActionMessage(
-				`已授权 ${source.name}；到任务包勾选该授权与清单即可打包分发。`,
-			);
+			setActionMessage(t("granted", { name: source.name }));
 		} catch (cause) {
 			fail(cause);
 		} finally {
@@ -325,9 +663,17 @@ function MemoryKnowledgeScreen() {
 			if (source.status === "paused") await resumeSource(source.id);
 			const report = await syncSource(source.id);
 			setActionMessage(
-				`已加密收录 ${report.documents} 个文件${
-					report.versions > 0 ? `，新增 ${report.versions} 个版本` : ""
-				}${report.errors.length > 0 ? `；${report.errors.length} 个文件被跳过` : ""}。`,
+				t("ingested", {
+					docs: report.documents,
+					versions:
+						report.versions > 0
+							? t("ingestedVersions", { count: report.versions })
+							: "",
+					skipped:
+						report.errors.length > 0
+							? t("ingestedSkipped", { count: report.errors.length })
+							: "",
+				}),
 			);
 			refreshSources();
 			if (versionsOpen === source.id) {
@@ -366,9 +712,7 @@ function MemoryKnowledgeScreen() {
 		setActionError(null);
 		try {
 			await restoreSourceVersion(source.id, versionId);
-			setActionMessage(
-				`已把「${source.name}」恢复到所选版本，下次同步前一直生效。`,
-			);
+			setActionMessage(t("restored", { name: source.name }));
 			refreshSources();
 			await loadVersions(source.id);
 		} catch (cause) {
@@ -379,20 +723,14 @@ function MemoryKnowledgeScreen() {
 	};
 
 	const remove = async (source: SourceDto) => {
-		if (
-			!window.confirm(
-				`把「${source.name}」移出管理？会撤销所有授权；已加密内容先放进隔离区。`,
-			)
-		) {
+		if (!window.confirm(t("removeConfirm", { name: source.name }))) {
 			return;
 		}
 		setBusy(true);
 		setActionError(null);
 		try {
 			const report = await deleteSource(source.id);
-			setActionMessage(
-				`已移出管理并撤销 ${report.revokedGrants} 条授权；加密内容仍在隔离区，可彻底删除。`,
-			);
+			setActionMessage(t("removed", { count: report.revokedGrants }));
 			setVersionsOpen(null);
 			refreshSources();
 		} catch (cause) {
@@ -403,11 +741,7 @@ function MemoryKnowledgeScreen() {
 	};
 
 	const purge = async (source: SourceDto) => {
-		if (
-			!window.confirm(
-				`彻底删除「${source.name}」的全部加密内容？删后无法恢复。`,
-			)
-		) {
+		if (!window.confirm(t("purgeConfirm", { name: source.name }))) {
 			return;
 		}
 		setBusy(true);
@@ -415,7 +749,11 @@ function MemoryKnowledgeScreen() {
 		try {
 			const report = await purgeSource(source.id);
 			setActionMessage(
-				`已彻底清除 ${report.documents} 个文件、${report.versions} 个版本，并从 ${report.detachedPacks} 个任务包中移除。`,
+				t("purged", {
+					docs: report.documents,
+					versions: report.versions,
+					packs: report.detachedPacks,
+				}),
 			);
 			refreshSources();
 		} catch (cause) {
@@ -431,9 +769,15 @@ function MemoryKnowledgeScreen() {
 		try {
 			const report = await deriveClaims();
 			setActionMessage(
-				`整理完成：读取 ${report.sources} 个来源，新增 ${report.created} 条候选，合并 ${report.merged} 条重复证据${
-					report.skipped > 0 ? `，跳过 ${report.skipped} 条` : ""
-				}。批准后会进入记忆包。`,
+				t("organizeDone", {
+					sources: report.sources,
+					created: report.created,
+					merged: report.merged,
+					skipped:
+						report.skipped > 0
+							? t("organizeSkipped", { count: report.skipped })
+							: "",
+				}),
 			);
 			if (report.errors.length > 0) {
 				setActionError(report.errors.slice(0, 3).join("；"));
@@ -457,26 +801,22 @@ function MemoryKnowledgeScreen() {
 				await approveClaim(claim.id, {
 					supersedesId: supersede[claim.id] || null,
 				});
-				setActionMessage("已批准；到下方记忆包发布一个新版本即可分发。");
+				setActionMessage(t("approvedMsg"));
 			} else if (action === "reject") {
 				await rejectClaim(claim.id, "owner rejected");
-				setActionMessage("已标记为不用，重新整理时不会自动恢复。");
+				setActionMessage(t("rejectedMsg"));
 			} else if (action === "reopen") {
 				await reopenClaim(claim.id);
-				setActionMessage("已恢复为待批准。");
+				setActionMessage(t("reopenedMsg"));
 			} else {
 				await retractClaim(claim.id, "owner retracted");
-				setActionMessage(
-					"已撤回；已发布的旧版本不受影响，需要再发新版才会同步。",
-				);
+				setActionMessage(t("retractedMsg"));
 			}
 			refreshClaims();
 		} catch (cause) {
 			const message = cause instanceof Error ? cause.message : String(cause);
 			setActionError(
-				message.includes("already exists")
-					? "同一主题已有批准项。先在「被取代的已批准项」里选一条，再批准；或驳回这条。"
-					: message,
+				message.includes("already exists") ? t("approveConflict") : message,
 			);
 			setActionMessage(null);
 		} finally {
@@ -489,7 +829,7 @@ function MemoryKnowledgeScreen() {
 		setActionError(null);
 		try {
 			await mergeClaims(targetId, sourceId);
-			setActionMessage("已合并：证据归到保留的那条，另一条留作历史。");
+			setActionMessage(t("mergedMsg"));
 			refreshClaims();
 		} catch (cause) {
 			fail(cause);
@@ -501,7 +841,7 @@ function MemoryKnowledgeScreen() {
 	const createPack = async () => {
 		const scopes = newPackScopeKey ? newPackScopeKey.split("|") : [];
 		if (!newPackName.trim() || scopes.length === 0) {
-			fail(new Error("先填记忆包名称，并选择一个范围。"));
+			fail(new Error(t("errPackFields")));
 			return;
 		}
 		setBusy(true);
@@ -509,7 +849,7 @@ function MemoryKnowledgeScreen() {
 		try {
 			await createMemoryPack({ name: newPackName.trim(), scopes });
 			setNewPackName("");
-			setActionMessage("记忆包已建好。发布第一个版本后会生成可授权的来源。");
+			setActionMessage(t("packCreated"));
 			await refreshPacks();
 		} catch (cause) {
 			fail(cause);
@@ -524,15 +864,17 @@ function MemoryKnowledgeScreen() {
 		try {
 			const version = await publishMemoryPack(pack.id);
 			setActionMessage(
-				`已发布 v${version.version}：${version.claimCount} 条声明，约 ${version.tokenEstimate} tokens。到下方给 Agent 授权该版本即可读取。`,
+				t("published", {
+					version: version.version,
+					claims: version.claimCount,
+					tokens: version.tokenEstimate,
+				}),
 			);
 			await refreshPacks();
 		} catch (cause) {
 			const message = cause instanceof Error ? cause.message : String(cause);
 			setActionError(
-				message.includes("unchanged")
-					? "内容和当前版本一致，没有需要发布的改动。"
-					: message,
+				message.includes("unchanged") ? t("unchangedMsg") : message,
 			);
 			setActionMessage(null);
 		} finally {
@@ -544,11 +886,7 @@ function MemoryKnowledgeScreen() {
 		pack: MemoryPackDto,
 		version: MemoryPackVersionDto,
 	) => {
-		if (
-			!window.confirm(
-				`把 v${version.version} 的内容作为新版本发布？历史版本不会删除，已授权的 Agent 不受影响。`,
-			)
-		) {
+		if (!window.confirm(t("rollbackConfirm", { version: version.version }))) {
 			return;
 		}
 		setBusy(true);
@@ -556,7 +894,7 @@ function MemoryKnowledgeScreen() {
 		try {
 			const next = await republishMemoryPackVersion(pack.id, version.id);
 			setActionMessage(
-				`已按 v${version.version} 的内容发布 v${next.version}。`,
+				t("rollbackDone", { from: version.version, to: next.version }),
 			);
 			await refreshPacks();
 		} catch (cause) {
@@ -567,14 +905,14 @@ function MemoryKnowledgeScreen() {
 	};
 
 	const archivePack = async (pack: MemoryPackDto) => {
-		if (!window.confirm(`归档「${pack.name}」？归档后不能再发布新版本。`)) {
+		if (!window.confirm(t("archiveConfirm", { name: pack.name }))) {
 			return;
 		}
 		setBusy(true);
 		setActionError(null);
 		try {
 			await archiveMemoryPack(pack.id);
-			setActionMessage("记忆包已归档，历史版本与授权仍保留。");
+			setActionMessage(t("archivedMsg"));
 			await refreshPacks();
 		} catch (cause) {
 			fail(cause);
@@ -589,7 +927,7 @@ function MemoryKnowledgeScreen() {
 			(version) => version.id === pack.currentVersionId,
 		);
 		if (!agentId || !current?.derivedSourceId) {
-			fail(new Error("先发布版本并选择 Agent。"));
+			fail(new Error(t("errPublishFirst")));
 			return;
 		}
 		setBusy(true);
@@ -602,9 +940,7 @@ function MemoryKnowledgeScreen() {
 				mode: "readonly",
 				scopes: pack.scopes,
 			});
-			setActionMessage(
-				`已授权当前版本 v${current.version}。到任务包勾选这条授权与对应来源即可分发。`,
-			);
+			setActionMessage(t("grantedVersion", { version: current.version }));
 		} catch (cause) {
 			fail(cause);
 		} finally {
@@ -615,7 +951,7 @@ function MemoryKnowledgeScreen() {
 	const grantFollowPack = async (pack: MemoryPackDto) => {
 		const agentId = packAgent[pack.id];
 		if (!agentId) {
-			fail(new Error("先选择要授权的 Agent。"));
+			fail(new Error(t("errPickAgent")));
 			return;
 		}
 		setBusy(true);
@@ -631,9 +967,7 @@ function MemoryKnowledgeScreen() {
 				mode: "readonly",
 				scopes: pack.scopes,
 			});
-			setActionMessage(
-				"已授权自动跟随版：以后发布新版本，这个 Agent 会自动读到最新内容。",
-			);
+			setActionMessage(t("grantedFollow"));
 			await refreshPacks();
 		} catch (cause) {
 			fail(cause);
@@ -643,18 +977,14 @@ function MemoryKnowledgeScreen() {
 	};
 
 	const removePack = async (pack: MemoryPackDto) => {
-		if (
-			!window.confirm(
-				`把「${pack.name}」移入隔离区？会撤销所有授权；加密内容暂留，可再做彻底删除。`,
-			)
-		) {
+		if (!window.confirm(t("removePackConfirm", { name: pack.name }))) {
 			return;
 		}
 		setBusy(true);
 		setActionError(null);
 		try {
 			await deleteMemoryPack(pack.id);
-			setActionMessage("已移入隔离区并撤销授权；可在隔离区彻底删除。");
+			setActionMessage(t("removedPack"));
 			await refreshPacks();
 		} catch (cause) {
 			fail(cause);
@@ -664,11 +994,7 @@ function MemoryKnowledgeScreen() {
 	};
 
 	const purgePackFully = async (pack: MemoryPackDto) => {
-		if (
-			!window.confirm(
-				`彻底删除「${pack.name}」的全部版本与加密内容？删后无法恢复。`,
-			)
-		) {
+		if (!window.confirm(t("purgePackConfirm", { name: pack.name }))) {
 			return;
 		}
 		setBusy(true);
@@ -676,7 +1002,7 @@ function MemoryKnowledgeScreen() {
 		try {
 			const report = await purgeMemoryPack(pack.id);
 			setActionMessage(
-				`已清除 ${report.versions} 个版本、${report.sources} 个来源。`,
+				t("purgedPack", { versions: report.versions, sources: report.sources }),
 			);
 			await refreshPacks();
 		} catch (cause) {
@@ -690,18 +1016,14 @@ function MemoryKnowledgeScreen() {
 		pack: MemoryPackDto,
 		version: MemoryPackVersionDto,
 	) => {
-		if (
-			!window.confirm(
-				`清理 v${version.version} 的正文？版本记录会保留，但内容与来源会删除。`,
-			)
-		) {
+		if (!window.confirm(t("cleanupConfirm", { version: version.version }))) {
 			return;
 		}
 		setBusy(true);
 		setActionError(null);
 		try {
 			await cleanupMemoryPackVersion(pack.id, version.id);
-			setActionMessage(`已清理 v${version.version} 的内容。`);
+			setActionMessage(t("cleaned", { version: version.version }));
 			await refreshPacks();
 		} catch (cause) {
 			fail(cause);
@@ -725,16 +1047,19 @@ function MemoryKnowledgeScreen() {
 	if (status === "loading") return <ScreenSkeleton />;
 	if (status === "error") {
 		return (
-			<ScreenError error={error ?? new Error("未知错误")} onRetry={retry} />
+			<ScreenError
+				error={error ?? new Error(t("unknownError"))}
+				onRetry={retry}
+			/>
 		);
 	}
 
 	return (
 		<div className="space-y-4">
 			<PageHeader
-				eyebrow="添加内容 · 记忆与知识"
-				title="记忆与知识库"
-				description="检查各助手的记忆和知识库，挑选要管理的清单。收录后正文加密保存，可回滚版本、可彻底删除；只读，不改助手配置。"
+				eyebrow={t("eyebrow")}
+				title={t("title")}
+				description={t("description")}
 				actions={
 					<Button
 						variant="outline"
@@ -743,7 +1068,7 @@ function MemoryKnowledgeScreen() {
 						disabled={scanning}
 					>
 						<RefreshCw className="size-3.5" />
-						{scanning ? "扫描中…" : "扫描本机"}
+						{scanning ? t("scanning") : t("scanMachine")}
 					</Button>
 				}
 			/>
@@ -760,13 +1085,13 @@ function MemoryKnowledgeScreen() {
 			) : null}
 
 			<Panel
-				title="检查到的清单"
+				title={t("checkedTitle")}
 				badge={
 					<span className="text-muted-foreground text-[11px]">
-						{rows.length} 份清单
+						{t("countManifests", { count: rows.length })}
 					</span>
 				}
-				description="勾选后加入管理；已加入的不能重复选。"
+				description={t("checkedDesc")}
 				action={
 					<>
 						<Button
@@ -781,21 +1106,21 @@ function MemoryKnowledgeScreen() {
 								)
 							}
 						>
-							{allSelected ? "取消全选" : "全选"}
+							{allSelected ? t("deselectAll") : t("selectAll")}
 						</Button>
 						<Button
 							size="sm"
 							disabled={busy || selected.size === 0}
 							onClick={importSelected}
 						>
-							加入管理（{selected.size}）
+							{t("addManage", { count: selected.size })}
 						</Button>
 					</>
 				}
 			>
 				{rows.length === 0 ? (
 					<p className="text-muted-foreground text-[12px]">
-						还没检查到记忆或知识库。先点「检查本机」，或到「本地文件」手动加目录。
+						{t("emptyChecked")}
 					</p>
 				) : (
 					<div className="space-y-2">
@@ -826,11 +1151,14 @@ function MemoryKnowledgeScreen() {
 										<span className="text-[13px] font-medium">{row.name}</span>
 										<span className="text-muted-foreground text-[11px]">
 											{CLIENT_LABEL[row.client] ?? row.client} ·{" "}
-											{row.scope === "project" ? "项目级" : "用户级"} ·{" "}
-											{row.entryCount} 项 · {formatBytes(row.totalBytes)}
+											{row.scope === "project"
+												? t("scopeProject")
+												: t("scopeUser")}{" "}
+											· {t("entriesInline", { count: row.entryCount })} ·{" "}
+											{formatBytes(row.totalBytes)}
 										</span>
 										{row.registered ? (
-											<StatusPill tone="healthy">已加入</StatusPill>
+											<StatusPill tone="healthy">{t("registered")}</StatusPill>
 										) : null}
 									</div>
 									<div className="text-muted-foreground truncate text-[11px]">
@@ -844,17 +1172,17 @@ function MemoryKnowledgeScreen() {
 			</Panel>
 
 			<Panel
-				title="已加入的清单"
+				title={t("joinedTitle")}
 				badge={
 					<span className="text-muted-foreground text-[11px]">
-						{manifests.length} 个来源
+						{t("countSources", { count: manifests.length })}
 					</span>
 				}
-				description="收录后正文加密入库，可版本回滚；移除后进入隔离区，可再做彻底删除。"
+				description={t("joinedDesc")}
 			>
 				{manifests.length === 0 ? (
 					<p className="text-muted-foreground text-[12px]">
-						还没有加入的记忆或知识来源。
+						{t("emptyJoined")}
 					</p>
 				) : (
 					<div className="space-y-2">
@@ -871,7 +1199,9 @@ function MemoryKnowledgeScreen() {
 													source.status === "active" ? "healthy" : "neutral"
 												}
 											>
-												{source.status === "active" ? "启用" : "暂停"}
+												{source.status === "active"
+													? t("statusActive")
+													: t("statusPaused")}
 											</StatusPill>
 											<StatusPill
 												tone={
@@ -881,18 +1211,20 @@ function MemoryKnowledgeScreen() {
 												}
 											>
 												{source.configSummary.contentIngested
-													? `内容已收录 · ${source.documentCount} 个文件`
-													: "内容未收录"}
+													? t("ingestedTag", { count: source.documentCount })
+													: t("notIngested")}
 											</StatusPill>
 										</div>
 										<div className="text-muted-foreground truncate text-[11px]">
 											{source.configSummary.root ?? ""} ·{" "}
-											{source.configSummary.entryCount ?? 0} 项 ·{" "}
-											{formatBytes(source.configSummary.totalBytes ?? 0)}
+											{t("entriesInline", {
+												count: source.configSummary.entryCount ?? 0,
+											})}{" "}
+											· {formatBytes(source.configSummary.totalBytes ?? 0)}
 										</div>
 									</div>
 									<select
-										aria-label={`授权 ${source.name} 给 Agent`}
+										aria-label={t("grantAria", { name: source.name })}
 										className="border-border bg-background focus-visible:ring-ring/35 rounded-md border px-2 py-1 text-[11px] outline-none focus-visible:ring-2"
 										value={grantAgent[source.id] ?? ""}
 										onChange={(event) =>
@@ -902,7 +1234,7 @@ function MemoryKnowledgeScreen() {
 											}))
 										}
 									>
-										<option value="">选择 Agent…</option>
+										<option value="">{t("selectAgent")}</option>
 										{agents.map((agent) => (
 											<option key={agent.id} value={agent.id}>
 												{agent.name}
@@ -915,7 +1247,7 @@ function MemoryKnowledgeScreen() {
 										disabled={busy || !grantAgent[source.id]}
 										onClick={() => grantToAgent(source)}
 									>
-										授权
+										{t("authorize")}
 									</Button>
 									<Button
 										variant="outline"
@@ -925,8 +1257,8 @@ function MemoryKnowledgeScreen() {
 									>
 										<RefreshCw className="size-3.5" />
 										{source.configSummary.contentIngested
-											? "更新内容"
-											: "收录内容"}
+											? t("updateContent")
+											: t("ingestContent")}
 									</Button>
 									<Button
 										variant="outline"
@@ -934,7 +1266,7 @@ function MemoryKnowledgeScreen() {
 										disabled={busy}
 										onClick={() => toggleStatus(source)}
 									>
-										{source.status === "paused" ? "恢复" : "暂停"}
+										{source.status === "paused" ? t("resume") : t("pause")}
 									</Button>
 									<Button
 										variant="outline"
@@ -943,7 +1275,7 @@ function MemoryKnowledgeScreen() {
 										onClick={() => toggleVersions(source)}
 									>
 										<History className="size-3.5" />
-										版本
+										{t("versions")}
 									</Button>
 									<Button
 										variant="outline"
@@ -952,14 +1284,14 @@ function MemoryKnowledgeScreen() {
 										onClick={() => remove(source)}
 									>
 										<Trash2 className="size-3.5" />
-										移除
+										{t("remove")}
 									</Button>
 								</div>
 								{versionsOpen === source.id ? (
 									<div className="border-border/70 bg-muted/20 ml-3 space-y-1.5 rounded-lg border px-3 py-2">
 										{(versions[source.id] ?? []).length === 0 ? (
 											<p className="text-muted-foreground text-[11px]">
-												还没有版本记录。
+												{t("noVersions")}
 											</p>
 										) : (
 											(versions[source.id] ?? []).map((version) => (
@@ -978,7 +1310,9 @@ function MemoryKnowledgeScreen() {
 														{formatBytes(version.bytes)}
 													</span>
 													{version.isCurrent ? (
-														<StatusPill tone="healthy">当前</StatusPill>
+														<StatusPill tone="healthy">
+															{t("current")}
+														</StatusPill>
 													) : (
 														<Button
 															variant="outline"
@@ -986,7 +1320,7 @@ function MemoryKnowledgeScreen() {
 															disabled={busy || version.status !== "active"}
 															onClick={() => restore(source, version.id)}
 														>
-															恢复此版本
+															{t("restoreVersion")}
 														</Button>
 													)}
 												</div>
@@ -1001,14 +1335,16 @@ function MemoryKnowledgeScreen() {
 			</Panel>
 
 			<Panel
-				title="优化提案"
+				title={t("optimizeTitle")}
 				badge={
 					<span className="text-muted-foreground text-[11px]">
-						{claims.filter((claim) => claim.status === "candidate").length}{" "}
-						条待批准
+						{t("pendingCount", {
+							count: claims.filter((claim) => claim.status === "candidate")
+								.length,
+						})}
 					</span>
 				}
-				description="把各助手记忆里声明的条目合并去重，相似的只留一条、证据累加；批准后才会进入记忆包。"
+				description={t("optimizeDesc")}
 				action={
 					<>
 						<Button
@@ -1016,34 +1352,32 @@ function MemoryKnowledgeScreen() {
 							size="sm"
 							onClick={() => setClaimView("candidate")}
 						>
-							待批准
+							{t("tabPending")}
 						</Button>
 						<Button
 							variant={claimView === "approved" ? "default" : "outline"}
 							size="sm"
 							onClick={() => setClaimView("approved")}
 						>
-							已批准
+							{t("tabApproved")}
 						</Button>
 						<Button
 							variant={claimView === "rejected" ? "default" : "outline"}
 							size="sm"
 							onClick={() => setClaimView("rejected")}
 						>
-							已驳回
+							{t("tabRejected")}
 						</Button>
 						<Button size="sm" disabled={busy} onClick={organize}>
 							<Sparkles className="size-3.5" />
-							整理候选
+							{t("organize")}
 						</Button>
 					</>
 				}
 			>
 				{similarPairs.length > 0 ? (
 					<div className="mb-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[12px]">
-						<div className="font-medium">
-							可能重复（本地近似匹配，需你确认）
-						</div>
+						<div className="font-medium">{t("similarTitle")}</div>
 						<div className="mt-1 space-y-1.5">
 							{similarPairs.map((pair) => (
 								<div
@@ -1056,7 +1390,7 @@ function MemoryKnowledgeScreen() {
 									<span className="min-w-0 flex-1 truncate">
 										{pair.left.statementPreview}
 									</span>
-									<span className="text-muted-foreground">对比</span>
+									<span className="text-muted-foreground">{t("compare")}</span>
 									<span className="min-w-0 flex-1 truncate">
 										{pair.right.statementPreview}
 									</span>
@@ -1066,7 +1400,7 @@ function MemoryKnowledgeScreen() {
 										disabled={busy}
 										onClick={() => mergePair(pair.left.id, pair.right.id)}
 									>
-										保留左项
+										{t("keepLeft")}
 									</Button>
 									<Button
 										variant="outline"
@@ -1074,7 +1408,7 @@ function MemoryKnowledgeScreen() {
 										disabled={busy}
 										onClick={() => mergePair(pair.right.id, pair.left.id)}
 									>
-										保留右项
+										{t("keepRight")}
 									</Button>
 								</div>
 							))}
@@ -1084,7 +1418,7 @@ function MemoryKnowledgeScreen() {
 				{claimConflicts.length > 0 ? (
 					<div className="mb-2 rounded-lg border border-rose-500/30 bg-rose-500/5 px-3 py-2 text-[12px] text-rose-600 dark:text-rose-300">
 						<div className="font-medium">
-							发现 {claimConflicts.length} 组说法不一致，发布前要处理
+							{t("conflictsTitle", { count: claimConflicts.length })}
 						</div>
 						<div className="mt-1 space-y-1">
 							{claimConflicts.map((group) => (
@@ -1107,10 +1441,10 @@ function MemoryKnowledgeScreen() {
 				{visibleClaims.length === 0 ? (
 					<p className="text-muted-foreground text-[12px]">
 						{claimView === "candidate"
-							? "没有待批准的条目。先给来源「收录内容」，再点「整理候选」。"
+							? t("emptyCandidates")
 							: claimView === "approved"
-								? "还没有批准过的条目。"
-								: "没有驳回过的条目。"}
+								? t("emptyApproved")
+								: t("emptyRejected")}
 					</p>
 				) : (
 					<div className="space-y-2">
@@ -1141,22 +1475,27 @@ function MemoryKnowledgeScreen() {
 												}
 											>
 												{claim.status === "approved"
-													? "已批准"
+													? t("claimApproved")
 													: claim.status === "candidate"
-														? "待批准"
-														: "已驳回"}
+														? t("claimCandidate")
+														: t("claimRejected")}
 											</StatusPill>
 										</div>
 										<div className="text-muted-foreground text-[11px]">
-											{claim.subject} · {claim.predicate} · 置信度{" "}
-											{claim.confidence} · 证据 {claim.evidenceCount} 条
+											{claim.subject} · {claim.predicate} ·{" "}
+											{t("claimMeta", {
+												confidence: claim.confidence,
+												count: claim.evidenceCount,
+											})}
 										</div>
 									</div>
 									{claim.status === "candidate" ? (
 										<div className="flex flex-wrap items-center gap-2">
 											{alternatives.length > 0 ? (
 												<select
-													aria-label={`取代 ${claim.subject} 的已批准项`}
+													aria-label={t("supersedeAria", {
+														subject: claim.subject,
+													})}
 													className="border-border bg-background focus-visible:ring-ring/35 rounded-md border px-2 py-1 text-[11px] outline-none focus-visible:ring-2"
 													value={supersede[claim.id] ?? ""}
 													onChange={(event) =>
@@ -1166,10 +1505,12 @@ function MemoryKnowledgeScreen() {
 														}))
 													}
 												>
-													<option value="">不取代…</option>
+													<option value="">{t("noSupersede")}</option>
 													{alternatives.map((other) => (
 														<option key={other.id} value={other.id}>
-															取代：{other.statementPreview}
+															{t("supersedeOption", {
+																preview: other.statementPreview,
+															})}
 														</option>
 													))}
 												</select>
@@ -1179,7 +1520,9 @@ function MemoryKnowledgeScreen() {
 												disabled={busy}
 												onClick={() => decideClaim(claim, "approve")}
 											>
-												{supersede[claim.id] ? "取代并批准" : "批准"}
+												{supersede[claim.id]
+													? t("approveReplace")
+													: t("approve")}
 											</Button>
 											<Button
 												variant="outline"
@@ -1187,7 +1530,7 @@ function MemoryKnowledgeScreen() {
 												disabled={busy}
 												onClick={() => decideClaim(claim, "reject")}
 											>
-												不用
+												{t("rejectUse")}
 											</Button>
 										</div>
 									) : claim.status === "approved" ? (
@@ -1197,7 +1540,7 @@ function MemoryKnowledgeScreen() {
 											disabled={busy}
 											onClick={() => decideClaim(claim, "retract")}
 										>
-											撤回
+											{t("retract")}
 										</Button>
 									) : (
 										<Button
@@ -1206,7 +1549,7 @@ function MemoryKnowledgeScreen() {
 											disabled={busy}
 											onClick={() => decideClaim(claim, "reopen")}
 										>
-											恢复为待批准
+											{t("reopen")}
 										</Button>
 									)}
 								</div>
@@ -1217,29 +1560,29 @@ function MemoryKnowledgeScreen() {
 			</Panel>
 
 			<Panel
-				title="记忆包"
+				title={t("packsTitle")}
 				badge={
 					<span className="text-muted-foreground text-[11px]">
-						{packs.length} 个包
+						{t("packCount", { count: packs.length })}
 					</span>
 				}
-				description="一个记忆包是一条可分发的内容线：发布后冻结成版本，再授权给不同 Agent；历史版本不丢失。"
+				description={t("packsDesc")}
 			>
 				<div className="flex flex-wrap items-center gap-2">
 					<input
-						aria-label="记忆包名称"
+						aria-label={t("packNameAria")}
 						className="border-border bg-background focus-visible:ring-ring/35 min-w-48 rounded-md border px-2 py-1 text-[12px] outline-none focus-visible:ring-2"
-						placeholder="记忆包名称，如「工作偏好」"
+						placeholder={t("packNamePlaceholder")}
 						value={newPackName}
 						onChange={(event) => setNewPackName(event.target.value)}
 					/>
 					<select
-						aria-label="记忆包范围"
+						aria-label={t("packScopeAria")}
 						className="border-border bg-background focus-visible:ring-ring/35 rounded-md border px-2 py-1 text-[11px] outline-none focus-visible:ring-2"
 						value={newPackScopeKey}
 						onChange={(event) => setNewPackScopeKey(event.target.value)}
 					>
-						<option value="">选择范围…</option>
+						<option value="">{t("selectScope")}</option>
 						{scopeOptions.map((scopeKey) => (
 							<option key={scopeKey} value={scopeKey}>
 								{scopeKey}
@@ -1248,18 +1591,18 @@ function MemoryKnowledgeScreen() {
 					</select>
 					<Button size="sm" disabled={busy} onClick={createPack}>
 						<Package className="size-3.5" />
-						创建记忆包
+						{t("createPack")}
 					</Button>
 					{scopeOptions.length === 0 ? (
 						<span className="text-muted-foreground text-[11px]">
-							先批准候选条目，才会出现可选范围。
+							{t("scopeHint")}
 						</span>
 					) : null}
 				</div>
 
 				{packs.length === 0 ? (
 					<p className="text-muted-foreground mt-3 text-[12px]">
-						还没有记忆包。批准几条候选后新建一个，再发布第一个版本。
+						{t("emptyPacks")}
 					</p>
 				) : (
 					<div className="mt-3 space-y-2">
@@ -1282,17 +1625,23 @@ function MemoryKnowledgeScreen() {
 														pack.status === "active" ? "healthy" : "neutral"
 													}
 												>
-													{pack.status === "active" ? "使用中" : "已归档"}
+													{pack.status === "active"
+														? t("packActive")
+														: t("packArchived")}
 												</StatusPill>
 												<span className="text-muted-foreground text-[11px]">
-													{current ? `当前 v${current.version}` : "还没有发布"}
+													{current
+														? t("currentVersion", { version: current.version })
+														: t("notPublished")}
 												</span>
 												{pack.channelSourceId ? (
-													<StatusPill tone="healthy">自动跟随已启用</StatusPill>
+													<StatusPill tone="healthy">
+														{t("followEnabled")}
+													</StatusPill>
 												) : null}
 											</div>
 											<div className="text-muted-foreground text-[11px]">
-												范围：{pack.scopes.join(", ")}
+												{t("scopeLabel", { scopes: pack.scopes.join(", ") })}
 											</div>
 										</div>
 										<Button
@@ -1301,10 +1650,10 @@ function MemoryKnowledgeScreen() {
 											disabled={busy || pack.status !== "active"}
 											onClick={() => publishPack(pack)}
 										>
-											发布新版本
+											{t("publishNew")}
 										</Button>
 										<select
-											aria-label={`授权 ${pack.name} 给 Agent`}
+											aria-label={t("packGrantAria", { name: pack.name })}
 											className="border-border bg-background focus-visible:ring-ring/35 rounded-md border px-2 py-1 text-[11px] outline-none focus-visible:ring-2"
 											value={packAgent[pack.id] ?? ""}
 											onChange={(event) =>
@@ -1314,7 +1663,7 @@ function MemoryKnowledgeScreen() {
 												}))
 											}
 										>
-											<option value="">选择 Agent…</option>
+											<option value="">{t("selectAgent")}</option>
 											{agents.map((agent) => (
 												<option key={agent.id} value={agent.id}>
 													{agent.name}
@@ -1329,7 +1678,7 @@ function MemoryKnowledgeScreen() {
 											}
 											onClick={() => grantPack(pack)}
 										>
-											授权固定版
+											{t("grantFixed")}
 										</Button>
 										<Button
 											variant="outline"
@@ -1337,7 +1686,7 @@ function MemoryKnowledgeScreen() {
 											disabled={busy || !packAgent[pack.id] || !current}
 											onClick={() => grantFollowPack(pack)}
 										>
-											授权自动跟随
+											{t("grantFollow")}
 										</Button>
 										<Button
 											variant="outline"
@@ -1345,7 +1694,7 @@ function MemoryKnowledgeScreen() {
 											disabled={busy || pack.status === "archived"}
 											onClick={() => archivePack(pack)}
 										>
-											归档
+											{t("archive")}
 										</Button>
 										<Button
 											variant="outline"
@@ -1354,13 +1703,13 @@ function MemoryKnowledgeScreen() {
 											onClick={() => removePack(pack)}
 										>
 											<Trash2 className="size-3.5" />
-											移除
+											{t("remove")}
 										</Button>
 									</div>
 									<div className="border-border/70 bg-muted/20 ml-3 space-y-1.5 rounded-lg border px-3 py-2">
 										{versions.length === 0 ? (
 											<p className="text-muted-foreground text-[11px]">
-												还没有版本。点「发布新版本」冻结当前批准内容。
+												{t("noPackVersions")}
 											</p>
 										) : (
 											versions.map((version) => (
@@ -1379,14 +1728,16 @@ function MemoryKnowledgeScreen() {
 														}
 													>
 														{version.status === "archived"
-															? "内容已清理"
+															? t("versionArchived")
 															: version.id === pack.currentVersionId
-																? "当前"
-																: "历史"}
+																? t("versionCurrent")
+																: t("versionHistory")}
 													</StatusPill>
 													<span className="text-muted-foreground">
-														{version.claimCount} 条 · 约 {version.tokenEstimate}{" "}
-														tokens
+														{t("versionMeta", {
+															claims: version.claimCount,
+															tokens: version.tokenEstimate,
+														})}
 													</span>
 													{version.note ? (
 														<span className="text-muted-foreground truncate">
@@ -1402,7 +1753,7 @@ function MemoryKnowledgeScreen() {
 															disabled={busy || pack.status !== "active"}
 															onClick={() => rollbackPack(pack, version)}
 														>
-															回滚为新版本
+															{t("rollback")}
 														</Button>
 													) : null}
 													{version.id !== pack.currentVersionId &&
@@ -1413,7 +1764,7 @@ function MemoryKnowledgeScreen() {
 															disabled={busy || pack.status === "deleted"}
 															onClick={() => cleanupVersion(pack, version)}
 														>
-															清理内容
+															{t("cleanup")}
 														</Button>
 													) : null}
 												</div>
@@ -1429,13 +1780,13 @@ function MemoryKnowledgeScreen() {
 
 			{deletedPacks.length > 0 ? (
 				<Panel
-					title="隔离区 · 记忆包"
+					title={t("quarantinePacksTitle")}
 					badge={
 						<span className="text-muted-foreground text-[11px]">
-							{deletedPacks.length} 个已移除记忆包
+							{t("quarantinePacksCount", { count: deletedPacks.length })}
 						</span>
 					}
-					description="已移入隔离区并撤销授权；加密内容暂留，确认后可彻底删除。"
+					description={t("quarantinePacksDesc")}
 				>
 					<div className="space-y-2">
 						{deletedPacks.map((pack) => (
@@ -1446,10 +1797,10 @@ function MemoryKnowledgeScreen() {
 								<div className="min-w-0 flex-1 space-y-0.5">
 									<div className="flex flex-wrap items-center gap-2">
 										<span className="text-[13px] font-medium">{pack.name}</span>
-										<StatusPill tone="risk">已移除</StatusPill>
+										<StatusPill tone="risk">{t("removedMark")}</StatusPill>
 									</div>
 									<div className="text-muted-foreground truncate text-[11px]">
-										范围：{pack.scopes.join(", ")} · 密文保留中
+										{t("scopeCipher", { scopes: pack.scopes.join(", ") })}
 									</div>
 								</div>
 								<Button
@@ -1459,7 +1810,7 @@ function MemoryKnowledgeScreen() {
 									onClick={() => purgePackFully(pack)}
 								>
 									<Trash2 className="size-3.5" />
-									彻底删除
+									{t("purgeFully")}
 								</Button>
 							</div>
 						))}
@@ -1469,13 +1820,13 @@ function MemoryKnowledgeScreen() {
 
 			{deletedManifests.length > 0 ? (
 				<Panel
-					title="隔离区"
+					title={t("quarantineTitle")}
 					badge={
 						<span className="text-muted-foreground text-[11px]">
-							{deletedManifests.length} 个已移除来源
+							{t("quarantineCount", { count: deletedManifests.length })}
 						</span>
 					}
-					description="已移出管理且撤销授权；加密内容还在这里，确认后可彻底清除。"
+					description={t("quarantineDesc")}
 				>
 					<div className="space-y-2">
 						{deletedManifests.map((source) => (
@@ -1488,10 +1839,10 @@ function MemoryKnowledgeScreen() {
 										<span className="text-[13px] font-medium">
 											{source.name}
 										</span>
-										<StatusPill tone="risk">已移除</StatusPill>
+										<StatusPill tone="risk">{t("removedMark")}</StatusPill>
 									</div>
 									<div className="text-muted-foreground truncate text-[11px]">
-										{source.configSummary.root ?? ""} · 密文保留中
+										{source.configSummary.root ?? ""} · {t("cipherKept")}
 									</div>
 								</div>
 								<Button
@@ -1501,7 +1852,7 @@ function MemoryKnowledgeScreen() {
 									onClick={() => purge(source)}
 								>
 									<Trash2 className="size-3.5" />
-									彻底删除
+									{t("purgeFully")}
 								</Button>
 							</div>
 						))}

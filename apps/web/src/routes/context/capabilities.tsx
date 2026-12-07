@@ -50,18 +50,18 @@ export const Route = createFileRoute("/context/capabilities")({
 	component: CapabilitiesScreen,
 });
 
-const KIND_LABEL = {
-	skill: "Skill",
-	mcp: "MCP",
-	credential: "本地凭据",
-	source: "记忆/知识来源",
+const KIND_KEY = {
+	skill: "console.capabilities.kindSkill",
+	mcp: "console.capabilities.kindMcp",
+	credential: "console.capabilities.kindCredential",
+	source: "console.capabilities.kindSource",
 } as const;
 
-const MODE_OPTIONS: Array<{ value: GrantMode; label: string }> = [
-	{ value: "allow", label: "允许" },
-	{ value: "readonly", label: "只读" },
-	{ value: "draft", label: "草稿" },
-	{ value: "deny", label: "拒绝" },
+const MODE_OPTIONS: Array<{ value: GrantMode }> = [
+	{ value: "allow" },
+	{ value: "readonly" },
+	{ value: "draft" },
+	{ value: "deny" },
 ];
 
 function parseScopes(text: string): string[] {
@@ -190,7 +190,7 @@ function CapabilitiesScreen() {
 		}
 		const secret = credentialForm.secret.trim();
 		if (secret.length === 0) {
-			setDialogError("请填写明文密钥；它只会写入本机钥匙串。");
+			setDialogError(t("console.capabilities.errSecret"));
 			return;
 		}
 		if (credentialDialog.mode === "rotate") {
@@ -202,7 +202,7 @@ function CapabilitiesScreen() {
 					secret,
 				});
 				setCredentialDialog(null);
-				succeed("凭据已换新，旧代号立即失效。");
+				succeed(t("console.capabilities.rotated"));
 			} catch (cause) {
 				setDialogError(cause instanceof Error ? cause.message : String(cause));
 			} finally {
@@ -214,15 +214,15 @@ function CapabilitiesScreen() {
 		const scopes = parseScopes(credentialForm.scopes);
 		const ttlMinutes = Number(credentialForm.ttlMinutes);
 		if (provider.length === 0) {
-			setDialogError("请填写 provider，例如 dingtalk / crm / smtp。");
+			setDialogError(t("console.capabilities.errProvider"));
 			return;
 		}
 		if (scopes.length === 0) {
-			setDialogError("至少需要一个 scope。");
+			setDialogError(t("console.capabilities.errScope"));
 			return;
 		}
 		if (!Number.isInteger(ttlMinutes) || ttlMinutes <= 0) {
-			setDialogError("TTL 必须是正整数分钟。");
+			setDialogError(t("console.capabilities.errTtl"));
 			return;
 		}
 		setBusy(true);
@@ -235,7 +235,7 @@ function CapabilitiesScreen() {
 				ttlSeconds: ttlMinutes * 60,
 			});
 			setCredentialDialog(null);
-			succeed("凭据已存进本机钥匙串，页面只留代号。");
+			succeed(t("console.capabilities.savedKeychain"));
 		} catch (cause) {
 			setDialogError(cause instanceof Error ? cause.message : String(cause));
 		} finally {
@@ -279,14 +279,14 @@ function CapabilitiesScreen() {
 		}
 		const scopes = parseScopes(grantDialog.scopes);
 		if (grantDialog.mode !== "deny" && scopes.length === 0) {
-			setDialogError("允许 / 只读 / 草稿都需要至少一个 scope。");
+			setDialogError(t("console.capabilities.errGrantScope"));
 			return;
 		}
 		const minutes = grantDialog.expiresMinutes.trim();
 		if (minutes.length > 0) {
 			const value = Number(minutes);
 			if (!Number.isInteger(value) || value <= 0) {
-				setDialogError("过期时间必须是正整数分钟，留空表示永久。");
+				setDialogError(t("console.capabilities.errExpiry"));
 				return;
 			}
 		}
@@ -305,8 +305,11 @@ function CapabilitiesScreen() {
 			setGrantDialog(null);
 			succeed(
 				grantDialog.mode === "deny"
-					? "已将该组合设为拒绝，运行时不可见。"
-					: `已更新授权：${grantDialog.agentName} × ${grantDialog.capabilityName}。`,
+					? t("console.capabilities.setDeny")
+					: t("console.capabilities.grantUpdated", {
+							agent: grantDialog.agentName,
+							capability: grantDialog.capabilityName,
+						}),
 			);
 		} catch (cause) {
 			setDialogError(cause instanceof Error ? cause.message : String(cause));
@@ -324,7 +327,7 @@ function CapabilitiesScreen() {
 		try {
 			await revokeCredential(credentialToRevoke.id);
 			setCredentialToRevoke(null);
-			succeed("凭据已撤销，钥匙串项已删除并保留审计。");
+			succeed(t("console.capabilities.credentialRevoked"));
 		} catch (cause) {
 			setDialogError(cause instanceof Error ? cause.message : String(cause));
 		} finally {
@@ -337,7 +340,10 @@ function CapabilitiesScreen() {
 	}
 	if (status === "error" || !snapshot) {
 		return (
-			<ScreenError error={error ?? new Error("未知错误")} onRetry={retry} />
+			<ScreenError
+				error={error ?? new Error(t("console.capabilities.unknownError"))}
+				onRetry={retry}
+			/>
 		);
 	}
 
@@ -346,18 +352,20 @@ function CapabilitiesScreen() {
 		return (
 			<div className="space-y-6">
 				<PageHeader
-					eyebrow="能力与权限"
-					title="能力注册表与授权矩阵"
-					description="每项能力分四档：允许 / 只读 / 草稿 / 不允许。凭据在调用链里只以代号出现。"
+					eyebrow={t("console.capabilities.eyebrow")}
+					title={t("console.capabilities.title")}
+					description={t("console.capabilities.description")}
 				/>
 				<ScreenEmpty
 					icon={<ShieldCheck />}
-					title="还没有注册任何能力"
-					description="先扫描本机 Skills 与 MCP 服务，再逐项确认授权范围。"
+					title={t("console.capabilities.emptyTitle")}
+					description={t("console.capabilities.emptyDesc")}
 					action={
 						<Button size="sm" onClick={runScan} disabled={scanning}>
 							<RefreshCw className="size-3.5" />
-							{scanning ? "扫描中…" : "开始扫描"}
+							{scanning
+								? t("console.capabilities.scanning")
+								: t("console.capabilities.startScan")}
 						</Button>
 					}
 				/>
@@ -405,9 +413,9 @@ function CapabilitiesScreen() {
 	return (
 		<div className="space-y-6">
 			<PageHeader
-				eyebrow="能力与权限"
-				title="能力注册表与授权矩阵"
-				description="每项能力分四档：允许 / 只读 / 草稿 / 不允许。凭据在调用链里只以代号出现。"
+				eyebrow={t("console.capabilities.eyebrow")}
+				title={t("console.capabilities.title")}
+				description={t("console.capabilities.description")}
 				actions={
 					<>
 						<Button
@@ -417,11 +425,13 @@ function CapabilitiesScreen() {
 							disabled={scanning}
 						>
 							<RefreshCw className="size-3.5" />
-							{scanning ? "扫描中…" : "刷新扫描"}
+							{scanning
+								? t("console.capabilities.scanning")
+								: t("console.capabilities.refreshScan")}
 						</Button>
 						<Button size="sm" onClick={openCredentialCreate}>
 							<KeyRound className="size-3.5" />
-							新增本地凭据
+							{t("console.capabilities.addCredential")}
 						</Button>
 					</>
 				}
@@ -438,26 +448,36 @@ function CapabilitiesScreen() {
 				<StatCard
 					label="Skill"
 					value={snapshot.skills.length}
-					unit="个"
-					hint={`${snapshot.skills.filter((s) => s.evalStatus === "passed").length} 个已评估`}
+					unit={t("console.capabilities.unitItems")}
+					hint={t("console.capabilities.hintEvaluated", {
+						count: snapshot.skills.filter((s) => s.evalStatus === "passed")
+							.length,
+					})}
 				/>
 				<StatCard
-					label="MCP 服务"
+					label={t("console.capabilities.statMcp")}
 					value={snapshot.mcpServers.length}
-					unit="个"
-					hint={`${snapshot.mcpServers.filter((s) => s.health === "healthy").length} 个健康`}
+					unit={t("console.capabilities.unitItems")}
+					hint={t("console.capabilities.hintHealthy", {
+						count: snapshot.mcpServers.filter((s) => s.health === "healthy")
+							.length,
+					})}
 				/>
 				<StatCard
-					label="本地凭据"
+					label={t("console.capabilities.statCredentials")}
 					value={snapshot.credentials.length}
-					unit="个"
-					hint="仅钥匙串保存"
+					unit={t("console.capabilities.unitItems")}
+					hint={t("console.capabilities.hintKeychain")}
 				/>
 				<StatCard
-					label="授权条目"
+					label={t("console.capabilities.statGrants")}
 					value={snapshot.grants.length}
-					unit="条"
-					badge={<StatusPill tone="healthy">默认拒绝</StatusPill>}
+					unit={t("console.capabilities.unitRows")}
+					badge={
+						<StatusPill tone="healthy">
+							{t("console.capabilities.defaultDeny")}
+						</StatusPill>
+					}
 				/>
 			</div>
 
@@ -465,20 +485,20 @@ function CapabilitiesScreen() {
 				<div className="space-y-4">
 					<Panel
 						kicker="Registry"
-						title="能力注册表"
-						description="同一能力可被多个 Agent 复用，授权按 Agent 独立计算。"
+						title={t("console.capabilities.registryTitle")}
+						description={t("console.capabilities.registryDesc")}
 					>
 						<div className="mb-3">
 							<Input
 								value={capabilityQuery}
 								onChange={(event) => setCapabilityQuery(event.target.value)}
-								placeholder="搜索能力名称、路径或类型"
-								aria-label="搜索能力"
+								placeholder={t("console.capabilities.searchPlaceholder")}
+								aria-label={t("console.capabilities.searchAria")}
 							/>
 						</div>
 						{filteredItems.length === 0 ? (
 							<p className="text-muted-foreground py-6 text-center text-[12px]">
-								没有匹配的能力，换个关键词试试。
+								{t("console.capabilities.noMatch")}
 							</p>
 						) : (
 							<CapabilityRegistry
@@ -491,8 +511,8 @@ function CapabilitiesScreen() {
 
 					<Panel
 						kicker="Grant matrix"
-						title="Agent × 能力 授权矩阵"
-						description="点格子改当前档位；生成任务包时还会再收紧一次。"
+						title={t("console.capabilities.matrixTitle")}
+						description={t("console.capabilities.matrixDesc")}
 					>
 						<GrantMatrix
 							agents={matrix.agents}
@@ -504,11 +524,11 @@ function CapabilitiesScreen() {
 						/>
 					</Panel>
 
-					<Panel kicker="Audit" title="最近能力事件">
+					<Panel kicker="Audit" title={t("console.capabilities.auditTitle")}>
 						<ul className="divide-border/50 divide-y">
 							{recentAudit.length === 0 ? (
 								<p className="text-muted-foreground py-4 text-center text-[12px]">
-									暂无能力调用事件。
+									{t("console.capabilities.noAudit")}
 								</p>
 							) : (
 								recentAudit.map((event) => {
@@ -547,11 +567,11 @@ function CapabilitiesScreen() {
 				<div className="space-y-4">
 					<Panel
 						kicker="Detail"
-						title={selected?.name ?? "能力详情"}
+						title={selected?.name ?? t("console.capabilities.detailTitle")}
 						badge={
 							selected ? (
 								<span className="text-muted-foreground text-[10.5px]">
-									{KIND_LABEL[selected.kind]}
+									{t(KIND_KEY[selected.kind])}
 								</span>
 							) : null
 						}
@@ -559,34 +579,35 @@ function CapabilitiesScreen() {
 						{selected ? (
 							<div className="space-y-3">
 								<p className="text-muted-foreground text-[11.5px] leading-relaxed">
-									{meta?.description ?? "暂无能力描述。"}
+									{meta?.description ?? t("console.capabilities.noDesc")}
 								</p>
 								<div className="grid grid-cols-2 gap-2 text-[11px]">
 									<div className="glass-row rounded-lg px-3 py-2">
 										<div className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
-											评估分
+											{t("console.capabilities.evalScore")}
 										</div>
 										<div className="font-heading mt-0.5 text-sm tabular-nums">
-											{meta?.evalScore ?? "未评估"}
+											{meta?.evalScore ??
+												t("console.capabilities.notEvaluated")}
 										</div>
 									</div>
 									<div className="glass-row rounded-lg px-3 py-2">
 										<div className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
-											最近使用
+											{t("console.capabilities.lastUsed")}
 										</div>
 										<div className="font-heading mt-0.5 text-sm">
-											{meta?.lastUsed ?? "未调用"}
+											{meta?.lastUsed ?? t("console.capabilities.notCalled")}
 										</div>
 									</div>
 								</div>
 								<div>
 									<div className="text-muted-foreground mb-1.5 text-[10px] tracking-[0.14em] uppercase">
-										已授予 Scope
+										{t("console.capabilities.grantedScopes")}
 									</div>
 									<div className="flex flex-wrap gap-1">
 										{selectedScopes.length === 0 ? (
 											<span className="text-muted-foreground text-[11px]">
-												尚未授权
+												{t("console.capabilities.notGranted")}
 											</span>
 										) : (
 											selectedScopes.map((scope) => (
@@ -597,12 +618,12 @@ function CapabilitiesScreen() {
 								</div>
 								<div>
 									<div className="text-muted-foreground mb-1.5 text-[10px] tracking-[0.14em] uppercase">
-										可用 Agent
+										{t("console.capabilities.availableAgents")}
 									</div>
 									<div className="flex flex-wrap gap-1.5">
 										{selectedGrants.length === 0 ? (
 											<span className="text-muted-foreground text-[11px]">
-												无
+												{t("console.capabilities.none")}
 											</span>
 										) : (
 											selectedGrants.map((grant) => {
@@ -627,8 +648,8 @@ function CapabilitiesScreen() {
 					{activeGrantView ? (
 						<Panel
 							kicker="Policy"
-							title="任务包放行预演"
-							description="按当前任务包实时计算共同允许的范围；任何一层为空就拦下。"
+							title={t("console.capabilities.policyTitle")}
+							description={t("console.capabilities.policyDesc")}
 							badge={<Sparkles className="size-3.5 text-violet-400" />}
 						>
 							<EffectiveGrant view={activeGrantView} />
@@ -637,8 +658,8 @@ function CapabilitiesScreen() {
 
 					<Panel
 						kicker="Credential broker"
-						title="本地凭据代理"
-						description="明文只存在本机钥匙串；对外只发限时凭据代号。"
+						title={t("console.capabilities.brokerTitle")}
+						description={t("console.capabilities.brokerDesc")}
 					>
 						<CredentialBroker
 							credentials={brokerCredentials}
@@ -654,7 +675,10 @@ function CapabilitiesScreen() {
 						/>
 					</Panel>
 
-					<Panel kicker="Grant health" title="授权健康度">
+					<Panel
+						kicker="Grant health"
+						title={t("console.capabilities.healthTitle")}
+					>
 						<ul className="divide-border/50 divide-y">
 							{snapshot.grants.slice(0, 6).map((grant) => {
 								const item = items.find((i) => i.id === grant.capabilityId);
@@ -677,7 +701,9 @@ function CapabilitiesScreen() {
 										</span>
 										<StatusPill tone={mode.tone}>{t(mode.labelKey)}</StatusPill>
 										<StatusPill tone={expired ? "attention" : "neutral"}>
-											{grant.expiresAt ? shortTime(grant.expiresAt) : "永久"}
+											{grant.expiresAt
+												? shortTime(grant.expiresAt)
+												: t("console.capabilities.permanent")}
 										</StatusPill>
 									</li>
 								);
@@ -692,10 +718,12 @@ function CapabilitiesScreen() {
 				onClose={() => setCredentialDialog(null)}
 				title={
 					credentialDialog?.mode === "rotate"
-						? `轮换凭据 · ${credentialDialog.name}`
-						: "新增本地凭据"
+						? t("console.capabilities.rotateCredential", {
+								name: credentialDialog.name,
+							})
+						: t("console.capabilities.addCredential")
 				}
-				description="明文只在存进本机钥匙串时经过一次，不进返回值、日志或页面；列表里只留代号。"
+				description={t("console.capabilities.credentialDesc")}
 				footer={
 					<>
 						<Button
@@ -704,10 +732,12 @@ function CapabilitiesScreen() {
 							onClick={() => setCredentialDialog(null)}
 							disabled={busy}
 						>
-							取消
+							{t("console.capabilities.cancel")}
 						</Button>
 						<Button size="sm" onClick={submitCredential} disabled={busy}>
-							{busy ? "保存中…" : "保存到钥匙串"}
+							{busy
+								? t("console.capabilities.saving")
+								: t("console.capabilities.saveToKeychain")}
 						</Button>
 					</>
 				}
@@ -731,7 +761,7 @@ function CapabilitiesScreen() {
 					<>
 						<FormField
 							label="Scope"
-							hint="逗号或空格分隔，例如 chat.read, contact.read。"
+							hint={t("console.capabilities.scopeHintCred")}
 						>
 							<Input
 								value={credentialForm.scopes}
@@ -744,7 +774,7 @@ function CapabilitiesScreen() {
 								}
 							/>
 						</FormField>
-						<FormField label="TTL（分钟）">
+						<FormField label={t("console.capabilities.fieldTtl")}>
 							<Input
 								type="number"
 								min={1}
@@ -760,8 +790,8 @@ function CapabilitiesScreen() {
 					</>
 				) : null}
 				<FormField
-					label="明文密钥"
-					hint="换新后旧代号立即失效；该值不会再显示。"
+					label={t("console.capabilities.fieldSecret")}
+					hint={t("console.capabilities.secretHint")}
 				>
 					<Input
 						type="password"
@@ -783,9 +813,9 @@ function CapabilitiesScreen() {
 				title={
 					grantDialog
 						? `${grantDialog.agentName} × ${grantDialog.capabilityName}`
-						: "调整授权"
+						: t("console.capabilities.adjustGrant")
 				}
-				description="默认拒绝；允许 / 只读 / 草稿都需要显式 scope，且不能超过能力出厂上限。"
+				description={t("console.capabilities.grantDesc")}
 				footer={
 					<>
 						<Button
@@ -794,10 +824,12 @@ function CapabilitiesScreen() {
 							onClick={() => setGrantDialog(null)}
 							disabled={busy}
 						>
-							取消
+							{t("console.capabilities.cancel")}
 						</Button>
 						<Button size="sm" onClick={submitGrant} disabled={busy}>
-							{busy ? "保存中…" : "保存授权"}
+							{busy
+								? t("console.capabilities.saving")
+								: t("console.capabilities.saveGrant")}
 						</Button>
 					</>
 				}
@@ -805,7 +837,7 @@ function CapabilitiesScreen() {
 				<FormError message={dialogError} />
 				{grantDialog ? (
 					<>
-						<FormField label="模式">
+						<FormField label={t("console.capabilities.fieldMode")}>
 							<div className="flex flex-wrap gap-1.5">
 								{MODE_OPTIONS.map((option) => {
 									const active = grantDialog.mode === option.value;
@@ -833,7 +865,7 @@ function CapabilitiesScreen() {
 						</FormField>
 						<FormField
 							label="Scope"
-							hint="逗号或空格分隔；收窄已有授权可直接保存，扩大需先在能力端重新注册。"
+							hint={t("console.capabilities.scopeHintGrant")}
 						>
 							<Input
 								value={grantDialog.scopes}
@@ -846,7 +878,7 @@ function CapabilitiesScreen() {
 								}
 							/>
 						</FormField>
-						<FormField label="过期（分钟，留空为永久）">
+						<FormField label={t("console.capabilities.fieldExpiry")}>
 							<Input
 								type="number"
 								min={1}
@@ -861,7 +893,9 @@ function CapabilitiesScreen() {
 							/>
 						</FormField>
 						<p className="text-muted-foreground text-[10.5px]">
-							能力类型：{KIND_LABEL[grantDialog.capabilityType]}
+							{t("console.capabilities.capabilityType", {
+								kind: t(KIND_KEY[grantDialog.capabilityType]),
+							})}
 						</p>
 					</>
 				) : null}
@@ -870,8 +904,10 @@ function CapabilitiesScreen() {
 			<Modal
 				open={credentialToRevoke !== null}
 				onClose={() => setCredentialToRevoke(null)}
-				title={`撤销凭据 · ${credentialToRevoke?.name ?? ""}`}
-				description="撤销会删掉本机钥匙串里的这条凭据，旧代号立即失效；操作记录保留。"
+				title={t("console.capabilities.revokeCredentialTitle", {
+					name: credentialToRevoke?.name ?? "",
+				})}
+				description={t("console.capabilities.revokeCredentialDesc")}
 				footer={
 					<>
 						<Button
@@ -880,7 +916,7 @@ function CapabilitiesScreen() {
 							onClick={() => setCredentialToRevoke(null)}
 							disabled={busy}
 						>
-							取消
+							{t("console.capabilities.cancel")}
 						</Button>
 						<Button
 							variant="destructive"
@@ -888,14 +924,16 @@ function CapabilitiesScreen() {
 							onClick={submitCredentialRevoke}
 							disabled={busy}
 						>
-							{busy ? "撤销中…" : "确认撤销"}
+							{busy
+								? t("console.capabilities.revoking")
+								: t("console.capabilities.confirmRevoke")}
 						</Button>
 					</>
 				}
 			>
 				<FormError message={dialogError} />
 				<p className="text-muted-foreground text-[11.5px]">
-					使用该凭据的 Agent 会立刻失去访问；可以在本机重新录入。
+					{t("console.capabilities.revokeCredentialNote")}
 				</p>
 			</Modal>
 		</div>

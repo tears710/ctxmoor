@@ -116,25 +116,26 @@ const I18nContext = createContext<I18nContextValue | null>(null);
 export function I18nProvider({ children }: { children: ReactNode }) {
 	const [locale, setLocaleState] = useState<Locale>(detectInitialLocale);
 
+	const activeT = useMemo(() => createTranslate(locale), [locale]);
+
 	useEffect(() => {
 		document.documentElement.lang = locale;
+		document.title = activeT("app.title");
 		try {
 			window.localStorage.setItem(STORAGE_KEY, locale);
 		} catch {
 			// 同上，静默忽略
 		}
-	}, [locale]);
+	}, [locale, activeT]);
 
 	const setLocale = useCallback((next: Locale) => {
 		setLocaleState(next);
 		captureAnalyticsEvent("locale_changed", { locale: next });
 	}, []);
 
-	const t = useMemo(() => createTranslate(locale), [locale]);
-
 	const value = useMemo(
-		() => ({ locale, setLocale, t }),
-		[locale, setLocale, t],
+		() => ({ locale, setLocale, t: activeT }),
+		[locale, setLocale, activeT],
 	);
 
 	return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
@@ -150,6 +151,24 @@ export function useI18n(): I18nContextValue {
 
 export function useT(): TranslateFn {
 	return useI18n().t;
+}
+
+/**
+ * Translate outside React (e.g. network error messages). Reads the locale from
+ * <html lang>, which I18nProvider keeps in sync with the active locale.
+ */
+export function translateCurrent(
+	key: TranslationKey,
+	vars?: Record<string, string | number>,
+): string {
+	let locale: Locale = DEFAULT_LOCALE;
+	if (
+		typeof document !== "undefined" &&
+		isLocale(document.documentElement.lang)
+	) {
+		locale = document.documentElement.lang;
+	}
+	return createTranslate(locale)(key, vars);
 }
 
 /**

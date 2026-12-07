@@ -36,9 +36,9 @@ const THEME_OPTIONS = [
 const DATE_FORMAT_KEY = "ctxmoor.ui.date-format";
 
 const DATE_FORMATS = [
-	{ id: "iso", label: "2026-12-05（ISO）" },
-	{ id: "zh", label: "2026 年 12 月 5 日" },
-	{ id: "en", label: "Dec 5, 2026" },
+	{ id: "iso", label: "2026-12-05（ISO）", labelEn: "2026-12-05 (ISO)" },
+	{ id: "zh", label: "2026 年 12 月 5 日", labelEn: "December 5, 2026" },
+	{ id: "en", label: "Dec 5, 2026", labelEn: "Dec 5, 2026" },
 ];
 
 const THEME_LABEL: Record<
@@ -177,7 +177,7 @@ function AppearanceScreen() {
 							>
 								{DATE_FORMATS.map((format) => (
 									<option key={format.id} value={format.id}>
-										{format.label}
+										{locale === "en" ? format.labelEn : format.label}
 									</option>
 								))}
 							</select>

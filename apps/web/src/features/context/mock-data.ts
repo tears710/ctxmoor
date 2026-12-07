@@ -8,7 +8,6 @@ import type {
 	CredentialBinding,
 	GrantMode,
 	McpServer,
-	PackStatus,
 	RuntimeLease,
 	ScanCandidate,
 	ScanRun,
@@ -970,19 +969,18 @@ export function buildSnapshot(state: "ready" | "empty"): ContextSnapshot {
 	};
 }
 
-export const PACK_STATUS_LABEL: Record<PackStatus, string> = {
-	draft: "草稿",
-	preview: "预览",
-	active: "生效中",
-	expired: "已过期",
-	revoked: "已撤销",
-};
+function currentLocale(): string {
+	if (typeof document !== "undefined" && document.documentElement.lang) {
+		return document.documentElement.lang;
+	}
+	return "zh-CN";
+}
 
 export function shortTime(timestamp: number | null | undefined): string {
 	if (!timestamp) {
 		return "—";
 	}
-	return new Date(timestamp).toLocaleTimeString("zh-CN", {
+	return new Date(timestamp).toLocaleTimeString(currentLocale(), {
 		hour: "2-digit",
 		minute: "2-digit",
 		hour12: false,

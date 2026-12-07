@@ -18,7 +18,6 @@ import {
 	formatNumber,
 	PageHeader,
 	Panel,
-	ScopeChip,
 	ScreenEmpty,
 	ScreenError,
 	ScreenSkeleton,
@@ -51,8 +50,7 @@ const LOCAL_ZH = {
 	derived: "派生实体",
 	derivedHint: "可从证据反查",
 	listTitle: "跨来源文档",
-	listDescription:
-		"按来源与类型筛选；路径可检索，正文按需读取，不批量展开。",
+	listDescription: "按来源与类型筛选；路径可检索，正文按需读取，不批量展开。",
 	count: "{count} 条",
 	searchPath: "搜索路径",
 	allSources: "全部来源",
@@ -126,7 +124,8 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	readOnlyNote:
 		"Deletion and cascade cleanup are not open yet; this view is read-only and manually maintained (origin=manual) objects are never rebuilt or deleted.",
 	pickTitle: "Pick a document",
-	pickDescription: "Select a document above to inspect evidence refs and derived entities.",
+	pickDescription:
+		"Select a document above to inspect evidence refs and derived entities.",
 };
 
 function RawDataScreen() {
@@ -282,7 +281,11 @@ function RawDataScreen() {
 				kicker="Browse"
 				title={t("listTitle")}
 				description={t("listDescription")}
-				badge={<StatusPill tone="syncing">{t("count", { count: visible.length })}</StatusPill>}
+				badge={
+					<StatusPill tone="syncing">
+						{t("count", { count: visible.length })}
+					</StatusPill>
+				}
 			>
 				<div className="flex flex-wrap items-center gap-2">
 					<label className="border-border text-muted-foreground flex min-w-[220px] flex-1 items-center gap-1.5 rounded border px-2 py-1 text-[11.5px]">
@@ -350,7 +353,9 @@ function RawDataScreen() {
 									<span className="whitespace-nowrap">
 										{new Date(row.fetchedAt).toLocaleString()}
 									</span>
-									<span>{t("entityCount", { count: derived.get(row.id) ?? 0 })}</span>
+									<span>
+										{t("entityCount", { count: derived.get(row.id) ?? 0 })}
+									</span>
 								</button>
 							))}
 						</div>
@@ -394,13 +399,17 @@ function RawDataScreen() {
 								</span>
 							</div>
 							<div className="flex items-center justify-between gap-2">
-								<span className="text-muted-foreground">{t("evidenceLabel")}</span>
+								<span className="text-muted-foreground">
+									{t("evidenceLabel")}
+								</span>
 								<span className="font-mono text-[10.5px]">
 									source:{selected.sourceId}/doc:{selected.hash.slice(0, 8)}
 								</span>
 							</div>
 							<div className="flex items-center justify-between gap-2">
-								<span className="text-muted-foreground">{t("derivedLabel")}</span>
+								<span className="text-muted-foreground">
+									{t("derivedLabel")}
+								</span>
 								<span className="font-mono">
 									{t("entitiesCount", { count: derived.get(selected.id) ?? 0 })}
 								</span>

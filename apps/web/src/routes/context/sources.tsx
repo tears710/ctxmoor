@@ -64,7 +64,8 @@ const LOCAL_ZH = {
 	scanSkippedSub: "敏感 / 不支持 / 层级过深",
 	scanNoWrite: "0 个写权限",
 	scanNoWriteSub: "扫描器严格只读",
-	candidateEmpty: "没有发现新的候选来源；先运行一次扫描或在本地文件里接入目录。",
+	candidateEmpty:
+		"没有发现新的候选来源；先运行一次扫描或在本地文件里接入目录。",
 	recipePlaceholder: "选择左侧候选来源查看 Recipe",
 	certified: "已认证",
 	syncFailed: "同步失败",
@@ -121,12 +122,10 @@ const LOCAL_ZH = {
 	noRecommended: "没有新的推荐来源；已加入的目录不用重复加。",
 	localScanName: "本地扫描 · {name}",
 	candidateLocalDir: "本地目录 · {name}",
-	candidateDetailLocal:
-		"{docs} 个可接入文件 · {entries} 个一级条目",
+	candidateDetailLocal: "{docs} 个可接入文件 · {entries} 个一级条目",
 	candidateCookie: "Cookie 桥接 · {value}",
 	cookieExternal: "外部系统",
-	candidateManifest:
-		"{kind} · {client} · {count} 项清单",
+	candidateManifest: "{kind} · {client} · {count} 项清单",
 	agentMemory: "Agent 记忆",
 	agentKnowledge: "Agent 知识",
 	unknown: "未知",
@@ -144,6 +143,9 @@ const LOCAL_ZH = {
 	fSkip: "skip: sensitive_names / binary_ext",
 	fScopeLocal: "scope: 自动生成 source:local:*",
 	fDrift: "on_drift: propose_only  on_failure: isolate",
+	kickerInference: "Inference · 可解释、可修改",
+	kickerRecipe: "Generated contract · 非自由执行代码",
+	kickerVerification: "Verification · 真实同步状态",
 } as const;
 
 const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
@@ -253,6 +255,9 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	fSkip: "skip: sensitive_names / binary_ext",
 	fScopeLocal: "scope: auto-generate source:local:*",
 	fDrift: "on_drift: propose_only  on_failure: isolate",
+	kickerInference: "Inference · explainable, editable",
+	kickerRecipe: "Generated contract · not free-form code",
+	kickerVerification: "Verification · real sync status",
 };
 
 type RecipeStep =
@@ -353,7 +358,7 @@ function formulaFor(candidate: Candidate | null, t: Localize): string[] {
 
 function SourcesScreen() {
 	const t = useLocalize(LOCAL_ZH, LOCAL_EN);
-	const { status, snapshot, retry } = useSnapshot();
+	const { snapshot, retry } = useSnapshot();
 	const [sources, setSources] = useState<SourceDto[] | null>(null);
 	const [discovery, setDiscovery] = useState<LocalDiscovery | null>(null);
 	const [error, setError] = useState<Error | null>(null);
@@ -411,11 +416,15 @@ function SourcesScreen() {
 			if (docs === 0 && root.children?.length === 0) continue;
 			list.push({
 				id: `local:${root.path}`,
-				name: `本地目录 · ${root.name}`,
+				name: t("candidateLocalDir", { name: root.name }),
 				kind: "local",
-				detail: `${docs} 个可接入文件 · ${root.children?.length ?? 0} 个一级条目`,
+				detail: t("candidateDetailLocal", {
+					docs,
+					entries: root.children?.length ?? 0,
+				}),
 				path: root.path,
 				docs,
+				rootName: root.name,
 			});
 		}
 		for (const source of sources ?? []) {
@@ -431,18 +440,30 @@ function SourcesScreen() {
 							: "local",
 				detail:
 					source.kind === "cookie_http"
-						? `Cookie 桥接 · ${source.configSummary.url ?? "外部系统"}`
+						? t("candidateCookie", {
+								value: source.configSummary.url ?? t("cookieExternal"),
+							})
 						: source.kind === "agent_memory" ||
 								source.kind === "agent_knowledge"
-							? `${source.kind === "agent_memory" ? "Agent 记忆" : "Agent 知识"} · ${source.configSummary.client ?? "未知"} · ${source.configSummary.entryCount ?? 0} 项清单`
-							: `本地目录 · ${source.configSummary.path ?? "—"}`,
+							? t("candidateManifest", {
+									kind:
+										source.kind === "agent_memory"
+											? t("agentMemory")
+											: t("agentKnowledge"),
+									client: source.configSummary.client ?? t("unknown"),
+									count: source.configSummary.entryCount ?? 0,
+								})
+							: t("candidateLocalDir", {
+									name: source.configSummary.path ?? "—",
+								}),
 				path: source.configSummary.path ?? source.configSummary.root,
 				source,
 				docs: source.documentCount,
 			});
 		}
 		return list;
-	}, [discovery, sources]);
+		// t 随语言变化，需要重新生成候选文案
+	}, [discovery, sources, t]);
 
 	const selected =
 		candidates.find((candidate) => candidate.id === selectedId) ??
@@ -464,7 +485,9 @@ function SourcesScreen() {
 		}
 		await run(`connect-${candidate.id}`, async () => {
 			const created = await createLocalSource({
-				name: candidate.name.replace("本地目录 · ", "本地扫描 · "),
+				name: t("localScanName", {
+					name: candidate.rootName ?? candidate.name,
+				}),
 				path: candidate.path as string,
 				scopes: [slugScope(candidate.path as string)],
 			});
@@ -485,13 +508,15 @@ function SourcesScreen() {
 				!candidate.source && candidate.kind === "local" && candidate.docs > 0,
 		);
 		if (recommended.length === 0) {
-			setActionError("没有新的推荐来源；已加入的目录不用重复加。");
+			setActionError(t("noRecommended"));
 			return;
 		}
 		await run("recommend", async () => {
 			for (const candidate of recommended) {
 				const created = await createLocalSource({
-					name: candidate.name.replace("本地目录 · ", "本地扫描 · "),
+					name: t("localScanName", {
+						name: candidate.rootName ?? candidate.name,
+					}),
 					path: candidate.path as string,
 					scopes: [slugScope(candidate.path as string)],
 				});
@@ -507,15 +532,15 @@ function SourcesScreen() {
 		return <ScreenSkeleton stats={3} rows={2} />;
 	}
 
-	const steps = formulaFor(selected);
+	const steps = formulaFor(selected, t);
 
 	return (
 		<div className="space-y-5">
 			<PageHeader
 				tone="cyan"
-				eyebrow="Connector Studio · 自动发现 · 声明式 Recipe"
-				title="资料来源"
-				description="只读检查本机目录和已配置的连接，为每个来源列一份可看懂的同步草案。正文经加密后入库，可版本回滚和彻底删除；凭据只留代号。"
+				eyebrow={t("eyebrow")}
+				title={t("title")}
+				description={t("description")}
 				actions={
 					<>
 						<Button
@@ -525,7 +550,7 @@ function SourcesScreen() {
 							onClick={() => void load()}
 						>
 							<RefreshCw className="size-3.5" />
-							{scanning ? "扫描中…" : "重新扫描"}
+							{scanning ? t("scanning") : t("rescan")}
 						</Button>
 						<Button
 							size="sm"
@@ -533,7 +558,7 @@ function SourcesScreen() {
 							onClick={() => void connectRecommended()}
 						>
 							<Sparkles className="size-3.5" />
-							一键加入推荐
+							{t("connectRecommended")}
 						</Button>
 					</>
 				}
@@ -541,10 +566,10 @@ function SourcesScreen() {
 
 			<div className="text-muted-foreground flex flex-wrap gap-1.5 text-[11px]">
 				{[
-					"只读元数据",
-					"Recipe 自动生成",
-					"人工只放行范围",
-					"漂移只提提案",
+					t("chipReadonly"),
+					t("chipRecipe"),
+					t("chipHuman"),
+					t("chipDrift"),
 				].map((item) => (
 					<span
 						key={item}
@@ -561,32 +586,40 @@ function SourcesScreen() {
 
 			<Panel
 				kicker="Auto discovery"
-				title="来源扫描结果"
-				description={`最近扫描 ${shortTime(discovery.scannedAt)} · 3 个常用目录 · ${formatNumber(discovery.documents)} 个可接入文件 · 扫描只看结构；收录后正文加密入库。`}
-				badge={<StatusPill tone="healthy">只读扫描</StatusPill>}
+				title={t("scanTitle")}
+				description={t("scanDesc", {
+					time: shortTime(discovery.scannedAt),
+					count: formatNumber(discovery.documents),
+				})}
+				badge={<StatusPill tone="healthy">{t("readonlyScan")}</StatusPill>}
 			>
 				<ScanStrip
 					className="border-t-0 pt-1"
 					items={[
 						{
 							tone: "green",
-							title: `${sources?.length ?? 0} 个来源已加入`,
-							sub: `${active.length} 个健康`,
+							title: t("scanAdded", { count: sources?.length ?? 0 }),
+							sub: t("scanHealthySub", { count: active.length }),
 						},
 						{
 							tone: "amber",
-							title: `${candidates.filter((c) => !c.source).length} 个候选建议`,
-							sub: "勾选目录后可一键接入",
+							title: t("scanCandidates", {
+								count: candidates.filter((c) => !c.source).length,
+							}),
+							sub: t("scanCandidatesSub"),
 						},
 						{
 							tone: "slate",
-							title: `${discovery.skippedSensitive + discovery.skippedUnsupported} 项已跳过`,
-							sub: "敏感 / 不支持 / 层级过深",
+							title: t("scanSkipped", {
+								count:
+									discovery.skippedSensitive + discovery.skippedUnsupported,
+							}),
+							sub: t("scanSkippedSub"),
 						},
 						{
 							tone: "cyan",
-							title: "0 个写权限",
-							sub: "扫描器严格只读",
+							title: t("scanNoWrite"),
+							sub: t("scanNoWriteSub"),
 						},
 					]}
 				/>
@@ -594,7 +627,7 @@ function SourcesScreen() {
 
 			<Panel
 				kicker={`Recipe lifecycle · ${selected?.source?.id ?? "recipe_candidate"}`}
-				title={selected?.name ?? "选择左侧候选来源查看 Recipe"}
+				title={selected?.name ?? t("recipePlaceholder")}
 				badge={
 					selected?.source ? (
 						<StatusPill
@@ -607,13 +640,13 @@ function SourcesScreen() {
 							}
 						>
 							{selected.source.status === "active"
-								? "已认证"
+								? t("certified")
 								: selected.source.status === "error"
-									? "同步失败"
-									: "已暂停"}
+									? t("syncFailed")
+									: t("paused")}
 						</StatusPill>
 					) : (
-						<StatusPill tone="attention">待加入</StatusPill>
+						<StatusPill tone="attention">{t("pendingJoin")}</StatusPill>
 					)
 				}
 				action={
@@ -625,7 +658,7 @@ function SourcesScreen() {
 							onClick={() => void verify()}
 						>
 							<RefreshCw className="size-3.5" />
-							{busy?.startsWith("verify") ? "验证中…" : "重新同步验证"}
+							{busy?.startsWith("verify") ? t("verifying") : t("resync")}
 						</Button>
 					) : null
 				}
@@ -650,7 +683,7 @@ function SourcesScreen() {
 									{state === "done" ? (
 										<Check className="size-3 text-emerald-500" />
 									) : null}
-									{label}
+									{t(label)}
 								</span>
 							</div>
 						);
@@ -661,13 +694,13 @@ function SourcesScreen() {
 			<div className="grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
 				<Panel
 					kicker="Discovered candidates"
-					title="候选来源"
-					badge={<StatusPill tone="syncing">只读元数据</StatusPill>}
+					title={t("discoveredTitle")}
+					badge={<StatusPill tone="syncing">{t("readonlyMeta")}</StatusPill>}
 				>
 					<div className="space-y-2">
 						{candidates.length === 0 ? (
 							<p className="text-muted-foreground text-[12px]">
-								没有发现新的候选来源；先运行一次扫描或在本地文件里接入目录。
+								{t("candidateEmpty")}
 							</p>
 						) : null}
 						{candidates.map((candidate) => (
@@ -696,7 +729,7 @@ function SourcesScreen() {
 										{candidate.name}
 									</strong>
 									<StatusPill tone={candidate.source ? "healthy" : "attention"}>
-										{candidate.source ? "已加入" : "建议"}
+										{candidate.source ? t("joined") : t("suggested")}
 									</StatusPill>
 								</div>
 								<p className="text-muted-foreground mt-1.5 truncate text-[11.5px]">
@@ -712,17 +745,20 @@ function SourcesScreen() {
 									</ScopeChip>
 									<ScopeChip muted>
 										{candidate.kind === "cookie"
-											? "Cookie · 代号"
+											? t("cookieAlias")
 											: candidate.kind === "manifest"
 												? candidate.source?.configSummary.contentIngested
-													? "清单 · 内容已收录"
-													: "清单 · 待收录"
-												: "本地 · hash"}
+													? t("manifestIngested")
+													: t("manifestPending")
+												: t("localHash")}
 									</ScopeChip>
 									<ScopeChip muted>
 										{candidate.kind === "manifest"
-											? `${candidate.source?.configSummary.entryCount ?? 0} 项清单`
-											: `${candidate.docs} 文档`}
+											? t("entryCount", {
+													count:
+														candidate.source?.configSummary.entryCount ?? 0,
+												})
+											: t("docCount", { count: candidate.docs })}
 									</ScopeChip>
 								</div>
 								{!candidate.source && candidate.path ? (
@@ -737,7 +773,7 @@ function SourcesScreen() {
 											}}
 										>
 											<Check className="size-3.5" />
-											接入并同步
+											{t("connectSync")}
 										</Button>
 									</div>
 								) : null}
@@ -746,17 +782,17 @@ function SourcesScreen() {
 					</div>
 					<div className="text-muted-foreground border-border/70 mt-3 flex items-start gap-2 border-t pt-3 text-[11px] leading-4">
 						<ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-emerald-500" />
-						凭据只使用本机代号；正文与网页指令不能改变 Recipe、授权或动作策略。
+						{t("boundaryNote")}
 					</div>
 				</Panel>
 
 				<div className="space-y-4">
 					<Panel
-						kicker="Inference · 可解释、可修改"
-						title="认证、增量与数据边界"
+						kicker={t("kickerInference")}
+						title={t("boundaryTitle")}
 						badge={
 							<StatusPill tone="syncing">
-								{selected?.kind === "cookie" ? "C2 · Cookie" : "C0 · 文件"}
+								{selected?.kind === "cookie" ? t("kindCookie") : t("kindFile")}
 							</StatusPill>
 						}
 					>
@@ -765,16 +801,18 @@ function SourcesScreen() {
 								<span>
 									<strong className="block font-medium">
 										{selected?.kind === "cookie"
-											? "Cookie · 只读抓取"
-											: "本地目录 · 只读"}
+											? t("cookieReadonly")
+											: t("localReadonly")}
 									</strong>
 									<small className="text-muted-foreground">
 										{selected?.kind === "cookie"
-											? "凭据存于钥匙串，URL 先经 daemon 校验"
-											: "只读取选定目录，敏感文件名与二进制跳过"}
+											? t("cookieCred")
+											: t("localCred")}
 									</small>
 								</span>
-								<ScopeChip>{selected?.source ? "已确认" : "待确认"}</ScopeChip>
+								<ScopeChip>
+									{selected?.source ? t("confirmed") : t("toConfirm")}
+								</ScopeChip>
 								<span className="text-muted-foreground font-mono text-[11px]">
 									0.98
 								</span>
@@ -783,12 +821,10 @@ function SourcesScreen() {
 								<span>
 									<strong className="block font-medium">
 										{selected?.kind === "cookie"
-											? "增量游标 · last_sync_at"
-											: "增量游标 · file hash"}
+											? t("cursorCookie")
+											: t("cursorFile")}
 									</strong>
-									<small className="text-muted-foreground">
-										重复内容按 hash 去重，不重复入库
-									</small>
+									<small className="text-muted-foreground">{t("dedupe")}</small>
 								</span>
 								<ScopeChip>checkpoint</ScopeChip>
 								<span className="text-muted-foreground font-mono text-[11px]">
@@ -797,12 +833,12 @@ function SourcesScreen() {
 							</div>
 							<div className="grid grid-cols-[1fr_auto_auto] items-center gap-3 py-2">
 								<span>
-									<strong className="block font-medium">PII · 默认遮罩</strong>
+									<strong className="block font-medium">{t("piiTitle")}</strong>
 									<small className="text-muted-foreground">
-										进入 Context Pack 前再次收窄；不进入模型上下文
+										{t("piiDesc")}
 									</small>
 								</span>
-								<StatusPill tone="attention">默认遮罩</StatusPill>
+								<StatusPill tone="attention">{t("masked")}</StatusPill>
 								<span className="text-muted-foreground font-mono text-[11px]">
 									0.91
 								</span>
@@ -811,9 +847,11 @@ function SourcesScreen() {
 					</Panel>
 
 					<Panel
-						kicker="Generated contract · 非自由执行代码"
+						kicker={t("kickerRecipe")}
 						title="SourceRecipe"
-						action={<StatusPill tone="healthy">物化完成</StatusPill>}
+						action={
+							<StatusPill tone="healthy">{t("recipeMaterialized")}</StatusPill>
+						}
 					>
 						<div className="bg-muted/40 border-border/70 overflow-hidden rounded-md border">
 							{steps.map((line, index) => (
@@ -831,8 +869,8 @@ function SourcesScreen() {
 					</Panel>
 
 					<Panel
-						kicker="Verification · 真实同步状态"
-						title="验证结果"
+						kicker={t("kickerVerification")}
+						title={t("verifyTitle")}
 						badge={
 							<StatusPill
 								tone={
@@ -844,21 +882,28 @@ function SourcesScreen() {
 								}
 							>
 								{selected?.source?.lastError
-									? "需处理"
+									? t("needsHandling")
 									: selected?.source
-										? `${selected.source.documentCount} 文档`
-										: "未加入"}
+										? t("docCountBadge", {
+												count: selected.source.documentCount,
+											})
+										: t("notJoined")}
 							</StatusPill>
 						}
 					>
 						<div className="grid gap-2 sm:grid-cols-3">
 							{[
 								[
-									"增量与哈希",
-									`${selected?.source?.documentCount ?? 0} 个文档`,
+									t("metricIncremental"),
+									t("metricIncrementalValue", {
+										count: selected?.source?.documentCount ?? 0,
+									}),
 								],
-								["最近同步", shortTime(selected?.source?.lastSyncedAt ?? null)],
-								["错误", selected?.source?.lastError ?? "无"],
+								[
+									t("metricLastSync"),
+									shortTime(selected?.source?.lastSyncedAt ?? null),
+								],
+								[t("metricError"), selected?.source?.lastError ?? t("none")],
 							].map(([label, value]) => (
 								<div
 									key={label}
@@ -879,24 +924,24 @@ function SourcesScreen() {
 
 			<div className="grid gap-4 sm:grid-cols-3">
 				<StatCard
-					label="已加入来源"
+					label={t("statJoined")}
 					value={sources?.length ?? 0}
-					unit="个"
-					hint={`${active.length} 个健康`}
+					unit={t("statUnit")}
+					hint={t("hintHealthy", { count: active.length })}
 				/>
 				<StatCard
-					label="L0 文档"
+					label={t("statDocs")}
 					value={formatNumber(documents)}
-					hint="来自已同步来源"
+					hint={t("hintFromSynced")}
 				/>
 				<StatCard
-					label="扫描候选"
+					label={t("statCandidates")}
 					value={scanCandidates}
-					unit="个"
+					unit={t("statUnit")}
 					hint={
 						errored.length > 0
-							? `${errored.length} 个来源同步失败`
-							: "无同步失败"
+							? t("hintSyncFailed", { count: errored.length })
+							: t("hintNoFail")
 					}
 				/>
 			</div>

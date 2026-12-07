@@ -78,6 +78,13 @@ const LOCAL_ZH = {
 	issueDeletedSource: "证据来源已删除",
 	issueStaleEvidence: "证据快照失效",
 	issueScopeEscape: "Scope 越界",
+	feedbackTitle: "引用反馈",
+	feedbackDesc:
+		"Agent 自报与 Owner 确认分开记录；只有确认后的冲突/证据不足会影响评测判定。",
+	feedbackCount: "{count} 条",
+	noFeedback: "还没有引用反馈。",
+	confirmFeedback: "确认",
+	disputeFeedback: "质疑",
 } as const;
 
 const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
@@ -130,6 +137,13 @@ const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
 	issueDeletedSource: "Evidence source deleted",
 	issueStaleEvidence: "Evidence snapshot stale",
 	issueScopeEscape: "Scope escape",
+	feedbackTitle: "Citation feedback",
+	feedbackDesc:
+		"Agent self-reports and Owner confirmations are recorded separately; only confirmed conflicts or insufficient evidence affect evaluation verdicts.",
+	feedbackCount: "{count} rows",
+	noFeedback: "No citation feedback yet.",
+	confirmFeedback: "Confirm",
+	disputeFeedback: "Dispute",
 };
 
 const VERDICT_META: Record<
@@ -544,12 +558,16 @@ function QualityScreen() {
 
 			<Panel
 				kicker="Citation feedback"
-				title="引用反馈"
-				description="Agent 自报与 Owner 确认分开记录；只有确认后的冲突/证据不足会影响评测判定。"
-				badge={<StatusPill tone="neutral">{feedback.length} 条</StatusPill>}
+				title={t("feedbackTitle")}
+				description={t("feedbackDesc")}
+				badge={
+					<StatusPill tone="neutral">
+						{t("feedbackCount", { count: feedback.length })}
+					</StatusPill>
+				}
 			>
 				{feedback.length === 0 ? (
-					<p className="text-muted-foreground text-[12px]">还没有引用反馈。</p>
+					<p className="text-muted-foreground text-[12px]">{t("noFeedback")}</p>
 				) : (
 					<div className="divide-border/70 divide-y text-[11.5px]">
 						{feedback.map((entry) => (
@@ -589,7 +607,7 @@ function QualityScreen() {
 											disabled={busy}
 											onClick={() => void decideFeedback(entry.id, "confirmed")}
 										>
-											确认
+											{t("confirmFeedback")}
 										</Button>
 										<Button
 											variant="ghost"
@@ -597,7 +615,7 @@ function QualityScreen() {
 											disabled={busy}
 											onClick={() => void decideFeedback(entry.id, "disputed")}
 										>
-											质疑
+											{t("disputeFeedback")}
 										</Button>
 									</>
 								) : null}

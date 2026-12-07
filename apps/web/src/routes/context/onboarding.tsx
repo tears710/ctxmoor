@@ -23,7 +23,7 @@ import {
 	previewPack,
 	startDaemonScan,
 } from "@/features/context/daemon-client";
-import { PACK_STATUS_LABEL, shortTime } from "@/features/context/mock-data";
+import { shortTime } from "@/features/context/mock-data";
 import { useSnapshot } from "@/features/context/mock-state";
 import {
 	formatNumber,
@@ -39,7 +39,7 @@ import {
 	MODE_META,
 	PACK_STATUS_TONE,
 } from "@/features/context/view-models";
-import { useT } from "@/lib/i18n";
+import { type TranslateFn, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/onboarding")({
 	component: OnboardingScreen,
@@ -58,6 +58,7 @@ function candidateState(
 		skills: Array<{ name: string }>;
 		mcpServers: Array<{ name: string }>;
 	},
+	t: TranslateFn,
 ): { label: string; tone: "healthy" | "neutral" } {
 	if (candidate.kind === "agent") {
 		const connected = snapshot.agents.some(
@@ -67,16 +68,16 @@ function candidateState(
 					agent.configPath === candidate.configPath),
 		);
 		return connected
-			? { label: "已接入", tone: "healthy" }
-			: { label: "已发现", tone: "neutral" };
+			? { label: t("console.onboarding.stateConnected"), tone: "healthy" }
+			: { label: t("console.onboarding.stateDiscovered"), tone: "neutral" };
 	}
 	const registered =
 		candidate.kind === "skill"
 			? snapshot.skills.some((skill) => skill.name === candidate.name)
 			: snapshot.mcpServers.some((server) => server.name === candidate.name);
 	return registered
-		? { label: "已加入", tone: "healthy" }
-		: { label: "已发现", tone: "neutral" };
+		? { label: t("console.onboarding.stateJoined"), tone: "healthy" }
+		: { label: t("console.onboarding.stateDiscovered"), tone: "neutral" };
 }
 
 function OnboardingScreen() {
@@ -111,7 +112,7 @@ function OnboardingScreen() {
 	const runOnboard = async () => {
 		const id = snapshot?.scan.id;
 		if (!id) {
-			setScanError("先检查一次本机，再加入检查到的项目。");
+			setScanError(t("console.onboarding.errNoScan"));
 			return;
 		}
 		setOnboarding(true);
@@ -120,7 +121,13 @@ function OnboardingScreen() {
 		try {
 			const result = await onboardScan(id);
 			setOnboardNote(
-				`已加入 ${result.report.agents} 个助手 · ${result.report.skills} 个技能 · ${result.report.mcp} 个工具服务，跳过 ${result.report.skipped} 项；整理出 ${result.ontology.entities} 个词条。`,
+				t("console.onboarding.onboardNote", {
+					agents: result.report.agents,
+					skills: result.report.skills,
+					mcp: result.report.mcp,
+					skipped: result.report.skipped,
+					entities: result.ontology.entities,
+				}),
 			);
 			retry();
 		} catch (cause) {
@@ -169,25 +176,30 @@ function OnboardingScreen() {
 	}
 	if (status === "error" || !snapshot) {
 		return (
-			<ScreenError error={error ?? new Error("未知错误")} onRetry={retry} />
+			<ScreenError
+				error={error ?? new Error(t("console.onboarding.unknownError"))}
+				onRetry={retry}
+			/>
 		);
 	}
 	if (snapshot.candidates.length === 0) {
 		return (
 			<div className="space-y-6">
 				<PageHeader
-					eyebrow="首次激活 · 约 10 分钟"
-					title="让一个助手用上你批准的资料"
-					description="检查本机 → 你确认允许 → 生成任务包 → 复制连接片段。四步之后，助手只能拿到你批准的那部分资料。"
+					eyebrow={t("console.onboarding.eyebrow")}
+					title={t("console.onboarding.title")}
+					description={t("console.onboarding.description")}
 				/>
 				<ScreenEmpty
 					icon={<ScanSearch />}
-					title="还没有扫描到本机 Agent"
-					description="确认本机装了 Qoder / Claude Code / Codex 后再检查；只读配置，不读密钥。"
+					title={t("console.onboarding.emptyTitle")}
+					description={t("console.onboarding.emptyDesc")}
 					action={
 						<Button size="sm" onClick={runScan} disabled={scanning}>
 							<RefreshCw className="size-3.5" />
-							{scanning ? "扫描中…" : "开始扫描"}
+							{scanning
+								? t("console.onboarding.scanning")
+								: t("console.onboarding.startScan")}
 						</Button>
 					}
 				/>
@@ -207,35 +219,42 @@ function OnboardingScreen() {
 	const steps = [
 		{
 			step: "01",
-			title: "扫描探测",
-			description: "读取本机 Agent 配置、Skill 与 MCP 声明，不读取密钥。",
+			title: t("console.onboarding.step1Title"),
+			description: t("console.onboarding.step1Desc"),
 			done: snapshot.candidates.length > 0,
-			detail: `${snapshot.scan.agentsFound} Agent · ${snapshot.scan.skillsFound + snapshot.scan.mcpFound} 能力`,
+			detail: t("console.onboarding.step1Detail", {
+				agents: snapshot.scan.agentsFound,
+				capabilities: snapshot.scan.skillsFound + snapshot.scan.mcpFound,
+			}),
 		},
 		{
 			step: "02",
-			title: "确认授权",
-			description: "逐条确认能力范围，默认拒绝，scope 只能收窄。",
+			title: t("console.onboarding.step2Title"),
+			description: t("console.onboarding.step2Desc"),
 			done: snapshot.grants.length > 0,
-			detail: `${snapshot.grants.length} 条授权`,
+			detail: t("console.onboarding.step2Detail", {
+				count: snapshot.grants.length,
+			}),
 		},
 		{
 			step: "03",
-			title: "生成任务包",
-			description: "按任务发一条限时临时授权和凭据代号。",
+			title: t("console.onboarding.step3Title"),
+			description: t("console.onboarding.step3Desc"),
 			done: activePack !== undefined,
 			detail: meetingPack
-				? `${meetingPack.task} · ${PACK_STATUS_LABEL[meetingPack.status]}`
-				: "尚未创建",
+				? `${meetingPack.task} · ${t(`console.packStatus.${meetingPack.status}`)}`
+				: t("console.onboarding.notCreated"),
 		},
 		{
 			step: "04",
-			title: "接入 Agent",
-			description: "签发 Agent Key，接入后即可受控调用。",
+			title: t("console.onboarding.step4Title"),
+			description: t("console.onboarding.step4Desc"),
 			done: keyAgent !== null,
 			detail: keyAgent
-				? `已签发 · ${snippet?.maskedKey ?? "ctx_agent_***"}`
-				: "等待签发 Agent Key",
+				? t("console.onboarding.step4Signed", {
+						key: snippet?.maskedKey ?? "ctx_agent_***",
+					})
+				: t("console.onboarding.step4Waiting"),
 		},
 	];
 	const doneCount = steps.filter((item) => item.done).length;
@@ -262,9 +281,9 @@ function OnboardingScreen() {
 	return (
 		<div className="space-y-6">
 			<PageHeader
-				eyebrow="首次激活 · 约 10 分钟"
-				title="让一个助手用上你批准的资料"
-				description="检查本机 → 你确认允许 → 生成任务包 → 复制连接片段。四步之后，助手只能拿到你批准的那部分资料。"
+				eyebrow={t("console.onboarding.eyebrow")}
+				title={t("console.onboarding.title")}
+				description={t("console.onboarding.description")}
 				actions={
 					<>
 						<Button
@@ -274,7 +293,9 @@ function OnboardingScreen() {
 							disabled={scanning}
 						>
 							<RefreshCw className="size-3.5" />
-							{scanning ? "扫描中…" : "重新扫描"}
+							{scanning
+								? t("console.onboarding.scanning")
+								: t("console.onboarding.rescan")}
 						</Button>
 						<Button
 							size="sm"
@@ -282,7 +303,9 @@ function OnboardingScreen() {
 							disabled={onboarding || !snapshot.scan.id}
 						>
 							<Sparkles className="size-3.5" />
-							{onboarding ? "加入中…" : "一键加入检查到的项目"}
+							{onboarding
+								? t("console.onboarding.onboarding")
+								: t("console.onboarding.onboardCta")}
 						</Button>
 					</>
 				}
@@ -297,7 +320,7 @@ function OnboardingScreen() {
 
 			<Panel
 				kicker="Progress"
-				title="激活进度"
+				title={t("console.onboarding.progressTitle")}
 				badge={
 					<StatusPill tone={doneCount === steps.length ? "healthy" : "syncing"}>
 						{doneCount} / {steps.length}
@@ -327,9 +350,13 @@ function OnboardingScreen() {
 											<Check className="size-3" />
 										</span>
 									) : current ? (
-										<StatusPill tone="violet">当前</StatusPill>
+										<StatusPill tone="violet">
+											{t("console.onboarding.current")}
+										</StatusPill>
 									) : (
-										<StatusPill tone="neutral">待开始</StatusPill>
+										<StatusPill tone="neutral">
+											{t("console.onboarding.toStart")}
+										</StatusPill>
 									)}
 								</div>
 								<div className="font-heading mt-2 text-[13px] font-medium">
@@ -351,15 +378,19 @@ function OnboardingScreen() {
 				<div className="space-y-4">
 					<Panel
 						kicker="Step 01 · Scan"
-						title="扫描结果"
+						title={t("console.onboarding.scanTitle")}
 						badge={
 							<StatusPill
 								tone={snapshot.scan.status === "succeeded" ? "healthy" : "risk"}
 							>
-								{snapshot.scan.status === "succeeded" ? "已完成" : "异常"}
+								{snapshot.scan.status === "succeeded"
+									? t("console.onboarding.scanDone")
+									: t("console.onboarding.scanAbnormal")}
 							</StatusPill>
 						}
-						description={`开始 ${shortTime(snapshot.scan.startedAt)} · 只读配置，不落密钥`}
+						description={t("console.onboarding.scanDesc", {
+							time: shortTime(snapshot.scan.startedAt),
+						})}
 					>
 						<div className="mb-4 grid grid-cols-3 gap-2">
 							{[
@@ -379,7 +410,7 @@ function OnboardingScreen() {
 						</div>
 						<ul className="divide-border/50 divide-y">
 							{snapshot.candidates.map((candidate) => {
-								const state = candidateState(candidate, snapshot);
+								const state = candidateState(candidate, snapshot, t);
 								return (
 									<li
 										key={`${candidate.kind}-${candidate.name}-${candidate.configPath}`}
@@ -403,18 +434,24 @@ function OnboardingScreen() {
 
 					<Panel
 						kicker="Step 02 · Grant"
-						title="授权建议"
-						description="默认拒绝；只读与草稿档位会进一步收窄 scope。"
+						title={t("console.onboarding.grantTitle")}
+						description={t("console.onboarding.grantDesc")}
 					>
 						<div className="overflow-x-auto">
 							<table className="w-full border-collapse text-left text-[11.5px]">
 								<thead>
 									<tr className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
 										<th className="pb-2 font-medium">Agent</th>
-										<th className="pb-2 font-medium">能力</th>
-										<th className="pb-2 font-medium">模式</th>
+										<th className="pb-2 font-medium">
+											{t("console.onboarding.colCapability")}
+										</th>
+										<th className="pb-2 font-medium">
+											{t("console.onboarding.colMode")}
+										</th>
 										<th className="pb-2 font-medium">Scope</th>
-										<th className="pb-2 text-right font-medium">风险</th>
+										<th className="pb-2 text-right font-medium">
+											{t("console.onboarding.colRisk")}
+										</th>
 									</tr>
 								</thead>
 								<tbody className="divide-border/50 divide-y">
@@ -462,29 +499,33 @@ function OnboardingScreen() {
 				<div className="space-y-4">
 					<Panel
 						kicker="Step 03 · Pack"
-						title="第一个任务包"
+						title={t("console.onboarding.packTitle")}
 						badge={
 							<StatusPill
 								tone={
 									meetingPack ? PACK_STATUS_TONE[meetingPack.status] : "neutral"
 								}
 							>
-								{meetingPack ? PACK_STATUS_LABEL[meetingPack.status] : "未创建"}
+								{meetingPack
+									? t(`console.packStatus.${meetingPack.status}`)
+									: t("console.onboarding.packNotCreated")}
 							</StatusPill>
 						}
-						description="任务级最小 scope，TTL 到期自动失效。"
+						description={t("console.onboarding.packDesc")}
 					>
 						{meetingPack ? (
 							<div className="glass-row space-y-1 rounded-xl p-3">
 								<div className="text-muted-foreground text-[10px] tracking-[0.14em] uppercase">
-									任务
+									{t("console.onboarding.taskLabel")}
 								</div>
 								<div className="font-heading text-[13px]">
 									{meetingPack.task}
 								</div>
 								<div className="flex flex-wrap gap-1.5 pt-1">
 									{meetingPack.scopes.length === 0 ? (
-										<ScopeChip muted>未设置 scope</ScopeChip>
+										<ScopeChip muted>
+											{t("console.onboarding.noScope")}
+										</ScopeChip>
 									) : (
 										meetingPack.scopes.map((scope) => (
 											<ScopeChip key={scope}>{scope}</ScopeChip>
@@ -494,13 +535,15 @@ function OnboardingScreen() {
 							</div>
 						) : (
 							<p className="text-muted-foreground text-[11.5px]">
-								还没有任务包。先到「任务包」页写清任务、勾选允许范围，再回来预览。
+								{t("console.onboarding.noPack")}
 							</p>
 						)}
 
 						<div className="mt-4 space-y-2">
 							<div className="flex items-center justify-between text-[11px]">
-								<span className="text-muted-foreground">Token 预算</span>
+								<span className="text-muted-foreground">
+									{t("console.onboarding.tokenBudget")}
+								</span>
 								<span className="tabular-nums">
 									{meetingPack ? formatNumber(meetingPack.tokenBudget) : "—"}{" "}
 									tokens
@@ -509,18 +552,30 @@ function OnboardingScreen() {
 							{visiblePreview ? (
 								<div className="glass-row space-y-1 rounded-lg px-3 py-2 text-[10.5px] tabular-nums">
 									<div>
-										预计 {formatNumber(visiblePreview.estimatedTokens)} tokens ·{" "}
-										{visiblePreview.effectiveScopes.length} 个有效 scope
+										{t("console.onboarding.previewEstimate", {
+											tokens: formatNumber(visiblePreview.estimatedTokens),
+											count: visiblePreview.effectiveScopes.length,
+										})}
 									</div>
 									<div className="text-muted-foreground">
 										{visiblePreview.allowed
-											? "共同允许的范围非空，可激活"
-											: `共同允许的范围为空：${[...new Set(visiblePreview.capabilities.flatMap((cap) => cap.reasons))].join(", ") || "缺少授权"}`}
+											? t("console.onboarding.previewOk")
+											: t("console.onboarding.previewEmpty", {
+													reasons:
+														[
+															...new Set(
+																visiblePreview.capabilities.flatMap(
+																	(cap) => cap.reasons,
+																),
+															),
+														].join(", ") ||
+														t("console.onboarding.missingGrants"),
+												})}
 									</div>
 								</div>
 							) : (
 								<p className="text-muted-foreground text-[10.5px]">
-									预览会由 daemon 计算 允许范围，不写入任何授权。
+									{t("console.onboarding.previewNote")}
 								</p>
 							)}
 							{previewError ? (
@@ -532,7 +587,7 @@ function OnboardingScreen() {
 							<Link to="/context/packs" search={{ new: true }}>
 								<Button size="sm">
 									<Sparkles className="size-3.5" />
-									生成任务包
+									{t("console.onboarding.generatePack")}
 								</Button>
 							</Link>
 							<Button
@@ -541,17 +596,21 @@ function OnboardingScreen() {
 								onClick={() => void runPackPreview()}
 								disabled={!meetingPack || previewing}
 							>
-								{previewing ? "计算中…" : "预览 允许范围"}
+								{previewing
+									? t("console.onboarding.computing")
+									: t("console.onboarding.previewScopes")}
 							</Button>
 						</div>
 					</Panel>
 
 					<Panel
 						kicker="Step 04 · Connect"
-						title="接入片段"
+						title={t("console.onboarding.snippetTitle")}
 						badge={
 							<StatusPill tone={keyAgent ? "healthy" : "attention"}>
-								{keyAgent ? "已签发" : "待签发"}
+								{keyAgent
+									? t("console.onboarding.signed")
+									: t("console.onboarding.toSign")}
 							</StatusPill>
 						}
 					>
@@ -559,7 +618,7 @@ function OnboardingScreen() {
 							<div className="glass-row space-y-1 rounded-xl p-3">
 								<div className="text-muted-foreground flex items-center gap-1.5 text-[10px] tracking-[0.14em] uppercase">
 									<Terminal className="size-3" />
-									MCP 端点
+									{t("console.onboarding.mcpEndpoint")}
 								</div>
 								<code className="block font-mono text-[11.5px]">
 									http://127.0.0.1:8787/mcp
@@ -574,16 +633,18 @@ function OnboardingScreen() {
 									{snippet?.maskedKey ?? "ctx_agent_***"}
 								</code>
 								<div className="text-muted-foreground text-[10.5px]">
-									只显示掩码。明文仅在生成时展示一次，之后无法再次读取。
+									{t("console.onboarding.maskedNote")}
 								</div>
 							</div>
 							<div className="flex items-center gap-1.5 text-[11px] text-emerald-600 dark:text-emerald-300">
 								<Check className="size-3.5" />
-								Agent 调用只会命中本机 daemon
+								{t("console.onboarding.daemonNote")}
 							</div>
 							<Link to="/context/agents">
 								<Button variant="outline" size="sm">
-									{keyAgent ? "轮换或查看接入片段" : "去签发 Agent Key"}
+									{keyAgent
+										? t("console.onboarding.rotateSnippet")
+										: t("console.onboarding.goSign")}
 									<ArrowRight className="size-3.5" />
 								</Button>
 							</Link>

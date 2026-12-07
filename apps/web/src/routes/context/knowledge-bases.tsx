@@ -145,7 +145,7 @@ function KnowledgeBasesScreen() {
 		}
 		if (isQmind && qmindCommand) {
 			return {
-				label: "全部 QMind 知识库",
+				label: t("console.knowledgeBases.qmindAllNotebooks"),
 				config: { provider: selected, command: qmindCommand },
 			};
 		}
@@ -316,7 +316,9 @@ function KnowledgeBasesScreen() {
 				description={
 					status?.ready
 						? quick
-							? `已自动发现「${quick.label}」，可直接接入，或手动改选。`
+							? t("console.knowledgeBases.autoDiscovered", {
+									label: quick.label,
+								})
 							: t("console.knowledgeBases.configureReady")
 						: t("console.knowledgeBases.configureBlocked", {
 								detail: status?.detail ?? "",
@@ -332,14 +334,18 @@ function KnowledgeBasesScreen() {
 			>
 				{quick ? (
 					<div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-[12px]">
-						<span>自动发现：{quick.label}</span>
+						<span>
+							{t("console.knowledgeBases.autoDiscoveredLabel", {
+								label: quick.label,
+							})}
+						</span>
 						<Button
 							size="sm"
 							disabled={busy}
 							onClick={() => void quickCreate()}
 						>
 							<Database className="size-3.5" />
-							一键接入
+							{t("console.knowledgeBases.oneClickConnect")}
 						</Button>
 					</div>
 				) : null}
@@ -367,13 +373,17 @@ function KnowledgeBasesScreen() {
 										}
 									}}
 								>
-									<option value="">选择…</option>
+									<option value="">
+										{t("console.knowledgeBases.selectPlaceholder")}
+									</option>
 									{targetOptions.map((option) => (
 										<option key={option.id} value={option.id}>
 											{option.name}
 										</option>
 									))}
-									<option value="__manual__">手动填写…</option>
+									<option value="__manual__">
+										{t("console.knowledgeBases.manualPlaceholder")}
+									</option>
 								</select>
 							) : (
 								<Input
@@ -397,7 +407,9 @@ function KnowledgeBasesScreen() {
 								</span>
 								{bailianWorkspace ? (
 									<p className="text-muted-foreground rounded-md border border-dashed px-3 py-2">
-										{bailianWorkspace}（已自动识别）
+										{t("console.knowledgeBases.autoRecognized", {
+											workspace: bailianWorkspace,
+										})}
 									</p>
 								) : (
 									<Input
@@ -427,7 +439,7 @@ function KnowledgeBasesScreen() {
 							</span>
 							{qmindCommand ? (
 								<p className="text-muted-foreground rounded-md border border-dashed px-3 py-2">
-									已从 CTXMOOR_QMIND_MCP 识别；默认读取全部笔记本
+									{t("console.knowledgeBases.qmindEnvHint")}
 								</p>
 							) : (
 								<Input
@@ -476,7 +488,11 @@ function KnowledgeBasesScreen() {
 				kicker="Sources"
 				title={t("console.knowledgeBases.listTitle")}
 				description={t("console.knowledgeBases.listDescription")}
-				badge={<StatusPill tone="neutral">{sources.length} 个</StatusPill>}
+				badge={
+					<StatusPill tone="neutral">
+						{t("console.knowledgeBases.countUnit", { count: sources.length })}
+					</StatusPill>
+				}
 			>
 				{sources.length === 0 ? (
 					<p className="text-muted-foreground text-[12px]">

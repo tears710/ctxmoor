@@ -34,6 +34,7 @@ import {
 	ScreenSkeleton,
 	StatCard,
 } from "@/features/context/ui";
+import { useLocalize } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/skills-mcp")({
 	component: SkillsMcpScreen,
@@ -46,6 +47,215 @@ export const Route = createFileRoute("/context/skills-mcp")({
 		q: typeof search.q === "string" ? search.q : "",
 	}),
 });
+
+const LOCAL_ZH = {
+	eyebrow: "添加内容 · 技能与工具",
+	title: "技能与工具",
+	description:
+		"检查本机 Qoder、Claude Code、Codex 里的技能和工具服务，列出重复和冲突，由你勾选哪些加入管理。只读配置，不会改它们。",
+	checking: "检查中…",
+	checkMachine: "检查本机",
+	lastScan: "最近扫描 {time}",
+	scanStarted: "扫描已启动，结果约 1 秒后刷新。",
+	statSkill: "Skill 发现",
+	statMcp: "MCP 发现",
+	statPending: "待加入",
+	statConflict: "同名冲突",
+	unitItems: "个",
+	unitRows: "项",
+	hintJoined: "{count} 个已加入",
+	hintPending: "未注册、未禁用且无冲突",
+	hintConflict: "跨 Agent 同名但内容不一致",
+	pendingBadge: "待处理",
+	cleared: "已清空",
+	conflictBadge: "需裁决",
+	noConflict: "无冲突",
+	inventoryTitle: "本机检查到的技能与工具",
+	inventoryDesc: "只列名称、版本、描述和文件指纹；文件内容不离开本机。",
+	adding: "加入中…",
+	addToManage: "加入管理",
+	addCount: "加入管理 ({count})",
+	searchPlaceholder: "搜索名称、描述或路径",
+	filterAll: "全部",
+	filterSkill: "Skill",
+	filterMcp: "MCP",
+	allSources: "全部来源",
+	emptyTitle: "还没检查到技能或工具服务",
+	emptyDesc:
+		"点「检查本机」后会读三个助手的配置目录和技能说明文件。重启服务后需要再检查一次。",
+	colSelectAll: "全选待加入项",
+	colName: "名称",
+	colType: "类型",
+	colSource: "来源",
+	colVersionDesc: "版本 / 描述",
+	colConfigPath: "配置路径",
+	colStatus: "状态",
+	colActions: "操作",
+	selectRow: "选择 {name}",
+	disabledConfig: "配置禁用",
+	nameConflict: "同名冲突",
+	joined: "已加入",
+	pending: "待加入",
+	copyPath: "复制路径",
+	add: "加入",
+	noMatch: "当前筛选下没有匹配项。",
+	manualTitle: "手动添加",
+	manualDesc:
+		"手动添加不在助手目录里的技能文件夹或工具服务地址。添加后和检查出来的能力走同一套允许流程。",
+	fieldType: "类型",
+	fieldName: "名称",
+	fieldVersion: "版本",
+	fieldSkillPath: "技能路径",
+	fieldTransport: "传输",
+	fieldEndpoint: "Endpoint",
+	fieldStartCommand: "启动命令",
+	namePlaceholder: "例如 deal-room…",
+	skillPathPlaceholder: "/path/to/skill 或 SKILL.md…",
+	manualJoin: "手动加入",
+	manualJoined: "已手动加入 {name}（不属于任何 Agent 扫描）。",
+	errName: "请填写能力名称。",
+	errSkillPath: "请填写技能目录或 SKILL.md 路径。",
+	errMcpEndpoint: "请填写 MCP endpoint 或启动命令。",
+	errNoScan: "还没有检查记录，请先点「检查本机」。",
+	errCopy: "复制失败，请手动选择路径。",
+	pathCopied: "路径已复制。",
+	imported: "已加入 {count} 项",
+	skipped: "跳过 {count} 项",
+	failed: "{count} 项失败",
+	joinSep: " · ",
+	errorSep: "；",
+	deprecated: "已停用，可随时重新启用。",
+	reactivated: "已重新启用。",
+	processing: "处理中…",
+	disableAction: "停用",
+	enableAction: "启用",
+	conflictTitle: "同名但内容不同",
+	conflictDesc:
+		"不同助手里有同名但内容不同的技能时，这里只提醒，不自动合并；加入管理前由你选留哪一份。",
+	conflictGroups: "{count} 组冲突",
+	noConflictFound: "未发现跨 Agent 同名但内容不一致的能力。",
+	copies: "{count} 份副本 · 建议先确认版本与内容再加入",
+	registryTitle: "已加入的能力",
+	registryDesc:
+		"加入管理后还不能直接用：技能要先通过试用检查，工具服务要先登记工具清单，再给助手授权。",
+	registryEmpty: "还没有加入任何能力。先在上方勾选，再点「加入管理」。",
+	colEval: "评估 / 健康",
+	evalPassed: "已评估",
+	evalFailed: "评估失败",
+	evalPending: "未评估",
+	statusActive: "启用",
+	statusDeprecated: "已停用",
+	healthHealthy: "健康",
+	healthUnhealthy: "异常",
+	healthUnknown: "未探测",
+	unknownError: "未知错误",
+} as const;
+
+const LOCAL_EN: { [K in keyof typeof LOCAL_ZH]: string } = {
+	eyebrow: "Add content · skills & tools",
+	title: "Skills & tools",
+	description:
+		"Inspect skills and tool servers in local Qoder, Claude Code and Codex, list duplicates and conflicts, and tick which ones to manage. Config is read-only and never modified.",
+	checking: "Checking…",
+	checkMachine: "Check this machine",
+	lastScan: "Last scan {time}",
+	scanStarted: "Scan started; results refresh in about 1 second.",
+	statSkill: "Skills found",
+	statMcp: "MCP found",
+	statPending: "To add",
+	statConflict: "Name conflicts",
+	unitItems: "items",
+	unitRows: "items",
+	hintJoined: "{count} added",
+	hintPending: "Not registered, not disabled, no conflict",
+	hintConflict: "Same name across Agents with different content",
+	pendingBadge: "Pending",
+	cleared: "Cleared",
+	conflictBadge: "Needs decision",
+	noConflict: "No conflicts",
+	inventoryTitle: "Skills and tools found on this machine",
+	inventoryDesc:
+		"Only names, versions, descriptions and file fingerprints; file content never leaves this machine.",
+	adding: "Adding…",
+	addToManage: "Add to manage",
+	addCount: "Add to manage ({count})",
+	searchPlaceholder: "Search name, description or path",
+	filterAll: "All",
+	filterSkill: "Skill",
+	filterMcp: "MCP",
+	allSources: "All sources",
+	emptyTitle: "No skills or tool servers found yet",
+	emptyDesc:
+		"“Check this machine” reads the three assistants' config directories and skill manifests. Re-check after restarting services.",
+	colSelectAll: "Select all to add",
+	colName: "Name",
+	colType: "Type",
+	colSource: "Source",
+	colVersionDesc: "Version / description",
+	colConfigPath: "Config path",
+	colStatus: "Status",
+	colActions: "Actions",
+	selectRow: "Select {name}",
+	disabledConfig: "Disabled in config",
+	nameConflict: "Name conflict",
+	joined: "Added",
+	pending: "To add",
+	copyPath: "Copy path",
+	add: "Add",
+	noMatch: "No matches under the current filter.",
+	manualTitle: "Manual add",
+	manualDesc:
+		"Manually add a skill folder or tool server address not in an assistant directory. It follows the same permission flow as discovered capabilities.",
+	fieldType: "Type",
+	fieldName: "Name",
+	fieldVersion: "Version",
+	fieldSkillPath: "Skill path",
+	fieldTransport: "Transport",
+	fieldEndpoint: "Endpoint",
+	fieldStartCommand: "Start command",
+	namePlaceholder: "e.g. deal-room…",
+	skillPathPlaceholder: "/path/to/skill or SKILL.md…",
+	manualJoin: "Add manually",
+	manualJoined: "Manually added {name} (not part of any Agent scan).",
+	errName: "Please enter a capability name.",
+	errSkillPath: "Please enter the skill directory or SKILL.md path.",
+	errMcpEndpoint: "Please enter the MCP endpoint or start command.",
+	errNoScan: "No scan record yet; click “Check this machine” first.",
+	errCopy: "Copy failed; please select the path manually.",
+	pathCopied: "Path copied.",
+	imported: "{count} added",
+	skipped: "{count} skipped",
+	failed: "{count} failed",
+	joinSep: " · ",
+	errorSep: "; ",
+	deprecated: "Disabled; you can re-enable anytime.",
+	reactivated: "Re-enabled.",
+	processing: "Processing…",
+	disableAction: "Disable",
+	enableAction: "Enable",
+	conflictTitle: "Same name, different content",
+	conflictDesc:
+		"Skills with the same name but different content across assistants are only flagged here, never auto-merged; you choose which to keep before adding.",
+	conflictGroups: "{count} conflict groups",
+	noConflictFound:
+		"No cross-Agent capabilities share a name with different content.",
+	copies: "{count} copies · confirm version and content before adding",
+	registryTitle: "Added capabilities",
+	registryDesc:
+		"Added does not mean usable: skills must pass a trial check and tool servers must register a tool list before assistants are authorized.",
+	registryEmpty:
+		"No capabilities added yet. Tick above and click “Add to manage”.",
+	colEval: "Evaluation / health",
+	evalPassed: "Evaluated",
+	evalFailed: "Evaluation failed",
+	evalPending: "Not evaluated",
+	statusActive: "Active",
+	statusDeprecated: "Disabled",
+	healthHealthy: "Healthy",
+	healthUnhealthy: "Unhealthy",
+	healthUnknown: "Not probed",
+	unknownError: "Unknown error",
+};
 
 const KIND_TEXT: Record<string, string> = {
 	qoder: "Qoder",
@@ -109,6 +319,7 @@ function registeredKeys(
 }
 
 function SkillsMcpScreen() {
+	const t = useLocalize(LOCAL_ZH, LOCAL_EN);
 	const { status, snapshot, error, retry } = useSnapshot();
 	const [scanning, setScanning] = useState(false);
 	const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -265,7 +476,7 @@ function SkillsMcpScreen() {
 		try {
 			await startDaemonScan();
 			setTimeout(retry, 1200);
-			notify("扫描已启动，结果约 1 秒后刷新。");
+			notify(t("scanStarted"));
 		} catch (cause) {
 			fail(cause);
 		} finally {
@@ -277,11 +488,11 @@ function SkillsMcpScreen() {
 		const name = manualName.trim();
 		const version = manualVersion.trim() || "0.0.0";
 		if (!name) {
-			fail(new Error("请填写能力名称。"));
+			fail(new Error(t("errName")));
 			return;
 		}
 		if (manualType === "skill" && !manualPath.trim()) {
-			fail(new Error("请填写技能目录或 SKILL.md 路径。"));
+			fail(new Error(t("errSkillPath")));
 			return;
 		}
 		if (
@@ -290,7 +501,7 @@ function SkillsMcpScreen() {
 				? !manualEndpoint.trim()
 				: !manualCommand.trim())
 		) {
-			fail(new Error("请填写 MCP endpoint 或启动命令。"));
+			fail(new Error(t("errMcpEndpoint")));
 			return;
 		}
 		setManualBusy(true);
@@ -318,7 +529,7 @@ function SkillsMcpScreen() {
 							: null,
 				});
 			}
-			setActionMessage(`已手动加入 ${name}（不属于任何 Agent 扫描）。`);
+			setActionMessage(t("manualJoined", { name }));
 			setManualName("");
 			setManualPath("");
 			setManualEndpoint("");
@@ -334,7 +545,7 @@ function SkillsMcpScreen() {
 	const importRows = async (targets: CapabilityRow[]) => {
 		const scanId = snapshot?.scan.id;
 		if (!scanId) {
-			fail(new Error("还没有检查记录，请先点「检查本机」。"));
+			fail(new Error(t("errNoScan")));
 			return;
 		}
 		if (targets.length === 0) {
@@ -352,16 +563,16 @@ function SkillsMcpScreen() {
 			const imported =
 				result.report.imported.skills.length +
 				result.report.imported.mcp.length;
-			const parts = [`已加入 ${imported} 项`];
+			const parts = [t("imported", { count: imported })];
 			if (result.report.skipped.length > 0) {
-				parts.push(`跳过 ${result.report.skipped.length} 项`);
+				parts.push(t("skipped", { count: result.report.skipped.length }));
 			}
 			if (result.report.errors.length > 0) {
-				parts.push(`${result.report.errors.length} 项失败`);
+				parts.push(t("failed", { count: result.report.errors.length }));
 			}
-			notify(parts.join(" · "));
+			notify(parts.join(t("joinSep")));
 			if (result.report.errors.length > 0) {
-				setActionError(result.report.errors.join("；"));
+				setActionError(result.report.errors.join(t("errorSep")));
 			}
 			setSelected(new Set());
 			retry();
@@ -381,10 +592,10 @@ function SkillsMcpScreen() {
 		try {
 			if (deprecate) {
 				await deprecateCapability(kind, id);
-				notify("已停用，可随时重新启用。");
+				notify(t("deprecated"));
 			} else {
 				await activateCapability(kind, id);
-				notify("已重新启用。");
+				notify(t("reactivated"));
 			}
 			retry();
 		} catch (cause) {
@@ -400,9 +611,9 @@ function SkillsMcpScreen() {
 		}
 		try {
 			await navigator.clipboard.writeText(path);
-			notify("路径已复制。");
+			notify(t("pathCopied"));
 		} catch {
-			setActionError("复制失败，请手动选择路径。");
+			setActionError(t("errCopy"));
 		}
 	};
 
@@ -423,7 +634,10 @@ function SkillsMcpScreen() {
 	}
 	if (status === "error") {
 		return (
-			<ScreenError error={error ?? new Error("未知错误")} onRetry={retry} />
+			<ScreenError
+				error={error ?? new Error(t("unknownError"))}
+				onRetry={retry}
+			/>
 		);
 	}
 
@@ -456,9 +670,9 @@ function SkillsMcpScreen() {
 	return (
 		<div className="space-y-4">
 			<PageHeader
-				eyebrow="添加内容 · 技能与工具"
-				title="技能与工具"
-				description="检查本机 Qoder、Claude Code、Codex 里的技能和工具服务，列出重复和冲突，由你勾选哪些加入管理。只读配置，不会改它们。"
+				eyebrow={t("eyebrow")}
+				title={t("title")}
+				description={t("description")}
 				actions={
 					<>
 						<Button
@@ -468,10 +682,10 @@ function SkillsMcpScreen() {
 							disabled={scanning}
 						>
 							<RefreshCw className="size-3.5" />
-							{scanning ? "检查中…" : "检查本机"}
+							{scanning ? t("checking") : t("checkMachine")}
 						</Button>
 						<span className="text-muted-foreground text-[11px]">
-							最近扫描 {shortTime(snapshot.scan.startedAt)}
+							{t("lastScan", { time: shortTime(snapshot.scan.startedAt) })}
 						</span>
 					</>
 				}
@@ -490,36 +704,36 @@ function SkillsMcpScreen() {
 
 			<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
 				<StatCard
-					label="Skill 发现"
+					label={t("statSkill")}
 					value={formatNumber(skillCount)}
-					unit="个"
-					hint={`${snapshot.skills.length} 个已加入`}
+					unit={t("unitItems")}
+					hint={t("hintJoined", { count: snapshot.skills.length })}
 				/>
 				<StatCard
-					label="MCP 发现"
+					label={t("statMcp")}
 					value={formatNumber(mcpCount)}
-					unit="个"
-					hint={`${snapshot.mcpServers.length} 个已加入`}
+					unit={t("unitItems")}
+					hint={t("hintJoined", { count: snapshot.mcpServers.length })}
 				/>
 				<StatCard
-					label="待加入"
+					label={t("statPending")}
 					value={formatNumber(pendingRows.length)}
-					unit="项"
-					hint="未注册、未禁用且无冲突"
+					unit={t("unitRows")}
+					hint={t("hintPending")}
 					badge={
 						<StatusPill tone={pendingRows.length > 0 ? "attention" : "healthy"}>
-							{pendingRows.length > 0 ? "待处理" : "已清空"}
+							{pendingRows.length > 0 ? t("pendingBadge") : t("cleared")}
 						</StatusPill>
 					}
 				/>
 				<StatCard
-					label="同名冲突"
+					label={t("statConflict")}
 					value={formatNumber(conflictRows.length)}
-					unit="项"
-					hint="跨 Agent 同名但内容不一致"
+					unit={t("unitRows")}
+					hint={t("hintConflict")}
 					badge={
 						<StatusPill tone={conflictRows.length > 0 ? "risk" : "healthy"}>
-							{conflictRows.length > 0 ? "需裁决" : "无冲突"}
+							{conflictRows.length > 0 ? t("conflictBadge") : t("noConflict")}
 						</StatusPill>
 					}
 				/>
@@ -527,11 +741,11 @@ function SkillsMcpScreen() {
 
 			<Panel
 				kicker="Unified inventory"
-				title="本机检查到的技能与工具"
-				description="只列名称、版本、描述和文件指纹；文件内容不离开本机。"
+				title={t("inventoryTitle")}
+				description={t("inventoryDesc")}
 				badge={
 					<StatusPill tone={rows.length > 0 ? "healthy" : "neutral"}>
-						{rows.length} 项
+						{rows.length} {t("unitRows")}
 					</StatusPill>
 				}
 				action={
@@ -547,8 +761,10 @@ function SkillsMcpScreen() {
 					>
 						<Check className="size-3" />
 						{busyKey === "batch"
-							? "加入中…"
-							: `加入管理${selectedPending.length > 0 ? ` (${selectedPending.length})` : ""}`}
+							? t("adding")
+							: selectedPending.length > 0
+								? t("addCount", { count: selectedPending.length })
+								: t("addToManage")}
 					</Button>
 				}
 			>
@@ -558,16 +774,16 @@ function SkillsMcpScreen() {
 						<Input
 							value={query}
 							onChange={(event) => setQuery(event.target.value)}
-							placeholder="搜索名称、描述或路径"
+							placeholder={t("searchPlaceholder")}
 							className="h-8 w-56 pl-7 text-[12px]"
 						/>
 					</div>
 					<div className="border-border flex items-center gap-1 rounded-lg border p-0.5">
 						{(
 							[
-								["all", "全部"],
-								["skill", "Skill"],
-								["mcp", "MCP"],
+								["all", t("filterAll")],
+								["skill", t("filterSkill")],
+								["mcp", t("filterMcp")],
 							] as Array<[CapabilityFilter, string]>
 						).map(([value, label]) => (
 							<Button
@@ -587,7 +803,7 @@ function SkillsMcpScreen() {
 								size="xs"
 								onClick={() => setClientFilter("all")}
 							>
-								全部来源
+								{t("allSources")}
 							</Button>
 							{clients.map((client) => (
 								<Button
@@ -609,12 +825,12 @@ function SkillsMcpScreen() {
 				{rows.length === 0 ? (
 					<ScreenEmpty
 						icon={<Blocks />}
-						title="还没检查到技能或工具服务"
-						description="点「检查本机」后会读三个助手的配置目录和技能说明文件。重启服务后需要再检查一次。"
+						title={t("emptyTitle")}
+						description={t("emptyDesc")}
 						action={
 							<Button size="sm" onClick={runScan} disabled={scanning}>
 								<RefreshCw className="size-3.5" />
-								{scanning ? "检查中…" : "检查本机"}
+								{scanning ? t("checking") : t("checkMachine")}
 							</Button>
 						}
 					/>
@@ -626,18 +842,20 @@ function SkillsMcpScreen() {
 									<th className="w-8 pb-2">
 										<input
 											type="checkbox"
-											aria-label="全选待加入项"
+											aria-label={t("colSelectAll")}
 											checked={allVisibleSelected}
 											onChange={toggleSelectVisible}
 										/>
 									</th>
-									<th className="pb-2 font-medium">名称</th>
-									<th className="pb-2 font-medium">类型</th>
-									<th className="pb-2 font-medium">来源</th>
-									<th className="pb-2 font-medium">版本 / 描述</th>
-									<th className="pb-2 font-medium">配置路径</th>
-									<th className="pb-2 font-medium">状态</th>
-									<th className="pb-2 text-right font-medium">操作</th>
+									<th className="pb-2 font-medium">{t("colName")}</th>
+									<th className="pb-2 font-medium">{t("colType")}</th>
+									<th className="pb-2 font-medium">{t("colSource")}</th>
+									<th className="pb-2 font-medium">{t("colVersionDesc")}</th>
+									<th className="pb-2 font-medium">{t("colConfigPath")}</th>
+									<th className="pb-2 font-medium">{t("colStatus")}</th>
+									<th className="pb-2 text-right font-medium">
+										{t("colActions")}
+									</th>
 								</tr>
 							</thead>
 							<tbody className="divide-border/50 divide-y">
@@ -649,7 +867,9 @@ function SkillsMcpScreen() {
 											<td className="py-2 pr-1">
 												<input
 													type="checkbox"
-													aria-label={`选择 ${row.candidate.name}`}
+													aria-label={t("selectRow", {
+														name: row.candidate.name,
+													})}
 													disabled={!selectable}
 													checked={selected.has(row.key)}
 													onChange={() => toggleSelected(row.key)}
@@ -680,13 +900,19 @@ function SkillsMcpScreen() {
 											</td>
 											<td className="py-2 pr-2">
 												{row.disabled ? (
-													<StatusPill tone="neutral">配置禁用</StatusPill>
+													<StatusPill tone="neutral">
+														{t("disabledConfig")}
+													</StatusPill>
 												) : row.conflict ? (
-													<StatusPill tone="risk">同名冲突</StatusPill>
+													<StatusPill tone="risk">
+														{t("nameConflict")}
+													</StatusPill>
 												) : row.registered ? (
-													<StatusPill tone="healthy">已加入</StatusPill>
+													<StatusPill tone="healthy">{t("joined")}</StatusPill>
 												) : (
-													<StatusPill tone="attention">待加入</StatusPill>
+													<StatusPill tone="attention">
+														{t("pending")}
+													</StatusPill>
 												)}
 											</td>
 											<td className="py-2 text-right">
@@ -694,7 +920,7 @@ function SkillsMcpScreen() {
 													<Button
 														variant="ghost"
 														size="icon-xs"
-														title="复制路径"
+														title={t("copyPath")}
 														onClick={() =>
 															void copyPath(row.candidate.configPath)
 														}
@@ -713,7 +939,7 @@ function SkillsMcpScreen() {
 															onClick={() => void importRows([row])}
 														>
 															<ShieldCheck className="size-3" />
-															{busy ? "加入中…" : "加入"}
+															{busy ? t("adding") : t("add")}
 														</Button>
 													)}
 												</div>
@@ -724,7 +950,7 @@ function SkillsMcpScreen() {
 								{visibleRows.length === 0 ? (
 									<tr>
 										<td className="text-muted-foreground py-3" colSpan={8}>
-											当前筛选下没有匹配项。
+											{t("noMatch")}
 										</td>
 									</tr>
 								) : null}
@@ -736,15 +962,15 @@ function SkillsMcpScreen() {
 
 			<Panel
 				kicker="Manual intake"
-				title="手动添加"
-				description="手动添加不在助手目录里的技能文件夹或工具服务地址。添加后和检查出来的能力走同一套允许流程。"
+				title={t("manualTitle")}
+				description={t("manualDesc")}
 			>
 				<div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
 					<div className="space-y-1 text-[12px]">
-						<span className="text-muted-foreground">类型</span>
+						<span className="text-muted-foreground">{t("fieldType")}</span>
 						<select
 							className="border-border bg-background focus-visible:ring-ring/35 w-full rounded-md border px-2 py-1.5 text-[12px] outline-none focus-visible:ring-2"
-							aria-label="类型"
+							aria-label={t("fieldType")}
 							value={manualType}
 							onChange={(event) =>
 								setManualType(event.target.value as "skill" | "mcp")
@@ -755,18 +981,18 @@ function SkillsMcpScreen() {
 						</select>
 					</div>
 					<div className="space-y-1 text-[12px]">
-						<span className="text-muted-foreground">名称</span>
+						<span className="text-muted-foreground">{t("fieldName")}</span>
 						<Input
-							aria-label="名称"
+							aria-label={t("fieldName")}
 							value={manualName}
 							onChange={(event) => setManualName(event.target.value)}
-							placeholder="例如 deal-room…"
+							placeholder={t("namePlaceholder")}
 						/>
 					</div>
 					<div className="space-y-1 text-[12px]">
-						<span className="text-muted-foreground">版本</span>
+						<span className="text-muted-foreground">{t("fieldVersion")}</span>
 						<Input
-							aria-label="版本"
+							aria-label={t("fieldVersion")}
 							value={manualVersion}
 							onChange={(event) => setManualVersion(event.target.value)}
 							placeholder="0.0.0"
@@ -774,20 +1000,24 @@ function SkillsMcpScreen() {
 					</div>
 					{manualType === "skill" ? (
 						<div className="space-y-1 text-[12px]">
-							<span className="text-muted-foreground">技能路径</span>
+							<span className="text-muted-foreground">
+								{t("fieldSkillPath")}
+							</span>
 							<Input
-								aria-label="技能路径"
+								aria-label={t("fieldSkillPath")}
 								value={manualPath}
 								onChange={(event) => setManualPath(event.target.value)}
-								placeholder="/path/to/skill 或 SKILL.md…"
+								placeholder={t("skillPathPlaceholder")}
 							/>
 						</div>
 					) : (
 						<div className="space-y-1 text-[12px]">
-							<span className="text-muted-foreground">传输</span>
+							<span className="text-muted-foreground">
+								{t("fieldTransport")}
+							</span>
 							<select
 								className="border-border bg-background focus-visible:ring-ring/35 w-full rounded-md border px-2 py-1.5 text-[12px] outline-none focus-visible:ring-2"
-								aria-label="传输"
+								aria-label={t("fieldTransport")}
 								value={manualTransport}
 								onChange={(event) =>
 									setManualTransport(event.target.value as "stdio" | "http")
@@ -801,11 +1031,15 @@ function SkillsMcpScreen() {
 					{manualType === "mcp" ? (
 						<div className="space-y-1 text-[12px] md:col-span-2">
 							<span className="text-muted-foreground">
-								{manualTransport === "http" ? "Endpoint" : "启动命令"}
+								{manualTransport === "http"
+									? t("fieldEndpoint")
+									: t("fieldStartCommand")}
 							</span>
 							<Input
 								aria-label={
-									manualTransport === "http" ? "Endpoint" : "启动命令"
+									manualTransport === "http"
+										? t("fieldEndpoint")
+										: t("fieldStartCommand")
 								}
 								value={
 									manualTransport === "http" ? manualEndpoint : manualCommand
@@ -825,7 +1059,7 @@ function SkillsMcpScreen() {
 					) : null}
 					<div className="flex items-end">
 						<Button size="sm" disabled={manualBusy} onClick={registerManual}>
-							{manualBusy ? "加入中…" : "手动加入"}
+							{manualBusy ? t("adding") : t("manualJoin")}
 						</Button>
 					</div>
 				</div>
@@ -833,20 +1067,23 @@ function SkillsMcpScreen() {
 
 			<Panel
 				kicker="Conflict diagnosis"
-				title="同名但内容不同"
-				description="不同助手里有同名但内容不同的技能时，这里只提醒，不自动合并；加入管理前由你选留哪一份。"
+				title={t("conflictTitle")}
+				description={t("conflictDesc")}
 				badge={
 					<StatusPill tone={conflictRows.length > 0 ? "risk" : "healthy"}>
 						{conflictRows.length > 0
-							? `${new Set(conflictRows.map((row) => row.candidate.name)).size} 组冲突`
-							: "无冲突"}
+							? t("conflictGroups", {
+									count: new Set(conflictRows.map((row) => row.candidate.name))
+										.size,
+								})
+							: t("noConflict")}
 					</StatusPill>
 				}
 			>
 				{conflictRows.length === 0 ? (
 					<div className="text-muted-foreground flex items-center gap-2 py-2 text-[12px]">
 						<Check className="size-3.5 text-emerald-500" />
-						未发现跨 Agent 同名但内容不一致的能力。
+						{t("noConflictFound")}
 					</div>
 				) : (
 					<div className="space-y-2">
@@ -862,9 +1099,9 @@ function SkillsMcpScreen() {
 									>
 										<div className="flex flex-wrap items-center gap-2">
 											<span className="font-medium">{name}</span>
-											<StatusPill tone="risk">同名冲突</StatusPill>
+											<StatusPill tone="risk">{t("nameConflict")}</StatusPill>
 											<span className="text-muted-foreground">
-												{group.length} 份副本 · 建议先确认版本与内容再加入
+												{t("copies", { count: group.length })}
 											</span>
 										</div>
 										<ul className="text-muted-foreground mt-1 space-y-0.5 font-mono text-[10.5px]">
@@ -886,29 +1123,32 @@ function SkillsMcpScreen() {
 
 			<Panel
 				kicker="Registry"
-				title="已加入的能力"
-				description="加入管理后还不能直接用：技能要先通过试用检查，工具服务要先登记工具清单，再给助手授权。"
+				title={t("registryTitle")}
+				description={t("registryDesc")}
 				badge={
 					<StatusPill tone="neutral">
-						{snapshot.skills.length + snapshot.mcpServers.length} 项
+						{snapshot.skills.length + snapshot.mcpServers.length}{" "}
+						{t("unitRows")}
 					</StatusPill>
 				}
 			>
 				{snapshot.skills.length + snapshot.mcpServers.length === 0 ? (
 					<div className="text-muted-foreground py-3 text-[12px]">
-						还没有加入任何能力。先在上方勾选，再点「加入管理」。
+						{t("registryEmpty")}
 					</div>
 				) : (
 					<div className="overflow-x-auto">
 						<table className="w-full border-collapse text-left text-[11.5px]">
 							<thead>
 								<tr className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
-									<th className="pb-2 font-medium">名称</th>
-									<th className="pb-2 font-medium">类型</th>
-									<th className="pb-2 font-medium">版本</th>
-									<th className="pb-2 font-medium">评估 / 健康</th>
-									<th className="pb-2 font-medium">状态</th>
-									<th className="pb-2 text-right font-medium">操作</th>
+									<th className="pb-2 font-medium">{t("colName")}</th>
+									<th className="pb-2 font-medium">{t("colType")}</th>
+									<th className="pb-2 font-medium">{t("fieldVersion")}</th>
+									<th className="pb-2 font-medium">{t("colEval")}</th>
+									<th className="pb-2 font-medium">{t("colStatus")}</th>
+									<th className="pb-2 text-right font-medium">
+										{t("colActions")}
+									</th>
 								</tr>
 							</thead>
 							<tbody className="divide-border/50 divide-y">
@@ -934,17 +1174,19 @@ function SkillsMcpScreen() {
 												}
 											>
 												{skill.evalStatus === "passed"
-													? "已评估"
+													? t("evalPassed")
 													: skill.evalStatus === "failed"
-														? "评估失败"
-														: "未评估"}
+														? t("evalFailed")
+														: t("evalPending")}
 											</StatusPill>
 										</td>
 										<td className="py-2 pr-2">
 											<StatusPill
 												tone={skill.status === "active" ? "healthy" : "neutral"}
 											>
-												{skill.status === "active" ? "启用" : "已停用"}
+												{skill.status === "active"
+													? t("statusActive")
+													: t("statusDeprecated")}
 											</StatusPill>
 										</td>
 										<td className="py-2 text-right">
@@ -966,10 +1208,10 @@ function SkillsMcpScreen() {
 													<Play className="size-3" />
 												)}
 												{busyKey === skill.id
-													? "处理中…"
+													? t("processing")
 													: skill.status === "active"
-														? "停用"
-														: "启用"}
+														? t("disableAction")
+														: t("enableAction")}
 											</Button>
 										</td>
 									</tr>
@@ -996,10 +1238,10 @@ function SkillsMcpScreen() {
 												}
 											>
 												{server.health === "healthy"
-													? "健康"
+													? t("healthHealthy")
 													: server.health === "unhealthy"
-														? "异常"
-														: "未探测"}
+														? t("healthUnhealthy")
+														: t("healthUnknown")}
 											</StatusPill>
 										</td>
 										<td className="py-2 pr-2">
@@ -1008,7 +1250,9 @@ function SkillsMcpScreen() {
 													server.status === "active" ? "healthy" : "neutral"
 												}
 											>
-												{server.status === "active" ? "启用" : "已停用"}
+												{server.status === "active"
+													? t("statusActive")
+													: t("statusDeprecated")}
 											</StatusPill>
 										</td>
 										<td className="py-2 text-right">
@@ -1030,10 +1274,10 @@ function SkillsMcpScreen() {
 													<Play className="size-3" />
 												)}
 												{busyKey === server.id
-													? "处理中…"
+													? t("processing")
 													: server.status === "active"
-														? "停用"
-														: "启用"}
+														? t("disableAction")
+														: t("enableAction")}
 											</Button>
 										</td>
 									</tr>

@@ -27,10 +27,7 @@ import {
 } from "@/features/context/daemon-client";
 import { FormError, FormField, Modal } from "@/features/context/dialog";
 import { computeEffectiveGrantView } from "@/features/context/grants";
-import {
-	type ContextSnapshot,
-	PACK_STATUS_LABEL,
-} from "@/features/context/mock-data";
+import type { ContextSnapshot } from "@/features/context/mock-data";
 import { useSnapshot } from "@/features/context/mock-state";
 import {
 	formatNumber,
@@ -47,7 +44,7 @@ import {
 	MODE_META,
 	PACK_STATUS_TONE,
 } from "@/features/context/view-models";
-import { useT } from "@/lib/i18n";
+import { type TranslateFn, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/packs")({
 	validateSearch: (search: Record<string, unknown>): { new?: boolean } => {
@@ -58,10 +55,15 @@ export const Route = createFileRoute("/context/packs")({
 	component: PacksScreen,
 });
 
-const PERSONA_LABEL: Record<string, string> = {
-	manager: "管理者",
-	office: "办公",
-	executive: "高管",
+const PERSONA_KEY: Record<
+	string,
+	| "console.packs.personaManager"
+	| "console.packs.personaOffice"
+	| "console.packs.personaExecutive"
+> = {
+	manager: "console.packs.personaManager",
+	office: "console.packs.personaOffice",
+	executive: "console.packs.personaExecutive",
 };
 
 const MOUNT_ICON = {
@@ -72,10 +74,12 @@ const MOUNT_ICON = {
 	policy: ShieldCheck,
 } as const;
 
-const PROVIDER_LABEL: Record<string, string> = {
-	dingtalk: "钉钉 OA",
-	crm: "CRM API",
-	smtp: "SMTP 发信",
+const PROVIDER_KEY: Record<
+	string,
+	"console.packs.providerDingtalk" | "console.packs.providerSmtp"
+> = {
+	dingtalk: "console.packs.providerDingtalk",
+	smtp: "console.packs.providerSmtp",
 };
 
 const RISK_BY_MODE = {
@@ -88,22 +92,22 @@ const RISK_BY_MODE = {
 const TEMPLATES = [
 	{
 		id: "meeting",
-		label: "客户会议准备",
-		task: "准备周三 14:00 与客户的续约沟通",
+		labelKey: "console.packs.templateMeeting",
+		taskKey: "console.packs.templateMeetingTask",
 		persona: "manager",
 		ttlMinutes: "30",
 	},
 	{
 		id: "weekly",
-		label: "周报生成",
-		task: "汇总本周工作并生成周报",
+		labelKey: "console.packs.templateWeekly",
+		taskKey: "console.packs.templateWeeklyTask",
 		persona: "office",
 		ttlMinutes: "60",
 	},
 	{
 		id: "brief",
-		label: "高管决策简报",
-		task: "为客户经营会生成高管决策简报",
+		labelKey: "console.packs.templateBrief",
+		taskKey: "console.packs.templateBriefTask",
 		persona: "executive",
 		ttlMinutes: "120",
 	},
@@ -123,6 +127,7 @@ function parseScopes(text: string): string[] {
 function capabilityName(
 	snapshot: ContextSnapshot,
 	capabilityId: string,
+	t: TranslateFn,
 ): string {
 	const skill = snapshot.skills.find((item) => item.id === capabilityId);
 	if (skill) {
@@ -136,7 +141,8 @@ function capabilityName(
 		(item) => item.id === capabilityId,
 	);
 	if (credential) {
-		return PROVIDER_LABEL[credential.provider] ?? credential.provider;
+		const providerKey = PROVIDER_KEY[credential.provider];
+		return providerKey ? t(providerKey) : credential.provider;
 	}
 	return capabilityId;
 }
@@ -248,19 +254,19 @@ function PacksScreen() {
 		const ttlMinutes = Number(packForm.ttlMinutes);
 		const tokenBudget = Number(packForm.tokenBudget);
 		if (task.length === 0) {
-			setDialogError("请填写任务目标。");
+			setDialogError(t("console.packs.errTask"));
 			return;
 		}
 		if (scopes.length === 0) {
-			setDialogError("至少需要一个 scope；勾选授权会自动合并其 scope。");
+			setDialogError(t("console.packs.errScopes"));
 			return;
 		}
 		if (!Number.isInteger(ttlMinutes) || ttlMinutes <= 0) {
-			setDialogError("TTL 必须是正整数分钟。");
+			setDialogError(t("console.packs.errTtl"));
 			return;
 		}
 		if (!Number.isInteger(tokenBudget) || tokenBudget < 0) {
-			setDialogError("Token 预算必须是非负整数。");
+			setDialogError(t("console.packs.errBudget"));
 			return;
 		}
 		setBusy(true);
@@ -278,7 +284,11 @@ function PacksScreen() {
 			});
 			setCreateOpen(false);
 			setSelectedId(created.id);
-			refreshWith(`已创建任务包，状态 ${PACK_STATUS_LABEL[created.status]}。`);
+			refreshWith(
+				t("console.packs.created", {
+					status: t(`console.packStatus.${created.status}`),
+				}),
+			);
 		} catch (cause) {
 			setDialogError(cause instanceof Error ? cause.message : String(cause));
 		} finally {
@@ -291,7 +301,10 @@ function PacksScreen() {
 		try {
 			const preview = await previewPack(packId);
 			refreshWith(
-				`预览完成：预计 ${formatNumber(preview.estimatedTokens)} tokens，共同允许的范围 ${preview.effectiveScopes.length} 个 scope。`,
+				t("console.packs.previewDone", {
+					tokens: formatNumber(preview.estimatedTokens),
+					count: preview.effectiveScopes.length,
+				}),
 			);
 		} catch (cause) {
 			fail(cause);
@@ -304,7 +317,7 @@ function PacksScreen() {
 		setBusy(true);
 		try {
 			await activatePack(packId);
-			refreshWith("任务包已启用，并发了一条限时临时授权。");
+			refreshWith(t("console.packs.activated"));
 		} catch (cause) {
 			fail(cause);
 		} finally {
@@ -316,7 +329,7 @@ function PacksScreen() {
 		setBusy(true);
 		try {
 			await revokePack(packId);
-			refreshWith("任务包已作废，临时授权与凭据代号立即失效。");
+			refreshWith(t("console.packs.revoked"));
 		} catch (cause) {
 			fail(cause);
 		} finally {
@@ -333,7 +346,7 @@ function PacksScreen() {
 		try {
 			await revokeGrant(grantToRevoke.id);
 			setGrantToRevoke(null);
-			refreshWith("授权已撤销，运行时立即生效。");
+			refreshWith(t("console.packs.grantRevoked"));
 		} catch (cause) {
 			setDialogError(cause instanceof Error ? cause.message : String(cause));
 		} finally {
@@ -358,7 +371,7 @@ function PacksScreen() {
 			.filter((grant) => grant.status === "active" && grant.mode !== "deny")
 			.map((grant) => ({
 				id: grant.id,
-				label: `${snapshot.agents.find((agent) => agent.id === grant.agentId)?.name ?? grant.agentId} × ${capabilityName(snapshot, grant.capabilityId)}`,
+				label: `${snapshot.agents.find((agent) => agent.id === grant.agentId)?.name ?? grant.agentId} × ${capabilityName(snapshot, grant.capabilityId, t)}`,
 				scopes: grant.scopes,
 			})) ?? [];
 
@@ -379,8 +392,8 @@ function PacksScreen() {
 		<Modal
 			open={createOpen}
 			onClose={() => setCreateOpen(false)}
-			title="新建任务包"
-			description="任务包先存草稿：预演允许范围，范围不为空才能启用。"
+			title={t("console.packs.createTitle")}
+			description={t("console.packs.createDesc")}
 			wide
 			footer={
 				<>
@@ -390,10 +403,12 @@ function PacksScreen() {
 						onClick={() => setCreateOpen(false)}
 						disabled={busy}
 					>
-						取消
+						{t("console.packs.cancel")}
 					</Button>
 					<Button size="sm" onClick={submitPack} disabled={busy}>
-						{busy ? "创建中…" : "创建草稿"}
+						{busy
+							? t("console.packs.creating")
+							: t("console.packs.createDraft")}
 					</Button>
 				</>
 			}
@@ -408,27 +423,27 @@ function PacksScreen() {
 						onClick={() =>
 							setPackForm((form) => ({
 								...form,
-								task: template.task,
+								task: t(template.taskKey),
 								persona: template.persona,
 								ttlMinutes: template.ttlMinutes,
 							}))
 						}
 					>
-						{template.label}
+						{t(template.labelKey)}
 					</Button>
 				))}
 			</div>
-			<FormField label="任务目标">
+			<FormField label={t("console.packs.fieldTask")}>
 				<Input
 					value={packForm.task}
-					placeholder="例如：准备周三 14:00 与客户的续约沟通"
+					placeholder={t("console.packs.taskPlaceholder")}
 					onChange={(event) =>
 						setPackForm((form) => ({ ...form, task: event.target.value }))
 					}
 				/>
 			</FormField>
 			<div className="grid gap-3 sm:grid-cols-3">
-				<FormField label="人格">
+				<FormField label={t("console.packs.fieldPersona")}>
 					<Input
 						value={packForm.persona}
 						placeholder="manager / office / executive"
@@ -440,7 +455,7 @@ function PacksScreen() {
 						}
 					/>
 				</FormField>
-				<FormField label="TTL（分钟）">
+				<FormField label={t("console.packs.fieldTtl")}>
 					<Input
 						type="number"
 						min={1}
@@ -453,7 +468,7 @@ function PacksScreen() {
 						}
 					/>
 				</FormField>
-				<FormField label="Token 预算">
+				<FormField label={t("console.packs.fieldBudget")}>
 					<Input
 						type="number"
 						min={0}
@@ -468,8 +483,8 @@ function PacksScreen() {
 				</FormField>
 			</div>
 			<FormField
-				label="Scope（共同允许的范围来源）"
-				hint="逗号或空格分隔；勾选授权会自动合并其 scope，最终共同允许的范围由 daemon 计算。"
+				label={t("console.packs.fieldScopeLabel")}
+				hint={t("console.packs.fieldScopeHint")}
 			>
 				<Input
 					value={packForm.scopes}
@@ -479,10 +494,13 @@ function PacksScreen() {
 					}
 				/>
 			</FormField>
-			<FormField label="挂载能力" hint="只挂载已注册、已评测且授权的能力。">
+			<FormField
+				label={t("console.packs.fieldMount")}
+				hint={t("console.packs.fieldMountHint")}
+			>
 				{capabilityOptions.length === 0 ? (
 					<p className="text-muted-foreground text-[11px]">
-						还没有已加入的能力，先到「技能与工具」页检查并加入。
+						{t("console.packs.noCapabilities")}
 					</p>
 				) : (
 					<div className="grid max-h-40 gap-1.5 overflow-y-auto sm:grid-cols-2">
@@ -505,12 +523,12 @@ function PacksScreen() {
 				)}
 			</FormField>
 			<FormField
-				label="授权条目"
-				hint="勾选后会合并该授权的 scope；没有授权条目时共同允许的范围为空，无法激活。"
+				label={t("console.packs.fieldGrants")}
+				hint={t("console.packs.fieldGrantsHint")}
 			>
 				{grantOptions.length === 0 ? (
 					<p className="text-muted-foreground text-[11px]">
-						还没有生效授权，先到能力页授权。
+						{t("console.packs.noGrants")}
 					</p>
 				) : (
 					<div className="grid max-h-40 gap-1.5 overflow-y-auto sm:grid-cols-2">
@@ -533,12 +551,12 @@ function PacksScreen() {
 				)}
 			</FormField>
 			<FormField
-				label="记忆与知识来源"
-				hint="勾选已加入的清单；同时要勾对应允许条目。正文按加密版本提供。"
+				label={t("console.packs.fieldSources")}
+				hint={t("console.packs.fieldSourcesHint")}
 			>
 				{manifestSources.length === 0 ? (
 					<p className="text-muted-foreground text-[11px]">
-						还没有已加入的记忆或知识清单，先到「记忆与知识」页检查并加入。
+						{t("console.packs.noSources")}
 					</p>
 				) : (
 					<div className="grid max-h-40 gap-1.5 overflow-y-auto sm:grid-cols-2">
@@ -555,8 +573,13 @@ function PacksScreen() {
 									}
 								/>
 								<span className="min-w-0 truncate">
-									{source.name} · {source.configSummary.entryCount ?? 0} 项
-									{source.status !== "active" ? "（暂停）" : ""}
+									{t("console.packs.manifestInline", {
+										name: source.name,
+										count: source.configSummary.entryCount ?? 0,
+									})}
+									{source.status !== "active"
+										? t("console.packs.pausedSuffix")
+										: ""}
 								</span>
 							</div>
 						))}
@@ -571,25 +594,28 @@ function PacksScreen() {
 	}
 	if (status === "error" || !snapshot) {
 		return (
-			<ScreenError error={error ?? new Error("未知错误")} onRetry={retry} />
+			<ScreenError
+				error={error ?? new Error(t("console.packs.unknownError"))}
+				onRetry={retry}
+			/>
 		);
 	}
 	if (snapshot.packs.length === 0) {
 		return (
 			<div className="space-y-6">
 				<PageHeader
-					eyebrow="任务包"
-					title="按任务签发最小上下文"
-					description="任务包把一件事要用的技能、工具、凭据和允许范围打在一起，发一条限时临时授权；到期自动失效。"
+					eyebrow={t("console.packs.eyebrow")}
+					title={t("console.packs.title")}
+					description={t("console.packs.descEmpty")}
 				/>
 				<ScreenEmpty
 					icon={<Package />}
-					title="还没有任务包"
-					description="从一件具体的事开始：写清任务，勾选技能和凭据，系统先预演双方都允许的范围。"
+					title={t("console.packs.emptyTitle")}
+					description={t("console.packs.emptyDesc")}
 					action={
 						<Button size="sm" onClick={openCreate}>
 							<Plus className="size-3.5" />
-							新建任务包
+							{t("console.packs.newPack")}
 						</Button>
 					}
 				/>
@@ -622,17 +648,17 @@ function PacksScreen() {
 	return (
 		<div className="space-y-6">
 			<PageHeader
-				eyebrow="任务包"
-				title="按任务签发最小上下文"
-				description="任务包把一件事要用的技能、工具、凭据和允许范围打在一起；范围逐层收紧，到期自动失效。"
+				eyebrow={t("console.packs.eyebrow")}
+				title={t("console.packs.title")}
+				description={t("console.packs.desc")}
 				actions={
 					<>
 						<Button variant="outline" size="sm" onClick={openCreate}>
-							从模板创建
+							{t("console.packs.fromTemplate")}
 						</Button>
 						<Button size="sm" onClick={openCreate}>
 							<Plus className="size-3.5" />
-							新建任务包
+							{t("console.packs.newPack")}
 						</Button>
 					</>
 				}
@@ -646,26 +672,30 @@ function PacksScreen() {
 			) : null}
 
 			<div className="grid gap-4 sm:grid-cols-3">
-				<StatCard label="生效中" value={activeCount} unit="个" />
 				<StatCard
-					label="草稿"
-					value={draftCount}
-					unit="个"
-					hint="还没发临时授权"
+					label={t("console.packs.statActive")}
+					value={activeCount}
+					unit={t("console.packs.unitCount")}
 				/>
 				<StatCard
-					label="已失效"
+					label={t("console.packs.statDraft")}
+					value={draftCount}
+					unit={t("console.packs.unitCount")}
+					hint={t("console.packs.hintDraft")}
+				/>
+				<StatCard
+					label={t("console.packs.statClosed")}
 					value={closedCount}
-					unit="个"
-					hint="过期或撤销"
+					unit={t("console.packs.unitCount")}
+					hint={t("console.packs.hintClosed")}
 				/>
 			</div>
 
 			<div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
 				<Panel
 					kicker="Packs"
-					title="任务包列表"
-					description="点开看包里装了什么、允许范围预演结果。"
+					title={t("console.packs.listTitle")}
+					description={t("console.packs.listDesc")}
 				>
 					<ul className="space-y-2">
 						{snapshot.packs.map((pack) => {
@@ -687,13 +717,25 @@ function PacksScreen() {
 												{pack.task}
 											</span>
 											<StatusPill tone={PACK_STATUS_TONE[pack.status]}>
-												{PACK_STATUS_LABEL[pack.status]}
+												{t(`console.packStatus.${pack.status}`)}
 											</StatusPill>
 										</div>
 										<div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] tabular-nums">
-											<span>{PERSONA_LABEL[pack.persona ?? ""] ?? "通用"}</span>
-											<span>TTL {Math.round(pack.ttlSeconds / 60)} 分钟</span>
-											<span>预算 {formatNumber(pack.tokenBudget)} tokens</span>
+											<span>
+												{PERSONA_KEY[pack.persona ?? ""]
+													? t(PERSONA_KEY[pack.persona ?? ""])
+													: t("console.packs.personaGeneric")}
+											</span>
+											<span>
+												{t("console.packs.ttlInline", {
+													minutes: Math.round(pack.ttlSeconds / 60),
+												})}
+											</span>
+											<span>
+												{t("console.packs.budgetInline", {
+													tokens: formatNumber(pack.tokenBudget),
+												})}
+											</span>
 										</div>
 										<div className="mt-1.5 flex flex-wrap gap-1">
 											{pack.scopes.map((scope) => (
@@ -715,13 +757,16 @@ function PacksScreen() {
 						title={selected.task}
 						badge={
 							<StatusPill tone={PACK_STATUS_TONE[selected.status]}>
-								{PACK_STATUS_LABEL[selected.status]}
+								{t(`console.packStatus.${selected.status}`)}
 							</StatusPill>
 						}
 						description={
 							preview
-								? `${preview.mounts.length} 项挂载 · 证据 ${preview.evidenceCount} 条`
-								: "这个任务包还没生成内容预览"
+								? t("console.packs.mountSummary", {
+										count: preview.mounts.length,
+										evidence: preview.evidenceCount,
+									})
+								: t("console.packs.noPreview")
 						}
 					>
 						{preview ? (
@@ -751,7 +796,7 @@ function PacksScreen() {
 								</ul>
 								<div className="flex flex-wrap items-center gap-1.5">
 									<span className="text-muted-foreground text-[10px] tracking-[0.14em] uppercase">
-										数据源
+										{t("console.packs.dataSources")}
 									</span>
 									{preview.sources.map((source) => (
 										<ScopeChip key={source} muted>
@@ -760,17 +805,27 @@ function PacksScreen() {
 									))}
 								</div>
 								<div className="text-muted-foreground border-border/50 flex flex-wrap gap-x-4 gap-y-1 border-t pt-2 text-[10.5px] tabular-nums">
-									<span>Token 预算 {formatNumber(selected.tokenBudget)}</span>
 									<span>
-										临时授权 {Math.round(selected.ttlSeconds / 60)} 分钟
+										{t("console.packs.tokenBudget", {
+											tokens: formatNumber(selected.tokenBudget),
+										})}
 									</span>
-									<span>证据 {preview.evidenceCount} 条</span>
+									<span>
+										{t("console.packs.leaseInline", {
+											minutes: Math.round(selected.ttlSeconds / 60),
+										})}
+									</span>
+									<span>
+										{t("console.packs.evidenceInline", {
+											count: preview.evidenceCount,
+										})}
+									</span>
 								</div>
 							</div>
 						) : (
 							<div className="border-border/50 bg-card/20 rounded-xl border border-dashed p-5 text-center">
 								<p className="text-muted-foreground text-xs">
-									这个任务包还没有内容预览，启用前请先确认技能与凭据。
+									{t("console.packs.noPreviewHint")}
 								</p>
 							</div>
 						)}
@@ -783,7 +838,7 @@ function PacksScreen() {
 									disabled={busy}
 								>
 									<Sparkles className="size-3.5" />
-									预览并计算共同允许的范围
+									{t("console.packs.previewScopes")}
 								</Button>
 							) : null}
 							{selected.status === "preview" ? (
@@ -793,7 +848,7 @@ function PacksScreen() {
 										onClick={() => void runActivate(selected.id)}
 										disabled={busy}
 									>
-										启用并发临时授权
+										{t("console.packs.activate")}
 									</Button>
 									<Button
 										variant="outline"
@@ -801,7 +856,7 @@ function PacksScreen() {
 										onClick={() => void runPreview(selected.id)}
 										disabled={busy}
 									>
-										重新预览
+										{t("console.packs.repreview")}
 									</Button>
 								</>
 							) : null}
@@ -812,13 +867,13 @@ function PacksScreen() {
 									onClick={() => setRevokePackId(selected.id)}
 									disabled={busy}
 								>
-									作废任务包
+									{t("console.packs.revokePack")}
 								</Button>
 							) : null}
 							{selected.status === "expired" ||
 							selected.status === "revoked" ? (
 								<p className="text-muted-foreground text-[10.5px]">
-									这个任务包已终止，只能重新创建。
+									{t("console.packs.terminated")}
 								</p>
 							) : null}
 						</div>
@@ -827,19 +882,19 @@ function PacksScreen() {
 					{grantView ? (
 						<Panel
 							kicker="Effective grant"
-							title="Scope 共同允许的范围预演"
-							description="按「任务包 × 助手授权 × 工具授权 × 凭据 × 动作策略」逐层取共同允许的部分；任何一层为空就拦下。"
+							title={t("console.packs.grantPreviewTitle")}
+							description={t("console.packs.grantPreviewDesc")}
 							badge={<Sparkles className="size-3.5 text-violet-400" />}
 						>
 							<EffectiveGrant view={grantView} />
 						</Panel>
 					) : null}
 
-					<Panel kicker="Lease" title="签发信息">
+					<Panel kicker="Lease" title={t("console.packs.leaseTitle")}>
 						<div className="grid grid-cols-2 gap-2 text-[11px]">
 							<div className="glass-row rounded-lg px-3 py-2">
 								<div className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
-									能力引用
+									{t("console.packs.capRefs")}
 								</div>
 								<div className="font-heading mt-0.5 text-sm tabular-nums">
 									{selected.capabilityRefs.length}
@@ -847,7 +902,7 @@ function PacksScreen() {
 							</div>
 							<div className="glass-row rounded-lg px-3 py-2">
 								<div className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
-									授权条目
+									{t("console.packs.grantEntries")}
 								</div>
 								<div className="font-heading mt-0.5 text-sm tabular-nums">
 									{selected.grantIds.length}
@@ -855,9 +910,9 @@ function PacksScreen() {
 							</div>
 						</div>
 						<div className="text-muted-foreground mt-3 text-[10.5px]">
-							策略：
+							{t("console.packs.policy")}
 							{Object.entries(selected.policy).length === 0
-								? "无附加策略"
+								? t("console.packs.noPolicy")
 								: Object.entries(selected.policy)
 										.map(([key, value]) => `${key}=${String(value)}`)
 										.join(" · ")}
@@ -868,15 +923,17 @@ function PacksScreen() {
 
 			<Panel
 				kicker="Grants"
-				title="当前生效授权"
-				description="默认拒绝；没列出来的助手×能力组合，运行时看不见也用不了。"
+				title={t("console.packs.activeGrantsTitle")}
+				description={t("console.packs.activeGrantsDesc")}
 				badge={
-					<StatusPill tone="attention">{activeGrants.length} 条</StatusPill>
+					<StatusPill tone="attention">
+						{t("console.packs.grantCount", { count: activeGrants.length })}
+					</StatusPill>
 				}
 				action={
 					<Link to="/context/capabilities">
 						<Button variant="ghost" size="xs">
-							调整授权
+							{t("console.packs.adjustGrants")}
 							<ArrowRight className="size-3" />
 						</Button>
 					</Link>
@@ -884,7 +941,7 @@ function PacksScreen() {
 			>
 				{activeGrants.length === 0 ? (
 					<p className="text-muted-foreground py-4 text-center text-[12px]">
-						还没有生效的允许设置，任务包的允许范围会是空的。
+						{t("console.packs.noActiveGrants")}
 					</p>
 				) : (
 					<div className="overflow-x-auto">
@@ -892,12 +949,20 @@ function PacksScreen() {
 							<thead>
 								<tr className="text-muted-foreground text-[10px] tracking-[0.12em] uppercase">
 									<th className="pb-2 font-medium">Agent</th>
-									<th className="pb-2 font-medium">能力</th>
-									<th className="pb-2 font-medium">模式</th>
+									<th className="pb-2 font-medium">
+										{t("console.packs.colCapability")}
+									</th>
+									<th className="pb-2 font-medium">
+										{t("console.packs.colMode")}
+									</th>
 									<th className="pb-2 font-medium">Scope</th>
 									<th className="pb-2 font-medium">TTL</th>
-									<th className="pb-2 font-medium">风险</th>
-									<th className="pb-2 text-right font-medium">操作</th>
+									<th className="pb-2 font-medium">
+										{t("console.packs.colRisk")}
+									</th>
+									<th className="pb-2 text-right font-medium">
+										{t("console.packs.colActions")}
+									</th>
 								</tr>
 							</thead>
 							<tbody className="divide-border/50 divide-y">
@@ -918,7 +983,7 @@ function PacksScreen() {
 													?.name ?? grant.agentId}
 											</td>
 											<td className="py-2 pr-2">
-												{capabilityName(snapshot, grant.capabilityId)}
+												{capabilityName(snapshot, grant.capabilityId, t)}
 											</td>
 											<td className="py-2 pr-2">
 												<StatusPill tone={mode.tone}>
@@ -941,7 +1006,9 @@ function PacksScreen() {
 											<td className="text-muted-foreground py-2 pr-2 text-[10.5px] tabular-nums">
 												{ttlSeconds === null
 													? "—"
-													: `${Math.round(ttlSeconds / 60)} 分钟`}
+													: t("console.packs.ttlMinutes", {
+															minutes: Math.round(ttlSeconds / 60),
+														})}
 											</td>
 											<td className="py-2 pr-2">
 												<StatusPill tone={risk.tone}>
@@ -956,11 +1023,11 @@ function PacksScreen() {
 														setDialogError(null);
 														setGrantToRevoke({
 															id: grant.id,
-															label: `${snapshot.agents.find((a) => a.id === grant.agentId)?.name ?? grant.agentId} × ${capabilityName(snapshot, grant.capabilityId)}`,
+															label: `${snapshot.agents.find((a) => a.id === grant.agentId)?.name ?? grant.agentId} × ${capabilityName(snapshot, grant.capabilityId, t)}`,
 														});
 													}}
 												>
-													撤销
+													{t("console.packs.revoke")}
 												</Button>
 											</td>
 										</tr>
@@ -977,7 +1044,7 @@ function PacksScreen() {
 			<Modal
 				open={grantToRevoke !== null}
 				onClose={() => setGrantToRevoke(null)}
-				title="撤销授权"
+				title={t("console.packs.revokeGrantTitle")}
 				description={grantToRevoke?.label}
 				footer={
 					<>
@@ -987,7 +1054,7 @@ function PacksScreen() {
 							onClick={() => setGrantToRevoke(null)}
 							disabled={busy}
 						>
-							取消
+							{t("console.packs.cancel")}
 						</Button>
 						<Button
 							variant="destructive"
@@ -995,22 +1062,24 @@ function PacksScreen() {
 							onClick={submitGrantRevoke}
 							disabled={busy}
 						>
-							{busy ? "撤销中…" : "确认撤销"}
+							{busy
+								? t("console.packs.revoking")
+								: t("console.packs.confirmRevoke")}
 						</Button>
 					</>
 				}
 			>
 				<FormError message={dialogError} />
 				<p className="text-muted-foreground text-[11.5px]">
-					撤销立即生效；用到这条允许的任务包会重新计算范围，已发的临时授权下次校验时失效。
+					{t("console.packs.revokeGrantNote")}
 				</p>
 			</Modal>
 
 			<Modal
 				open={revokePackId !== null}
 				onClose={() => setRevokePackId(null)}
-				title="作废任务包"
-				description="作废后这个任务包立即失效，已发的临时授权和凭据代号下次校验时被拒绝。不能恢复。"
+				title={t("console.packs.revokePackTitle")}
+				description={t("console.packs.revokePackDesc")}
 				footer={
 					<>
 						<Button
@@ -1019,7 +1088,7 @@ function PacksScreen() {
 							onClick={() => setRevokePackId(null)}
 							disabled={busy}
 						>
-							取消
+							{t("console.packs.cancel")}
 						</Button>
 						<Button
 							variant="destructive"
@@ -1031,13 +1100,15 @@ function PacksScreen() {
 								if (id) void runRevoke(id);
 							}}
 						>
-							{busy ? "撤销中…" : "确认撤销"}
+							{busy
+								? t("console.packs.revoking")
+								: t("console.packs.confirmRevoke")}
 						</Button>
 					</>
 				}
 			>
 				<p className="text-muted-foreground text-[11.5px]">
-					如果只是临时停用，可以撤销单条临时授权或等它到期；作废任务包会留下操作记录。
+					{t("console.packs.revokePackNote")}
 				</p>
 			</Modal>
 		</div>

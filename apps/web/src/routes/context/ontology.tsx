@@ -383,9 +383,9 @@ function OntologyScreen() {
 								onChange={(event) => setType(event.target.value)}
 							>
 								<option value="">{t("allTypes")}</option>
-								{Object.entries(TYPE_LABEL).map(([value, label]) => (
+								{Object.entries(TYPE_LABEL).map(([value]) => (
 									<option key={value} value={value}>
-										{label}
+										{typeLabel(value)}
 									</option>
 								))}
 							</select>

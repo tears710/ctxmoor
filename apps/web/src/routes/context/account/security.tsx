@@ -27,7 +27,7 @@ import {
 import { FormError, Modal } from "@/features/context/dialog";
 import { PageHeader, ScreenSkeleton } from "@/features/context/ui";
 import { authClient } from "@/lib/auth-client";
-import { useT } from "@/lib/i18n";
+import { type TranslateFn, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/account/security")({
 	component: SecurityScreen,
@@ -45,8 +45,11 @@ type SessionRow = {
 	expiresAt: string | Date;
 };
 
-function describeAgent(userAgent?: string | null): string {
-	if (!userAgent) return "未知客户端";
+function describeAgent(
+	userAgent: string | null | undefined,
+	t: TranslateFn,
+): string {
+	if (!userAgent) return t("console.security.unknownClient");
 	const os = /Macintosh|Mac OS X/.test(userAgent)
 		? "macOS"
 		: /Windows/.test(userAgent)
@@ -57,7 +60,7 @@ function describeAgent(userAgent?: string | null): string {
 					? "Android"
 					: /Linux/.test(userAgent)
 						? "Linux"
-						: "未知系统";
+						: t("console.security.unknownSystem");
 	const browser = /Edg\//.test(userAgent)
 		? "Edge"
 		: /Chrome\//.test(userAgent)
@@ -66,7 +69,7 @@ function describeAgent(userAgent?: string | null): string {
 				? "Safari"
 				: /Firefox\//.test(userAgent)
 					? "Firefox"
-					: "客户端";
+					: t("console.security.client");
 	return `${os} · ${browser}`;
 }
 
@@ -121,7 +124,7 @@ function SecurityScreen() {
 	if (!user) {
 		return (
 			<div className="text-muted-foreground py-16 text-center text-[13px]">
-				无法读取当前会话，请刷新页面重新登录。
+				{t("console.security.sessionError")}
 			</div>
 		);
 	}
@@ -134,15 +137,15 @@ function SecurityScreen() {
 	const updatePassword = async () => {
 		setPasswordError(null);
 		if (!currentPassword) {
-			setPasswordError("请输入当前密码");
+			setPasswordError(t("console.security.errCurrentPassword"));
 			return;
 		}
 		if (newPassword.length < 8) {
-			setPasswordError("新密码至少 8 位");
+			setPasswordError(t("console.security.errNewMin"));
 			return;
 		}
 		if (newPassword !== confirmPassword) {
-			setPasswordError("两次输入的新密码不一致");
+			setPasswordError(t("console.security.errMismatch"));
 			return;
 		}
 		setChangingPassword(true);
@@ -153,13 +156,13 @@ function SecurityScreen() {
 		});
 		setChangingPassword(false);
 		if (error) {
-			setPasswordError(error.message || "密码修改失败");
+			setPasswordError(error.message || t("console.security.errPwdFailed"));
 			return;
 		}
 		setCurrentPassword("");
 		setNewPassword("");
 		setConfirmPassword("");
-		toast.success("密码已更新，其他会话已要求重新登录");
+		toast.success(t("console.security.pwdUpdated"));
 		void loadSessions();
 	};
 
@@ -168,20 +171,20 @@ function SecurityScreen() {
 		const { error } = await authClient.revokeSession({ token: row.token });
 		setRevokingId(null);
 		if (error) {
-			toast.error(error.message || "撤销会话失败");
+			toast.error(error.message || t("console.security.errRevokeSession"));
 			return;
 		}
-		toast.success("该会话已撤销");
+		toast.success(t("console.security.sessionRevoked"));
 		void loadSessions();
 	};
 
 	const revokeOthers = async () => {
 		const { error } = await authClient.revokeOtherSessions();
 		if (error) {
-			toast.error(error.message || "退出其他会话失败");
+			toast.error(error.message || t("console.security.errRevokeOthers"));
 			return;
 		}
-		toast.success("已退出其他会话，当前设备保持不变");
+		toast.success(t("console.security.othersRevoked"));
 		void loadSessions();
 	};
 
@@ -193,14 +196,16 @@ function SecurityScreen() {
 			errorCallbackURL: window.location.href,
 		});
 		if (error) {
-			toast.error(error.message || `绑定 ${provider} 失败`);
+			toast.error(
+				error.message || t("console.security.bindFailed", { provider }),
+			);
 			setPendingAccount(null);
 		}
 	};
 
 	const disconnectAccount = async (account: LinkedAccount) => {
 		if ((accounts?.length ?? 0) <= 1) {
-			toast.error("至少保留一种登录方式");
+			toast.error(t("console.security.keepOneMethod"));
 			return;
 		}
 		setPendingAccount(`disconnect:${account.id}`);
@@ -209,17 +214,17 @@ function SecurityScreen() {
 		});
 		setPendingAccount(null);
 		if (error) {
-			toast.error(error.message || "解绑失败");
+			toast.error(error.message || t("console.security.unlinkFailed"));
 			return;
 		}
-		toast.success("已解绑");
+		toast.success(t("console.security.unlinked"));
 		void loadAccounts();
 	};
 
 	const deleteAccount = async () => {
 		setDeleteError(null);
 		if (hasPassword && !deletePassword) {
-			setDeleteError("请输入当前密码以确认注销");
+			setDeleteError(t("console.security.errDeletePassword"));
 			return;
 		}
 		setDeleting(true);
@@ -228,71 +233,81 @@ function SecurityScreen() {
 		});
 		setDeleting(false);
 		if (error) {
-			setDeleteError(error.message || "注销失败");
+			setDeleteError(error.message || t("console.security.errDeleteFailed"));
 			return;
 		}
-		toast.success("账号已注销");
+		toast.success(t("console.security.accountDeleted"));
 		window.location.replace("/login");
 	};
 
 	return (
 		<div className="space-y-4">
 			<PageHeader
-				eyebrow="个人中心 · 账号"
-				title="账号安全"
-				description="密码、登录方式与设备会话集中管理。敏感操作会写入审计，并通知已绑定的邮箱。"
+				eyebrow={t("console.security.eyebrow")}
+				title={t("console.security.title")}
+				description={t("console.security.description")}
 				actions={
 					hasPassword ? (
-						<StatusPill tone="healthy">密码已设置</StatusPill>
+						<StatusPill tone="healthy">
+							{t("console.security.passwordSet")}
+						</StatusPill>
 					) : (
-						<StatusPill tone="attention">未设置密码</StatusPill>
+						<StatusPill tone="attention">
+							{t("console.security.passwordUnset")}
+						</StatusPill>
 					)
 				}
 			/>
 
 			<AccountBody>
 				<AccountCard
-					title="修改密码"
-					description="至少 8 位，建议使用密码管理器生成；修改后其他会话需要重新登录。"
+					title={t("console.security.changePwdTitle")}
+					description={t("console.security.changePwdDesc")}
 					action={
 						<span className="text-muted-foreground flex items-center gap-1.5 text-[11.5px]">
 							<Lock className="size-3.5" />
-							{hasPassword ? "当前账号支持密码登录" : "当前账号使用第三方登录"}
+							{hasPassword
+								? t("console.security.pwdSupported")
+								: t("console.security.pwdThirdParty")}
 						</span>
 					}
 				>
 					<div className="acct-grid">
 						<div className="acct-field-full space-y-1.5">
-							<Label htmlFor="pwd-current">当前密码</Label>
+							<Label htmlFor="pwd-current">
+								{t("console.security.fieldCurrent")}
+							</Label>
 							<Input
 								id="pwd-current"
 								type="password"
 								autoComplete="current-password"
 								value={currentPassword}
 								onChange={(event) => setCurrentPassword(event.target.value)}
-								placeholder="输入当前密码"
+								placeholder={t("console.security.currentPlaceholder")}
 							/>
 						</div>
 						<div className="space-y-1.5">
-							<Label htmlFor="pwd-new">新密码</Label>
+							<Label htmlFor="pwd-new">{t("console.security.fieldNew")}</Label>
 							<Input
 								id="pwd-new"
 								type="password"
 								autoComplete="new-password"
 								value={newPassword}
 								onChange={(event) => setNewPassword(event.target.value)}
-								placeholder="至少 8 位"
+								placeholder={t("console.security.newPlaceholder")}
 							/>
 						</div>
 						<div className="space-y-1.5">
-							<Label htmlFor="pwd-confirm">确认新密码</Label>
+							<Label htmlFor="pwd-confirm">
+								{t("console.security.fieldConfirm")}
+							</Label>
 							<Input
 								id="pwd-confirm"
 								type="password"
 								autoComplete="new-password"
 								value={confirmPassword}
 								onChange={(event) => setConfirmPassword(event.target.value)}
-								placeholder="再次输入"
+								placeholder={t("console.security.confirmPlaceholder")}
 							/>
 						</div>
 					</div>
@@ -304,42 +319,54 @@ function SecurityScreen() {
 					<div className="acct-actions">
 						<Button onClick={updatePassword} disabled={changingPassword}>
 							<ShieldCheck />
-							{changingPassword ? "更新中…" : "更新密码"}
+							{changingPassword
+								? t("console.security.updating")
+								: t("console.security.updatePwd")}
 						</Button>
 					</div>
 				</AccountCard>
 
 				<AccountCard
-					title="登录方式"
-					description="建议至少保留两种可用方式，避免单一凭据失效后无法恢复。"
+					title={t("console.security.loginTitle")}
+					description={t("console.security.loginDesc")}
 				>
 					{accounts === null ? (
 						<div className="text-muted-foreground py-3 text-[12px]">
-							正在读取…
+							{t("console.security.loading")}
 						</div>
 					) : (
 						<>
 							<AccountRow
 								icon={<Lock className="size-4" />}
-								title="邮箱密码"
-								subtitle={`${user.email} · 可在上方「修改密码」中更新`}
+								title={t("console.security.providerCredential")}
+								subtitle={t("console.security.credentialSubtitle", {
+									email: user.email,
+								})}
 								badge={
 									hasPassword ? (
-										<StatusPill tone="healthy">已启用</StatusPill>
+										<StatusPill tone="healthy">
+											{t("console.security.enabled")}
+										</StatusPill>
 									) : (
-										<StatusPill tone="neutral">未设置</StatusPill>
+										<StatusPill tone="neutral">
+											{t("console.security.notSet")}
+										</StatusPill>
 									)
 								}
 							/>
 							<AccountRow
 								icon={<GitHubIcon className="size-4" />}
 								title="GitHub"
-								subtitle="用于开发者工具与社区身份登录"
+								subtitle={t("console.security.githubSubtitle")}
 								badge={
 									providerIds.has("github") ? (
-										<StatusPill tone="healthy">已绑定</StatusPill>
+										<StatusPill tone="healthy">
+											{t("console.security.bound")}
+										</StatusPill>
 									) : (
-										<StatusPill tone="neutral">未绑定</StatusPill>
+										<StatusPill tone="neutral">
+											{t("console.security.notBound")}
+										</StatusPill>
 									)
 								}
 								action={
@@ -355,7 +382,7 @@ function SecurityScreen() {
 												if (account) void disconnectAccount(account);
 											}}
 										>
-											解绑
+											{t("console.security.unlink")}
 										</Button>
 									) : (
 										<Button
@@ -364,7 +391,7 @@ function SecurityScreen() {
 											disabled={pendingAccount !== null}
 											onClick={() => connectProvider("github")}
 										>
-											绑定
+											{t("console.security.bind")}
 										</Button>
 									)
 								}
@@ -372,12 +399,16 @@ function SecurityScreen() {
 							<AccountRow
 								icon={<Cloud className="size-4" />}
 								title="Google"
-								subtitle="绑定后可使用 Google 账号快速登录"
+								subtitle={t("console.security.googleSubtitle")}
 								badge={
 									providerIds.has("google") ? (
-										<StatusPill tone="healthy">已绑定</StatusPill>
+										<StatusPill tone="healthy">
+											{t("console.security.bound")}
+										</StatusPill>
 									) : (
-										<StatusPill tone="neutral">未绑定</StatusPill>
+										<StatusPill tone="neutral">
+											{t("console.security.notBound")}
+										</StatusPill>
 									)
 								}
 								action={
@@ -393,7 +424,7 @@ function SecurityScreen() {
 												if (account) void disconnectAccount(account);
 											}}
 										>
-											解绑
+											{t("console.security.unlink")}
 										</Button>
 									) : (
 										<Button
@@ -402,19 +433,23 @@ function SecurityScreen() {
 											disabled={pendingAccount !== null}
 											onClick={() => connectProvider("google")}
 										>
-											绑定
+											{t("console.security.bind")}
 										</Button>
 									)
 								}
 							/>
 							<AccountRow
 								icon={<ShieldCheck className="size-4" />}
-								title="通行密钥"
-								subtitle="支持 Touch ID / Windows Hello 无密码登录"
-								badge={<StatusPill tone="neutral">规划</StatusPill>}
+								title={t("console.security.passkeyTitle")}
+								subtitle={t("console.security.passkeySubtitle")}
+								badge={
+									<StatusPill tone="neutral">
+										{t("console.security.planned")}
+									</StatusPill>
+								}
 								action={
 									<Button variant="ghost" size="sm" disabled>
-										即将支持
+										{t("console.security.comingSoon")}
 									</Button>
 								}
 							/>
@@ -423,8 +458,8 @@ function SecurityScreen() {
 				</AccountCard>
 
 				<AccountCard
-					title="登录会话"
-					description="Web 控制台与客户端共用会话；撤销后最长 5 分钟内全部失效。"
+					title={t("console.security.sessionsTitle")}
+					description={t("console.security.sessionsDesc")}
 					action={
 						<Button
 							variant="outline"
@@ -432,17 +467,17 @@ function SecurityScreen() {
 							disabled={otherSessions.length === 0}
 							onClick={revokeOthers}
 						>
-							退出其他会话
+							{t("console.security.signOutOthers")}
 						</Button>
 					}
 				>
 					{sessions === null ? (
 						<div className="text-muted-foreground py-3 text-[12px]">
-							正在读取…
+							{t("console.security.loading")}
 						</div>
 					) : sessionRows.length === 0 ? (
 						<div className="text-muted-foreground py-3 text-[12px]">
-							没有活动会话。
+							{t("console.security.noSessions")}
 						</div>
 					) : (
 						sessionRows.map((row) => {
@@ -451,14 +486,17 @@ function SecurityScreen() {
 								<AccountRow
 									key={row.id}
 									icon={<SessionIcon userAgent={row.userAgent} />}
-									title={describeAgent(row.userAgent)}
-									subtitle={`${row.ipAddress || "本机"} · 活跃于 ${relativeTime(
-										t,
-										new Date(row.updatedAt).getTime(),
-									)} · 创建于 ${formatDay(row.createdAt)}`}
+									title={describeAgent(row.userAgent, t)}
+									subtitle={t("console.security.sessionMeta", {
+										ip: row.ipAddress || t("console.security.local"),
+										active: relativeTime(t, new Date(row.updatedAt).getTime()),
+										created: formatDay(row.createdAt),
+									})}
 									badge={
 										current ? (
-											<StatusPill tone="healthy">当前设备</StatusPill>
+											<StatusPill tone="healthy">
+												{t("console.security.currentDevice")}
+											</StatusPill>
 										) : undefined
 									}
 									action={
@@ -469,7 +507,7 @@ function SecurityScreen() {
 												disabled={revokingId !== null}
 												onClick={() => revoke(row)}
 											>
-												撤销
+												{t("console.security.revoke")}
 											</Button>
 										)
 									}
@@ -480,17 +518,17 @@ function SecurityScreen() {
 				</AccountCard>
 
 				<AccountCard
-					title="危险区域"
-					description="注销会停用个人令牌、撤销全部会话，并删除账号数据。"
+					title={t("console.security.dangerTitle")}
+					description={t("console.security.dangerDesc")}
 					danger
 				>
 					<div className="acct-actions acct-actions-split">
 						<span className="text-muted-foreground text-[11.5px]">
-							此操作不可从界面直接恢复。
+							{t("console.security.dangerNote")}
 						</span>
 						<Button variant="destructive" onClick={() => setDeleteOpen(true)}>
 							<Trash2 />
-							注销账号
+							{t("console.security.deleteAccount")}
 						</Button>
 					</div>
 				</AccountCard>
@@ -499,12 +537,12 @@ function SecurityScreen() {
 			<Modal
 				open={deleteOpen}
 				onClose={() => setDeleteOpen(false)}
-				title="注销账号"
-				description="账号将立即删除，个人 MCP 令牌与全部会话同时失效。此操作不可撤销。"
+				title={t("console.security.deleteTitle")}
+				description={t("console.security.deleteDesc")}
 				footer={
 					<>
 						<Button variant="ghost" onClick={() => setDeleteOpen(false)}>
-							取消
+							{t("console.security.cancel")}
 						</Button>
 						<Button
 							variant="destructive"
@@ -512,26 +550,30 @@ function SecurityScreen() {
 							onClick={deleteAccount}
 						>
 							<AlertTriangle />
-							{deleting ? "注销中…" : "确认注销"}
+							{deleting
+								? t("console.security.deleting")
+								: t("console.security.confirmDelete")}
 						</Button>
 					</>
 				}
 			>
 				{hasPassword ? (
 					<div className="space-y-1.5">
-						<Label htmlFor="delete-password">当前密码</Label>
+						<Label htmlFor="delete-password">
+							{t("console.security.fieldDeletePassword")}
+						</Label>
 						<Input
 							id="delete-password"
 							type="password"
 							autoComplete="current-password"
 							value={deletePassword}
 							onChange={(event) => setDeletePassword(event.target.value)}
-							placeholder="输入当前密码以确认"
+							placeholder={t("console.security.deletePlaceholder")}
 						/>
 					</div>
 				) : (
 					<p className="text-muted-foreground text-[12px]">
-						当前账号未设置密码，确认后直接注销。
+						{t("console.security.noPasswordDelete")}
 					</p>
 				)}
 				{deleteError ? <FormError message={deleteError} /> : null}
