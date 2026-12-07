@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdtempSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -257,6 +263,36 @@ describe("MCP gateway tools", () => {
 		expect(g3.body.riskLevel).toBe("g3");
 		expect(g3.body.status).toBe("pending");
 		expect(g3.body.requiresApproval).toBe(true);
+	});
+
+	test("action.request executes a supported local action and returns a receipt", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "ctxmoor-action-mcp-"));
+		const previous = process.env.CTXMOOR_ACTION_DIR;
+		process.env.CTXMOOR_ACTION_DIR = dir;
+		try {
+			const fx = createFixture();
+			const client = await connect(fx, fx.qoderKey);
+			const { leaseToken } = await issueLease(client, activePack(fx.h));
+			const { isError, body } = await call(client, "action.request", {
+				leaseToken,
+				actionType: "file.write",
+				payload: { path: "note.md", content: "via mcp" },
+			});
+			expect(isError).toBe(false);
+			expect(body.status).toBe("executed");
+			expect(body.receipt).toMatchObject({
+				kind: "file.write",
+				path: "note.md",
+			});
+			expect(readFileSync(join(dir, "note.md"), "utf8")).toBe("via mcp");
+		} finally {
+			if (previous === undefined) {
+				delete process.env.CTXMOOR_ACTION_DIR;
+			} else {
+				process.env.CTXMOOR_ACTION_DIR = previous;
+			}
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 
 	test("a caller cannot downgrade a G3 action by claiming it is reversible", async () => {

@@ -468,6 +468,9 @@ export function buildConsoleSnapshot(
 			status: row.status,
 			decidedBy: row.decidedBy,
 			decidedAt: row.decidedAt,
+			receipt: row.receiptJson ? parseObject(row.receiptJson) : null,
+			executedAt: row.executedAt,
+			executionError: row.executionError,
 		}));
 	const audit: AuditEvent[] = db
 		.select()

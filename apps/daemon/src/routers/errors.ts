@@ -41,3 +41,11 @@ export function guard<T>(run: () => T): T {
 		throw toTrpcError(error);
 	}
 }
+
+export async function guardAsync<T>(run: () => Promise<T>): Promise<T> {
+	try {
+		return await run();
+	} catch (error) {
+		throw toTrpcError(error);
+	}
+}

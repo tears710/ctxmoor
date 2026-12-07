@@ -505,8 +505,10 @@ export type ActionStatus =
 	| "pending"
 	| "approved"
 	| "denied"
+	| "executing"
 	| "executed"
 	| "failed"
+	| "unknown"
 	| "cancelled";
 
 export interface ActionDto {
@@ -519,6 +521,9 @@ export interface ActionDto {
 	status: ActionStatus;
 	decidedBy: string | null;
 	decidedAt: number | null;
+	receipt: Record<string, unknown> | null;
+	executedAt: number | null;
+	executionError: string | null;
 	createdAt: number;
 }
 
@@ -535,6 +540,13 @@ export function decideAction(
 	return trpcRequest("actions.decide", {
 		method: "POST",
 		input: { id, decision },
+	});
+}
+
+export function executeAction(id: string): Promise<ActionDto> {
+	return trpcRequest("actions.execute", {
+		method: "POST",
+		input: { id },
 	});
 }
 

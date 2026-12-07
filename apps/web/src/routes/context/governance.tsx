@@ -11,9 +11,9 @@ import {
 	ShieldCheck,
 	X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
-import { decideAction } from "@/features/context/daemon-client";
+import { decideAction, executeAction } from "@/features/context/daemon-client";
 import { shortTime } from "@/features/context/mock-data";
 import { useSnapshot } from "@/features/context/mock-state";
 import {
@@ -54,6 +54,9 @@ type ActionView = {
 	status: string;
 	decidedBy: string | null;
 	decidedAt: number | null;
+	receipt?: Record<string, unknown> | null;
+	executedAt?: number | null;
+	executionError?: string | null;
 	createdAt?: number;
 };
 
@@ -91,10 +94,16 @@ function GovernanceScreen() {
 	const actions = snapshot?.actions ?? [];
 	const pending = actions.filter((action) => action.status === "pending");
 	const approved = actions.filter(
-		(action) => action.status === "approved" || action.status === "executed",
+		(action) =>
+			action.status === "approved" ||
+			action.status === "executing" ||
+			action.status === "executed",
 	);
 	const blocked = actions.filter(
-		(action) => action.status === "denied" || action.status === "failed",
+		(action) =>
+			action.status === "denied" ||
+			action.status === "failed" ||
+			action.status === "unknown",
 	);
 	const lanes: Record<Lane, ActionView[]> = {
 		pending,
@@ -108,9 +117,14 @@ function GovernanceScreen() {
 	const denies = (snapshot?.audit ?? []).filter(
 		(event) => event.result === "denied",
 	).length;
-	const g3Pending = pending.filter((action) => action.riskLevel === "g3").length;
+	const g3Pending = pending.filter(
+		(action) => action.riskLevel === "g3",
+	).length;
 
-	const decide = async (action: ActionView, decision: "approved" | "denied") => {
+	const decide = async (
+		action: ActionView,
+		decision: "approved" | "denied",
+	) => {
 		setBusy(action.id);
 		setActionError(null);
 		try {
@@ -123,11 +137,26 @@ function GovernanceScreen() {
 		}
 	};
 
+	const runExecute = async (action: ActionView) => {
+		setBusy(action.id);
+		setActionError(null);
+		try {
+			await executeAction(action.id);
+			retry();
+		} catch (cause) {
+			setActionError(cause instanceof Error ? cause.message : String(cause));
+		} finally {
+			setBusy(null);
+		}
+	};
+
 	if (status === "loading") {
 		return <ScreenSkeleton stats={4} rows={2} />;
 	}
 	if (status === "error" || !snapshot) {
-		return <ScreenError error={error ?? new Error("未知错误")} onRetry={retry} />;
+		return (
+			<ScreenError error={error ?? new Error("未知错误")} onRetry={retry} />
+		);
 	}
 
 	return (
@@ -138,10 +167,13 @@ function GovernanceScreen() {
 				title="审批中心"
 				description="AI 可以提议，放行权永远在人。G1 模板放行、G2 标记、G3 人工审批，动作执行后回流为事件。"
 				actions={
-					<Link to="/context/capabilities" className={buttonVariants({ variant: "outline", size: "sm" })}>
-							<ShieldCheck className="size-3.5" />
-							治理规则
-						</Link>
+					<Link
+						to="/context/capabilities"
+						className={buttonVariants({ variant: "outline", size: "sm" })}
+					>
+						<ShieldCheck className="size-3.5" />
+						治理规则
+					</Link>
 				}
 			/>
 
@@ -150,11 +182,28 @@ function GovernanceScreen() {
 					label="待审批"
 					value={pending.length}
 					badge={<StatusPill tone="risk">G3 · {g3Pending}</StatusPill>}
-					hint={pending[0] ? `最长等待 ${actionTime(pending[0])}` : "无待处理动作"}
+					hint={
+						pending[0] ? `最长等待 ${actionTime(pending[0])}` : "无待处理动作"
+					}
 				/>
-				<StatCard label="今日放行" value={approved.length} badge={<StatusPill tone="healthy">自动 + 人工</StatusPill>} hint="含已执行动作" />
-				<StatCard label="已拦截" value={blocked.length} badge={<StatusPill tone="risk">策略命中</StatusPill>} hint={`审计拒绝 ${denies} 条`} />
-				<StatCard label="动作总数" value={formatNumber(actions.length)} badge={<StatusPill tone="syncing">真实数据</StatusPill>} hint="来自本机动作队列" />
+				<StatCard
+					label="今日放行"
+					value={approved.length}
+					badge={<StatusPill tone="healthy">自动 + 人工</StatusPill>}
+					hint="含已执行动作"
+				/>
+				<StatCard
+					label="已拦截"
+					value={blocked.length}
+					badge={<StatusPill tone="risk">策略命中</StatusPill>}
+					hint={`审计拒绝 ${denies} 条`}
+				/>
+				<StatCard
+					label="动作总数"
+					value={formatNumber(actions.length)}
+					badge={<StatusPill tone="syncing">真实数据</StatusPill>}
+					hint="来自本机动作队列"
+				/>
 			</div>
 
 			{actionError ? (
@@ -174,7 +223,11 @@ function GovernanceScreen() {
 					<Panel
 						kicker="Action requests"
 						title="动作请求"
-						badge={<StatusPill tone={pending.length > 0 ? "risk" : "healthy"}>{pending.length} 待处理</StatusPill>}
+						badge={
+							<StatusPill tone={pending.length > 0 ? "risk" : "healthy"}>
+								{pending.length} 待处理
+							</StatusPill>
+						}
 					>
 						<div className="bg-muted grid grid-cols-3 gap-0.5 rounded-md p-0.5">
 							{(
@@ -222,7 +275,9 @@ function GovernanceScreen() {
 									)}
 								>
 									<div className="flex items-center gap-2">
-										<StatusPill tone={RISK_TONE[action.riskLevel]}>{action.riskLevel.toUpperCase()}</StatusPill>
+										<StatusPill tone={RISK_TONE[action.riskLevel]}>
+											{action.riskLevel.toUpperCase()}
+										</StatusPill>
 										<span className="min-w-0 flex-1 truncate text-[12.5px] font-medium">
 											{action.actionType}
 										</span>
@@ -231,14 +286,17 @@ function GovernanceScreen() {
 										</span>
 									</div>
 									<div className="text-muted-foreground mt-1 truncate text-[11px]">
-										{action.agentId} · {action.target ?? "本地"} · {action.status}
+										{action.agentId} · {action.target ?? "本地"} ·{" "}
+										{action.status}
 									</div>
 								</button>
 							))}
 						</div>
 
 						<div className="border-border/70 mt-3 space-y-1.5 border-t pt-3">
-							<div className="text-muted-foreground text-[10.5px]">治理分级</div>
+							<div className="text-muted-foreground text-[10.5px]">
+								治理分级
+							</div>
 							{(
 								[
 									["g1", "低风险、可逆、已模板化。自动执行并留痕。"],
@@ -246,14 +304,25 @@ function GovernanceScreen() {
 									["g3", "高风险、不可逆、敏感对象。必须人工批准。"],
 								] as const
 							).map(([risk, desc]) => (
-								<div key={risk} className="border-border/70 rounded-md border p-2">
+								<div
+									key={risk}
+									className="border-border/70 rounded-md border p-2"
+								>
 									<div className="flex items-center justify-between gap-2">
-										<StatusPill tone={RISK_TONE[risk]}>{RISK_LABEL[risk]}</StatusPill>
+										<StatusPill tone={RISK_TONE[risk]}>
+											{RISK_LABEL[risk]}
+										</StatusPill>
 										<span className="text-muted-foreground text-[10px]">
-											{actions.filter((action) => action.riskLevel === risk).length} 条
+											{
+												actions.filter((action) => action.riskLevel === risk)
+													.length
+											}{" "}
+											条
 										</span>
 									</div>
-									<p className="text-muted-foreground mt-1 text-[10.5px] leading-4">{desc}</p>
+									<p className="text-muted-foreground mt-1 text-[10.5px] leading-4">
+										{desc}
+									</p>
 								</div>
 							))}
 						</div>
@@ -279,7 +348,9 @@ function GovernanceScreen() {
 						}
 					>
 						{!selected ? (
-							<p className="text-muted-foreground text-[12px]">从左侧选择一条动作请求查看证据与裁决。</p>
+							<p className="text-muted-foreground text-[12px]">
+								从左侧选择一条动作请求查看证据与裁决。
+							</p>
 						) : (
 							<div className="space-y-3">
 								<div
@@ -302,24 +373,34 @@ function GovernanceScreen() {
 								<div className="text-muted-foreground grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
 									<span>
 										Agent
-										<strong className="text-foreground block truncate">{selected.agentId}</strong>
+										<strong className="text-foreground block truncate">
+											{selected.agentId}
+										</strong>
 									</span>
 									<span>
 										目标
-										<strong className="text-foreground block truncate">{selected.target ?? "本地"}</strong>
+										<strong className="text-foreground block truncate">
+											{selected.target ?? "本地"}
+										</strong>
 									</span>
 									<span>
 										创建
-										<strong className="text-foreground block">{actionTime(selected)}</strong>
+										<strong className="text-foreground block">
+											{actionTime(selected)}
+										</strong>
 									</span>
 									<span>
 										裁决人
-										<strong className="text-foreground block truncate">{selected.decidedBy ?? "待裁决"}</strong>
+										<strong className="text-foreground block truncate">
+											{selected.decidedBy ?? "待裁决"}
+										</strong>
 									</span>
 								</div>
 
 								<div>
-									<div className="text-muted-foreground mb-1 text-[10.5px]">动作载荷（脱敏）</div>
+									<div className="text-muted-foreground mb-1 text-[10.5px]">
+										动作载荷（脱敏）
+									</div>
 									<pre className="bg-muted/40 border-border/70 max-h-52 overflow-auto rounded-md border p-2.5 font-mono text-[10.5px] leading-4">
 										{payloadPreview(selected.payload)}
 									</pre>
@@ -327,7 +408,10 @@ function GovernanceScreen() {
 
 								<div className="space-y-1">
 									{riskReasons(selected).map((reason) => (
-										<div key={reason} className="text-muted-foreground flex items-start gap-1.5 text-[11px]">
+										<div
+											key={reason}
+											className="text-muted-foreground flex items-start gap-1.5 text-[11px]"
+										>
 											<AlertTriangle className="mt-0.5 size-3 shrink-0" />
 											{reason}
 										</div>
@@ -358,9 +442,57 @@ function GovernanceScreen() {
 										</span>
 									</div>
 								) : (
-									<StatusPill tone={selected.status === "denied" ? "risk" : "healthy"} dot={false}>
-										已裁决 · {selected.decidedAt ? shortTime(selected.decidedAt) : "—"}
-									</StatusPill>
+									<div className="space-y-3">
+										<div className="flex flex-wrap items-center gap-2">
+											{selected.status === "approved" ? (
+												<Button
+													size="sm"
+													disabled={busy !== null}
+													onClick={() => void runExecute(selected)}
+												>
+													<Check className="size-3.5" />
+													{busy === selected.id ? "执行中…" : "执行"}
+												</Button>
+											) : null}
+											<StatusPill
+												tone={
+													selected.status === "denied" ||
+													selected.status === "failed" ||
+													selected.status === "unknown"
+														? "risk"
+														: selected.status === "executing"
+															? "syncing"
+															: "healthy"
+												}
+												dot={false}
+											>
+												{selected.status === "executed"
+													? `已执行 · ${selected.executedAt ? shortTime(selected.executedAt) : "—"}`
+													: selected.status === "executing"
+														? "执行中"
+														: selected.status === "failed"
+															? "执行失败"
+															: selected.status === "unknown"
+																? "执行结果未知"
+																: `已裁决 · ${selected.decidedAt ? shortTime(selected.decidedAt) : "—"}`}
+											</StatusPill>
+										</div>
+										{selected.executionError ? (
+											<p className="rounded-md border border-rose-400/30 bg-rose-400/10 p-2 text-[11px] text-rose-700 dark:text-rose-300">
+												{selected.executionError}
+											</p>
+										) : null}
+										{selected.receipt ? (
+											<div>
+												<div className="text-muted-foreground mb-1 text-[10.5px]">
+													执行回执
+												</div>
+												<pre className="bg-muted/40 border-border/70 max-h-40 overflow-auto rounded-md border p-2 font-mono text-[10.5px] leading-4">
+													{JSON.stringify(selected.receipt, null, 2)}
+												</pre>
+											</div>
+										) : null}
+									</div>
 								)}
 							</div>
 						)}
@@ -373,15 +505,21 @@ function GovernanceScreen() {
 					kicker="Audit preview"
 					title="裁决会留下什么"
 					action={
-						<Link to="/context/audit" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-								审计
-								<ArrowRight className="size-3.5" />
-							</Link>
+						<Link
+							to="/context/audit"
+							className={buttonVariants({ variant: "ghost", size: "sm" })}
+						>
+							审计
+							<ArrowRight className="size-3.5" />
+						</Link>
 					}
 				>
 					<div className="space-y-2">
 						{snapshot.audit.slice(0, 5).map((event) => (
-							<div key={event.id} className="flex items-center gap-2 text-[11.5px]">
+							<div
+								key={event.id}
+								className="flex items-center gap-2 text-[11.5px]"
+							>
 								<span
 									className={cn(
 										"size-1.5 shrink-0 rounded-full",
@@ -401,7 +539,9 @@ function GovernanceScreen() {
 							</div>
 						))}
 						{snapshot.audit.length === 0 ? (
-							<p className="text-muted-foreground text-[11.5px]">还没有审计事件。</p>
+							<p className="text-muted-foreground text-[11.5px]">
+								还没有审计事件。
+							</p>
 						) : null}
 					</div>
 				</Panel>
@@ -412,7 +552,8 @@ function GovernanceScreen() {
 					badge={<StatusPill tone="syncing">人工优先</StatusPill>}
 				>
 					<p className="text-muted-foreground text-[11.5px] leading-5">
-						同一 Agent 在短时间内重复的 G1/G2 动作可合并为一次批量裁决；G3 永不批量。当前所有动作都需要单独裁决，裁决记录会立即出现在审计回放里。
+						同一 Agent 在短时间内重复的 G1/G2 动作可合并为一次批量裁决；G3
+						永不批量。当前所有动作都需要单独裁决，裁决记录会立即出现在审计回放里。
 					</p>
 					<div className="text-muted-foreground mt-2 flex items-center gap-1.5 text-[11px]">
 						<History className="size-3" />

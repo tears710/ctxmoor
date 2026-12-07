@@ -44,6 +44,9 @@ export interface ActionRequestDto {
 	status: ActionRow["status"];
 	decidedBy: string | null;
 	decidedAt: number | null;
+	receipt: Record<string, unknown> | null;
+	executedAt: number | null;
+	executionError: string | null;
 	createdAt: number;
 }
 
@@ -126,11 +129,14 @@ export function createActionRequest(
 		status,
 		decidedBy: null,
 		decidedAt: null,
+		receiptJson: null,
+		executedAt: null,
+		executionError: null,
 		createdAt: at,
 		updatedAt: at,
 	};
 	db.insert(actionRequests).values(row).run();
-	return toDto(row);
+	return toActionDto(row);
 }
 
 export interface ActionListFilter {
@@ -155,7 +161,7 @@ export function listActionRequests(
 				(filter.agentId === undefined || row.agentId === filter.agentId),
 		)
 		.slice(0, filter.limit ?? 100);
-	return rows.map(toDto);
+	return rows.map(toActionDto);
 }
 
 /**
@@ -191,7 +197,7 @@ export function decideActionRequest(
 		.set({ status: decision, decidedBy, decidedAt: at, updatedAt: at })
 		.where(eq(actionRequests.id, requestId))
 		.run();
-	return toDto({
+	return toActionDto({
 		...row,
 		status: decision,
 		decidedBy,
@@ -217,10 +223,10 @@ export function getActionRequest(
 			`action request not found: ${requestId}`,
 		);
 	}
-	return toDto(row);
+	return toActionDto(row);
 }
 
-function toDto(row: ActionRow): ActionRequestDto {
+export function toActionDto(row: ActionRow): ActionRequestDto {
 	return {
 		id: row.id,
 		agentId: row.agentId,
@@ -231,6 +237,9 @@ function toDto(row: ActionRow): ActionRequestDto {
 		status: row.status,
 		decidedBy: row.decidedBy,
 		decidedAt: row.decidedAt,
+		receipt: row.receiptJson ? parseObject(row.receiptJson) : null,
+		executedAt: row.executedAt,
+		executionError: row.executionError,
 		createdAt: row.createdAt,
 	};
 }

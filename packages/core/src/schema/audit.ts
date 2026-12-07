@@ -38,8 +38,10 @@ export const actionStatusSchema = z.enum([
 	"pending",
 	"approved",
 	"denied",
+	"executing",
 	"executed",
 	"failed",
+	"unknown",
 	"cancelled",
 ]);
 export type ActionStatus = z.infer<typeof actionStatusSchema>;
@@ -55,6 +57,9 @@ export const actionRequestSchema = z.object({
 	status: actionStatusSchema,
 	decidedBy: z.string().nullable(),
 	decidedAt: nullableTimestampMsSchema,
+	receipt: jsonObjectSchema.nullable().optional(),
+	executedAt: nullableTimestampMsSchema.optional(),
+	executionError: z.string().nullable().optional(),
 });
 
 /** `audit_events`: append-only, never updated. */

@@ -14,6 +14,10 @@ import { parseStringArray } from "../db/json";
 import { agentGrants } from "../db/schema";
 import type { Services } from "../services";
 import {
+	executeActionRequest,
+	supportsActionType,
+} from "../services/action-executor";
+import {
 	classifyRequest,
 	createActionRequest,
 	getActionRequest,
@@ -789,15 +793,24 @@ export function registerGatewayTools(
 					},
 					runtime.now,
 				);
+				const final =
+					request.status === "approved" && supportsActionType(actionType)
+						? await executeActionRequest(runtime.db, request.id, {
+								now: runtime.now,
+							})
+						: request;
 				return {
 					data: {
-						requestId: request.id,
+						requestId: final.id,
 						actionType,
-						target: request.target,
-						riskLevel: request.riskLevel,
-						status: request.status,
+						target: final.target,
+						riskLevel: final.riskLevel,
+						status: final.status,
 						mode,
-						requiresApproval: request.status === "pending",
+						requiresApproval: final.status === "pending",
+						receipt: final.receipt,
+						executedAt: final.executedAt,
+						executionError: final.executionError,
 						leaseId: usable.lease.id,
 						packId: usable.pack.id,
 					},
@@ -842,6 +855,9 @@ export function registerGatewayTools(
 						status: request.status,
 						decidedBy: request.decidedBy,
 						decidedAt: request.decidedAt,
+						receipt: request.receipt,
+						executedAt: request.executedAt,
+						executionError: request.executionError,
 						createdAt: request.createdAt,
 					},
 					ref: `action.status:${request.id}`,
