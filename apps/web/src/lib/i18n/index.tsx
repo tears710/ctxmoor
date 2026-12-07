@@ -151,3 +151,22 @@ export function useI18n(): I18nContextValue {
 export function useT(): TranslateFn {
 	return useI18n().t;
 }
+
+/**
+ * Page-local translations for console pages that are still being migrated.
+ * Define both dictionaries at module scope so the callback stays stable.
+ */
+export function useLocalize<
+	Z extends Record<string, string>,
+	E extends { [K in keyof Z]: string },
+>(
+	zh: Z,
+	en: E,
+): (key: keyof Z & string, vars?: Record<string, string | number>) => string {
+	const { locale } = useI18n();
+	return useMemo(
+		() => (key: keyof Z & string, vars?: Record<string, string | number>) =>
+			interpolate(locale === "en" ? en[key] : zh[key], vars),
+		[locale, en, zh],
+	);
+}
