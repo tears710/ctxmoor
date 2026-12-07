@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
-import { sourceSnapshots } from "../src/db/schema";
+import { sourceConnections, sourceSnapshots } from "../src/db/schema";
 import {
 	collectKnowledgeBase,
 	detectKnowledgeProviders,
@@ -214,6 +214,128 @@ describe("knowledge base adapters", () => {
 		expect(byProvider.feishu_doc?.ready).toBe(true);
 		expect(byProvider.bailian?.ready).toBe(true);
 		expect(byProvider.qmind?.ready).toBe(false);
+	});
+
+	test("dingtalk skips unchanged documents using the stored cursor", async () => {
+		let updatedAt = 1_700_000_000_000;
+		let fetches = 0;
+		const run = fakeRun((file, args) => {
+			expect(file).toBe("dws");
+			if (args.includes("+node-list")) {
+				return {
+					code: 0,
+					stdout: JSON.stringify({
+						data: {
+							nodes: [
+								{
+									nodeId: "n1",
+									name: "规格说明",
+									contentType: "ALIDOC",
+									extension: "adoc",
+									updateTime: updatedAt,
+								},
+							],
+						},
+					}),
+				};
+			}
+			fetches += 1;
+			return {
+				code: 0,
+				stdout: JSON.stringify({ data: { content: "# 规格\n\n正文" } }),
+			};
+		});
+
+		const first = await collectKnowledgeBase(
+			{ provider: "dingtalk_doc", workspaceId: "ws1" },
+			{ run, known: { paths: new Set(), cursor: 0 } },
+		);
+		expect(first.docs[0]?.content).toContain("正文");
+		expect(first.cursor).toBe(updatedAt);
+
+		const second = await collectKnowledgeBase(
+			{ provider: "dingtalk_doc", workspaceId: "ws1" },
+			{
+				run,
+				known: {
+					paths: new Set(["dingtalk/n1/规格说明.md"]),
+					cursor: updatedAt,
+				},
+			},
+		);
+		expect(second.docs[0]?.content).toBeUndefined();
+		expect(fetches).toBe(1);
+
+		updatedAt += 5_000;
+		const third = await collectKnowledgeBase(
+			{ provider: "dingtalk_doc", workspaceId: "ws1" },
+			{
+				run,
+				known: {
+					paths: new Set(["dingtalk/n1/规格说明.md"]),
+					cursor: updatedAt - 5_000,
+				},
+			},
+		);
+		expect(third.docs[0]?.content).toContain("正文");
+		expect(fetches).toBe(2);
+	});
+
+	test("source sync reuses the cursor and keeps unchanged documents", async () => {
+		const h = harness();
+		let fetches = 0;
+		const run = fakeRun((_file, args) => {
+			if (args.includes("+node-list")) {
+				return {
+					code: 0,
+					stdout: JSON.stringify({
+						data: {
+							nodes: [
+								{
+									nodeId: "n1",
+									name: "规格说明",
+									contentType: "ALIDOC",
+									extension: "adoc",
+									updateTime: 1_700_000_000_000,
+								},
+							],
+						},
+					}),
+				};
+			}
+			fetches += 1;
+			return {
+				code: 0,
+				stdout: JSON.stringify({ data: { content: "# 规格" } }),
+			};
+		});
+		const sources = new SourceService({
+			db: h.db,
+			now: h.clock.now,
+			sqlite: h.sqlite,
+			knowledge: { run },
+		});
+		const source = sources.create({
+			kind: "knowledge_base",
+			name: "dingtalk:incremental",
+			config: { provider: "dingtalk_doc", workspaceId: "ws1" },
+			scopes: ["source:kb:dingtalk"],
+		});
+		const first = await sources.sync(source.id);
+		expect(first.documents).toBe(1);
+		expect(fetches).toBe(1);
+		const second = await sources.sync(source.id);
+		expect(second.documents).toBe(0);
+		expect(fetches).toBe(1);
+		expect(sources.documents(source.id)).toHaveLength(1);
+		const row = h.db
+			.select()
+			.from(sourceConnections)
+			.where(eq(sourceConnections.id, source.id))
+			.get();
+		expect(JSON.parse(row?.configJson ?? "{}").syncCursor).toBe(
+			1_700_000_000_000,
+		);
 	});
 
 	test("knowledge base sources reuse encrypted snapshot storage", async () => {

@@ -3,7 +3,6 @@ import type { Dirent } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { extname, join, relative, resolve } from "node:path";
 import { type CommandRunner, runCommand } from "./im-service";
-import type { GeneratedDocument } from "./source-service";
 
 export type KnowledgeBaseProvider =
 	| "obsidian"
@@ -44,16 +43,32 @@ export interface KnowledgeAdapterStatus {
 	requires: string[];
 }
 
+export interface KnowledgeDocument {
+	path: string;
+	mime: string | null;
+	/** Omitted when the remote document is unchanged since the stored cursor. */
+	content?: string;
+	remoteUpdatedAt?: number;
+}
+
 export interface KnowledgeCollectResult {
-	docs: GeneratedDocument[];
+	docs: KnowledgeDocument[];
 	errors: string[];
 	truncated: boolean;
+	/** Highest remote update time observed; feed it back as the next cursor. */
+	cursor?: number;
+}
+
+export interface KnowledgeKnown {
+	paths: Set<string>;
+	cursor: number;
 }
 
 export interface KnowledgeDeps {
 	run?: CommandRunner;
 	fetchImpl?: typeof fetch;
 	env?: Record<string, string | undefined>;
+	known?: KnowledgeKnown;
 }
 
 const MAX_DOCS = 50;
@@ -199,7 +214,7 @@ async function collectFolder(
 		extensions,
 		clampDocs(config.maxDocs),
 	);
-	const docs: GeneratedDocument[] = [];
+	const docs: KnowledgeDocument[] = [];
 	const errors: string[] = [];
 	for (const file of files) {
 		try {
@@ -296,6 +311,26 @@ function stringField(
 	return null;
 }
 
+function numberField(
+	record: Record<string, unknown>,
+	keys: string[],
+): number | null {
+	for (const key of keys) {
+		const value = record[key];
+		if (typeof value === "number" && Number.isFinite(value)) return value;
+		if (typeof value === "string" && value.trim()) {
+			const parsed = Number(value);
+			if (Number.isFinite(parsed)) return parsed;
+		}
+	}
+	return null;
+}
+
+function normalizeUpdateTime(value: number | null): number | null {
+	if (value === null) return null;
+	return value > 0 && value < 1_000_000_000_000 ? value * 1000 : value;
+}
+
 async function runJson(
 	run: CommandRunner,
 	file: string,
@@ -352,6 +387,7 @@ function isDingTalkDocument(node: Record<string, unknown>): boolean {
 async function collectDingTalk(
 	config: KnowledgeBaseConfig,
 	run: CommandRunner,
+	known?: KnowledgeKnown,
 ): Promise<KnowledgeCollectResult> {
 	if (!config.workspaceId?.trim()) {
 		throw new Error("A DingTalk wiki workspaceId is required");
@@ -365,14 +401,30 @@ async function collectDingTalk(
 		allNodes,
 	);
 	const nodes = allNodes.filter(isDingTalkDocument);
-	const docs: GeneratedDocument[] = [];
+	const docs: KnowledgeDocument[] = [];
 	const errors: string[] = [];
 	const maxDocs = clampDocs(config.maxDocs);
+	let cursor = known?.cursor ?? 0;
 	for (const node of nodes.slice(0, maxDocs)) {
 		const id = stringField(node, ["nodeId", "id", "nodeToken", "objToken"]);
 		if (!id) continue;
 		const name =
 			stringField(node, ["name", "title"]) ?? `dingtalk-${id.slice(-8)}.md`;
+		const path = `dingtalk/${id}/${sanitizeName(name)}`;
+		const updatedAt = normalizeUpdateTime(
+			numberField(node, ["updateTime", "updatedAt"]),
+		);
+		if (updatedAt !== null && updatedAt > cursor) cursor = updatedAt;
+		if (
+			updatedAt !== null &&
+			known !== undefined &&
+			known.cursor > 0 &&
+			known.paths.has(path) &&
+			updatedAt <= known.cursor
+		) {
+			docs.push({ path, mime: "text/markdown", remoteUpdatedAt: updatedAt });
+			continue;
+		}
 		try {
 			const fetched = await runJson(run, "dws", [
 				"doc",
@@ -388,9 +440,10 @@ async function collectDingTalk(
 				continue;
 			}
 			docs.push({
-				path: `dingtalk/${id}/${sanitizeName(name)}`,
+				path,
 				mime: "text/markdown",
 				content,
+				remoteUpdatedAt: updatedAt ?? undefined,
 			});
 		} catch (cause) {
 			errors.push(
@@ -398,7 +451,7 @@ async function collectDingTalk(
 			);
 		}
 	}
-	return { docs, errors, truncated: nodes.length > maxDocs };
+	return { docs, errors, truncated: nodes.length > maxDocs, cursor };
 }
 
 async function listFeishuNodes(
@@ -437,6 +490,7 @@ async function listFeishuNodes(
 async function collectFeishu(
 	config: KnowledgeBaseConfig,
 	run: CommandRunner,
+	known?: KnowledgeKnown,
 ): Promise<KnowledgeCollectResult> {
 	if (!config.workspaceId?.trim()) {
 		throw new Error("A Feishu wiki spaceId is required");
@@ -453,9 +507,10 @@ async function collectFeishu(
 		const type = stringField(node, ["obj_type", "objType", "type"]) ?? "";
 		return /doc/i.test(type);
 	});
-	const docs: GeneratedDocument[] = [];
+	const docs: KnowledgeDocument[] = [];
 	const errors: string[] = [];
 	const maxDocs = clampDocs(config.maxDocs);
+	let cursor = known?.cursor ?? 0;
 	for (const node of nodes.slice(0, maxDocs)) {
 		const token =
 			stringField(node, [
@@ -468,6 +523,27 @@ async function collectFeishu(
 		if (!token) continue;
 		const title =
 			stringField(node, ["title", "name"]) ?? `feishu-${token.slice(-8)}.md`;
+		const path = `feishu/${token}/${sanitizeName(title)}`;
+		const updatedAt = normalizeUpdateTime(
+			numberField(node, [
+				"obj_edit_time",
+				"objEditTime",
+				"update_time",
+				"updateTime",
+				"node_update_time",
+			]),
+		);
+		if (updatedAt !== null && updatedAt > cursor) cursor = updatedAt;
+		if (
+			updatedAt !== null &&
+			known !== undefined &&
+			known.cursor > 0 &&
+			known.paths.has(path) &&
+			updatedAt <= known.cursor
+		) {
+			docs.push({ path, mime: "text/markdown", remoteUpdatedAt: updatedAt });
+			continue;
+		}
 		try {
 			const fetched = await runJson(run, "lark-cli", [
 				"docs",
@@ -485,9 +561,10 @@ async function collectFeishu(
 				continue;
 			}
 			docs.push({
-				path: `feishu/${token}/${sanitizeName(title)}`,
+				path,
 				mime: "text/markdown",
 				content,
+				remoteUpdatedAt: updatedAt ?? undefined,
 			});
 		} catch (cause) {
 			errors.push(
@@ -495,7 +572,7 @@ async function collectFeishu(
 			);
 		}
 	}
-	return { docs, errors, truncated: nodes.length > maxDocs };
+	return { docs, errors, truncated: nodes.length > maxDocs, cursor };
 }
 
 function sanitizeName(value: string): string {
@@ -536,7 +613,7 @@ async function collectBailian(
 	}
 	const url = `${base}/api/v1/indices/knowledge/search`;
 	const fetchImpl = deps.fetchImpl ?? fetch;
-	const docs: GeneratedDocument[] = [];
+	const docs: KnowledgeDocument[] = [];
 	const errors: string[] = [];
 	for (const query of queries.slice(0, 20)) {
 		try {
@@ -609,7 +686,7 @@ async function collectQmind(
 		} as Record<string, string>,
 	});
 	const client = new Client({ name: "ctxmoor", version: "0.1.0" });
-	const docs: GeneratedDocument[] = [];
+	const docs: KnowledgeDocument[] = [];
 	const errors: string[] = [];
 	try {
 		await client.connect(transport);
@@ -705,9 +782,9 @@ export async function collectKnowledgeBase(
 		case "ima":
 			return collectFolder("ima", config);
 		case "dingtalk_doc":
-			return collectDingTalk(config, run);
+			return collectDingTalk(config, run, deps.known);
 		case "feishu_doc":
-			return collectFeishu(config, run);
+			return collectFeishu(config, run, deps.known);
 		case "bailian":
 			return collectBailian(config, deps);
 		case "qmind":

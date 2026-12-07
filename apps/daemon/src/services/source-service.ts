@@ -28,6 +28,7 @@ import {
 	collectKnowledgeBase,
 	isKnowledgeProvider,
 	type KnowledgeBaseConfig,
+	type KnowledgeDeps,
 } from "./knowledge-adapters";
 
 export const MAX_DOCUMENT_CHARS = 200_000;
@@ -128,6 +129,8 @@ export interface SourceDocumentDto {
 	currentVersionId: string | null;
 	content: string;
 	fetchedAt: number;
+	/** Content skipped because the remote document is unchanged since the cursor. */
+	unchanged?: boolean;
 }
 
 export interface SourceVersionDto {
@@ -191,6 +194,8 @@ export interface SourceServiceOptions {
 	cipher?: ContentCipher;
 	/** Raw handle used only to reclaim freed pages after a physical purge. */
 	sqlite?: Database;
+	/** Test seams for knowledge adapters (command runner, fetch, env). */
+	knowledge?: KnowledgeDeps;
 }
 
 type SourceRow = typeof sourceConnections.$inferSelect;
@@ -205,6 +210,8 @@ interface CollectedDocument {
 	hash: string;
 	content: string;
 	fetchedAt: number;
+	/** Content skipped because the remote document is unchanged since the cursor. */
+	unchanged?: boolean;
 }
 
 function sha256(text: string): string {
@@ -368,6 +375,7 @@ export class SourceService {
 	private readonly fetchImpl: typeof fetch;
 	private readonly cipher: ContentCipher;
 	private readonly sqlite: Database | null;
+	private readonly knowledge: KnowledgeDeps;
 
 	constructor(options: SourceServiceOptions) {
 		this.db = options.db;
@@ -375,6 +383,7 @@ export class SourceService {
 		this.fetchImpl = options.fetchImpl ?? fetch;
 		this.cipher = options.cipher ?? getDefaultCipher();
 		this.sqlite = options.sqlite ?? null;
+		this.knowledge = options.knowledge ?? {};
 	}
 
 	create(input: {
@@ -768,6 +777,7 @@ export class SourceService {
 		}
 		const errors: string[] = [];
 		let docs: CollectedDocument[] = [];
+		let knowledgeCursor = 0;
 		try {
 			const config = parseObject(source.configJson);
 			if (source.kind === "local_file") {
@@ -784,18 +794,57 @@ export class SourceService {
 					errors,
 				);
 			} else if (source.kind === "knowledge_base") {
+				const knownPaths = new Set(
+					this.db
+						.select({ path: sourceDocuments.path })
+						.from(sourceDocuments)
+						.where(eq(sourceDocuments.sourceId, sourceId))
+						.all()
+						.map((row) => row.path),
+				);
+				const cursor =
+					typeof config.syncCursor === "number" &&
+					Number.isFinite(config.syncCursor)
+						? config.syncCursor
+						: 0;
 				const collected = await collectKnowledgeBase(
 					config as unknown as KnowledgeBaseConfig,
-					{ fetchImpl: this.fetchImpl },
+					{
+						...this.knowledge,
+						fetchImpl: this.fetchImpl,
+						known: { paths: knownPaths, cursor },
+					},
 				);
-				docs = collected.docs.map((doc) => ({
-					path: doc.path,
-					mime: doc.mime,
-					bytes: Buffer.byteLength(doc.content, "utf8"),
-					hash: sha256(doc.content),
-					content: truncate(doc.content),
-					fetchedAt: this.now(),
-				}));
+				knowledgeCursor = Math.max(cursor, collected.cursor ?? 0);
+				docs = collected.docs.flatMap((doc) => {
+					if (doc.content === undefined) {
+						if (!knownPaths.has(doc.path)) {
+							errors.push(`${doc.path}: remote body unavailable`);
+							return [];
+						}
+						return [
+							{
+								path: doc.path,
+								mime: doc.mime,
+								bytes: 0,
+								hash: "",
+								content: "",
+								fetchedAt: this.now(),
+								unchanged: true,
+							},
+						];
+					}
+					return [
+						{
+							path: doc.path,
+							mime: doc.mime,
+							bytes: Buffer.byteLength(doc.content, "utf8"),
+							hash: sha256(doc.content),
+							content: truncate(doc.content),
+							fetchedAt: this.now(),
+						},
+					];
+				});
 				errors.push(...collected.errors);
 			} else {
 				docs = await this.collectHttp(
@@ -830,6 +879,9 @@ export class SourceService {
 				const seen: string[] = [];
 				for (const doc of docs) {
 					seen.push(doc.path);
+					if (doc.unchanged) {
+						continue;
+					}
 					const existing = tx
 						.select()
 						.from(sourceDocuments)
@@ -960,8 +1012,7 @@ export class SourceService {
 				};
 				if (
 					source.kind === "agent_memory" ||
-					source.kind === "agent_knowledge" ||
-					source.kind === "knowledge_base"
+					source.kind === "agent_knowledge"
 				) {
 					nextConfig.entries = docs.map((doc) => ({
 						path: doc.path,
@@ -970,6 +1021,24 @@ export class SourceService {
 					}));
 					nextConfig.entryCount = docs.length;
 					nextConfig.totalBytes = docs.reduce((sum, doc) => sum + doc.bytes, 0);
+				}
+				if (source.kind === "knowledge_base") {
+					const currentDocs = tx
+						.select()
+						.from(sourceDocuments)
+						.where(eq(sourceDocuments.sourceId, sourceId))
+						.all();
+					nextConfig.entries = currentDocs.map((doc) => ({
+						path: doc.path,
+						bytes: doc.bytes,
+						hash: doc.hash,
+					}));
+					nextConfig.entryCount = currentDocs.length;
+					nextConfig.totalBytes = currentDocs.reduce(
+						(sum, doc) => sum + doc.bytes,
+						0,
+					);
+					nextConfig.syncCursor = knowledgeCursor;
 				}
 				tx.update(sourceConnections)
 					.set({
