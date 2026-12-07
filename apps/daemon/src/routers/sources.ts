@@ -2,6 +2,10 @@ import { scopesSchema } from "@ctxmoor/core";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { createCredentialBroker } from "../broker/credential-broker";
+import {
+	detectKnowledgeProviders,
+	type KnowledgeBaseProvider,
+} from "../services/knowledge-adapters";
 import { discoverLocalTree } from "../services/local-discovery";
 import {
 	assertFetchableUrl,
@@ -32,6 +36,33 @@ const cookieInput = z.object({
 		.positive()
 		.max(86400 * 30)
 		.optional(),
+});
+
+const knowledgeProviderSchema = z.enum([
+	"obsidian",
+	"dingtalk_doc",
+	"feishu_doc",
+	"qmind",
+	"bailian",
+	"ima",
+]) satisfies z.ZodType<KnowledgeBaseProvider>;
+
+const knowledgeBaseInput = z.object({
+	name: z.string().min(1).max(120),
+	provider: knowledgeProviderSchema,
+	path: z.string().min(1).optional(),
+	extensions: z.array(z.string().min(1)).optional(),
+	workspaceId: z.string().min(1).optional(),
+	folderId: z.string().min(1).optional(),
+	maxDocs: z.number().int().min(1).max(50).optional(),
+	command: z.string().min(1).optional(),
+	args: z.array(z.string()).optional(),
+	notebookId: z.string().min(1).optional(),
+	endpoint: z.string().url().optional(),
+	agentId: z.string().min(1).optional(),
+	queries: z.array(z.string().min(1)).max(20).optional(),
+	apiKeyEnv: z.string().min(1).optional(),
+	scopes: scopesSchema.min(1),
 });
 
 function service(ctx: DaemonContext): SourceService {
@@ -96,6 +127,21 @@ export const sourcesRouter = router({
 			scopes: input.scopes,
 		}),
 	),
+
+	/** Readiness of the six knowledge-base adapters; never reads content. */
+	knowledgeProviders: domainProcedure.query(() => detectKnowledgeProviders()),
+
+	createKnowledgeBase: domainProcedure
+		.input(knowledgeBaseInput)
+		.mutation(({ ctx, input }) => {
+			const { name, scopes, ...config } = input;
+			return service(ctx).create({
+				kind: "knowledge_base",
+				name,
+				config,
+				scopes,
+			});
+		}),
 
 	createCookie: domainProcedure
 		.input(cookieInput)

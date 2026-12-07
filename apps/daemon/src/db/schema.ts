@@ -295,6 +295,8 @@ export type SourceKind =
 	| "cookie_http"
 	| "agent_memory"
 	| "agent_knowledge"
+	/** Obsidian, DingTalk/Feishu docs, QMind, Bailian, ima; see knowledge-adapters. */
+	| "knowledge_base"
 	/** Materialized memory-pack versions; immutable and never synced from disk. */
 	| "derived";
 export type SourceStatus = "active" | "paused" | "error" | "deleted";

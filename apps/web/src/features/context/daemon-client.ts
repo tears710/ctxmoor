@@ -547,6 +547,7 @@ export type SourceKind =
 	| "cookie_http"
 	| "agent_memory"
 	| "agent_knowledge"
+	| "knowledge_base"
 	| "derived";
 export type SourceStatus = "active" | "paused" | "error" | "deleted";
 
@@ -568,6 +569,9 @@ export interface SourceDto {
 		root?: string;
 		scope?: string;
 		client?: string;
+		provider?: string;
+		workspaceId?: string;
+		agentId?: string;
 		entryCount?: number;
 		totalBytes?: number;
 		contentIngested?: boolean;
@@ -694,6 +698,54 @@ export function createLocalSource(input: {
 	scopes: string[];
 }): Promise<SourceDto> {
 	return trpcRequest("sources.createLocal", { method: "POST", input });
+}
+
+export type KnowledgeProvider =
+	| "obsidian"
+	| "dingtalk_doc"
+	| "feishu_doc"
+	| "qmind"
+	| "bailian"
+	| "ima";
+
+export interface KnowledgeProviderStatus {
+	provider: KnowledgeProvider;
+	label: string;
+	mode: "local" | "cli" | "http" | "mcp";
+	ready: boolean;
+	detail: string;
+	requires: string[];
+}
+
+export interface CreateKnowledgeBaseInput {
+	name: string;
+	provider: KnowledgeProvider;
+	path?: string;
+	extensions?: string[];
+	workspaceId?: string;
+	folderId?: string;
+	maxDocs?: number;
+	command?: string;
+	args?: string[];
+	notebookId?: string;
+	endpoint?: string;
+	agentId?: string;
+	queries?: string[];
+	apiKeyEnv?: string;
+	scopes: string[];
+}
+
+export function fetchKnowledgeProviders(): Promise<KnowledgeProviderStatus[]> {
+	return trpcRequest("sources.knowledgeProviders", { method: "GET" });
+}
+
+export function createKnowledgeBaseSource(
+	input: CreateKnowledgeBaseInput,
+): Promise<SourceDto> {
+	return trpcRequest("sources.createKnowledgeBase", {
+		method: "POST",
+		input,
+	});
 }
 
 export function syncSource(sourceId: string): Promise<SourceSyncReport> {

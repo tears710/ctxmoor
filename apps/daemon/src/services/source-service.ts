@@ -1,8 +1,8 @@
+import type { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { access, readdir, readFile, realpath, stat } from "node:fs/promises";
 import { basename, extname, join, relative, resolve, sep } from "node:path";
-import type { Database } from "bun:sqlite";
 import type { Scope } from "@ctxmoor/core";
 import { redact } from "@ctxmoor/core";
 import { and, eq, or } from "drizzle-orm";
@@ -23,6 +23,11 @@ import {
 import { DomainError } from "../errors";
 import { createId } from "../ids";
 import { type ContentCipher, getDefaultCipher } from "./content-cipher";
+import {
+	collectKnowledgeBase,
+	isKnowledgeProvider,
+	type KnowledgeBaseConfig,
+} from "./knowledge-adapters";
 
 export const MAX_DOCUMENT_CHARS = 200_000;
 export const MAX_FETCH_BYTES = 1_000_000;
@@ -98,6 +103,7 @@ export interface SourceDto {
 		| "cookie_http"
 		| "agent_memory"
 		| "agent_knowledge"
+		| "knowledge_base"
 		| "derived";
 	name: string;
 	scopes: Scope[];
@@ -373,7 +379,7 @@ export class SourceService {
 	create(input: {
 		kind: SourceRow["kind"];
 		name: string;
-		config: LocalFileConfig | CookieHttpConfig;
+		config: LocalFileConfig | CookieHttpConfig | KnowledgeBaseConfig;
 		scopes: Scope[];
 		credentialId?: string | null;
 	}): SourceDto {
@@ -390,6 +396,28 @@ export class SourceService {
 		if (input.kind === "local_file") {
 			const config = input.config as LocalFileConfig;
 			if (!config.path) {
+				throw new DomainError("INVALID_INPUT");
+			}
+		} else if (input.kind === "knowledge_base") {
+			const config = input.config as KnowledgeBaseConfig;
+			if (!isKnowledgeProvider(config.provider)) {
+				throw new DomainError("INVALID_INPUT");
+			}
+			if (
+				(config.provider === "obsidian" || config.provider === "ima") &&
+				!config.path?.trim()
+			) {
+				throw new DomainError("INVALID_INPUT");
+			}
+			if (
+				(config.provider === "dingtalk_doc" ||
+					config.provider === "feishu_doc" ||
+					config.provider === "bailian") &&
+				!config.workspaceId?.trim()
+			) {
+				throw new DomainError("INVALID_INPUT");
+			}
+			if (config.provider === "bailian" && !config.agentId?.trim()) {
 				throw new DomainError("INVALID_INPUT");
 			}
 		} else {
@@ -754,6 +782,20 @@ export class SourceService {
 					config as unknown as ManifestConfig,
 					errors,
 				);
+			} else if (source.kind === "knowledge_base") {
+				const collected = await collectKnowledgeBase(
+					config as unknown as KnowledgeBaseConfig,
+					{ fetchImpl: this.fetchImpl },
+				);
+				docs = collected.docs.map((doc) => ({
+					path: doc.path,
+					mime: doc.mime,
+					bytes: Buffer.byteLength(doc.content, "utf8"),
+					hash: sha256(doc.content),
+					content: truncate(doc.content),
+					fetchedAt: this.now(),
+				}));
+				errors.push(...collected.errors);
 			} else {
 				docs = await this.collectHttp(
 					config as unknown as CookieHttpConfig,
@@ -917,7 +959,8 @@ export class SourceService {
 				};
 				if (
 					source.kind === "agent_memory" ||
-					source.kind === "agent_knowledge"
+					source.kind === "agent_knowledge" ||
+					source.kind === "knowledge_base"
 				) {
 					nextConfig.entries = docs.map((doc) => ({
 						path: doc.path,
@@ -1279,17 +1322,23 @@ export class SourceService {
 		if (this.sqlite) {
 			try {
 				this.sqlite.exec("VACUUM");
-				const row = this.sqlite
-					.query("PRAGMA page_count")
-					.get() as { page_count?: number } | null;
-				pageCount =
-					typeof row?.page_count === "number" ? row.page_count : null;
+				const row = this.sqlite.query("PRAGMA page_count").get() as {
+					page_count?: number;
+				} | null;
+				pageCount = typeof row?.page_count === "number" ? row.page_count : null;
 				vacuumed = true;
 			} catch {
 				// A busy connection keeps the purge result; pages are reclaimed later.
 			}
 		}
-		return { sourceId, documents, versions, detachedPacks, vacuumed, pageCount };
+		return {
+			sourceId,
+			documents,
+			versions,
+			detachedPacks,
+			vacuumed,
+			pageCount,
+		};
 	}
 
 	private insertSnapshot(
@@ -1641,6 +1690,14 @@ export class SourceService {
 				root: typeof config.root === "string" ? config.root : undefined,
 				scope: typeof config.scope === "string" ? config.scope : undefined,
 				client: typeof config.client === "string" ? config.client : undefined,
+				provider:
+					typeof config.provider === "string" ? config.provider : undefined,
+				workspaceId:
+					typeof config.workspaceId === "string"
+						? config.workspaceId
+						: undefined,
+				agentId:
+					typeof config.agentId === "string" ? config.agentId : undefined,
 				entryCount:
 					typeof config.entryCount === "number" ? config.entryCount : undefined,
 				totalBytes:
