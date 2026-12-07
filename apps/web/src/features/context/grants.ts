@@ -7,6 +7,8 @@ import type {
 	EffectiveGrantView,
 } from "@ctxmoor/ui/components/effective-grant";
 
+import type { TranslateFn } from "@/lib/i18n";
+
 interface GrantLayer {
 	key: EffectiveGrantStepKey;
 	label: string;
@@ -38,19 +40,20 @@ function sameScopes(left: Scope[], right: Scope[]): boolean {
  */
 export function computeEffectiveGrantView(
 	input: EffectiveGrantInput,
+	t: TranslateFn,
 ): EffectiveGrantView {
 	const result = effectiveGrant({ ...input, now: Date.now() });
 
 	const layers: GrantLayer[] = [
 		{
 			key: "pack",
-			label: "任务包",
+			label: t("console.grantLayers.pack"),
 			scopes: input.packScopes,
 			denied: input.packScopes.length === 0,
 		},
 		{
 			key: "capability",
-			label: "能力授权",
+			label: t("console.grantLayers.capability"),
 			scopes: input.capabilityGrant.scopes,
 			denied: isDenied(input.capabilityGrant),
 		},
@@ -58,7 +61,7 @@ export function computeEffectiveGrantView(
 	if (input.toolGrant) {
 		layers.push({
 			key: "tool",
-			label: "工具授权",
+			label: t("console.grantLayers.tool"),
 			scopes: input.toolGrant.scopes,
 			denied: isDenied(input.toolGrant),
 		});
@@ -66,14 +69,14 @@ export function computeEffectiveGrantView(
 	if (input.credentialScope !== undefined) {
 		layers.push({
 			key: "credential",
-			label: "凭据 Scope",
+			label: t("console.grantLayers.credential"),
 			scopes: input.credentialScope,
 			denied: input.credentialScope.length === 0,
 		});
 	}
 	layers.push({
 		key: "policy",
-		label: "动作策略",
+		label: t("console.grantLayers.policy"),
 		scopes: input.actionPolicy.scopes,
 		denied:
 			input.actionPolicy.deny === true ||

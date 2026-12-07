@@ -1,5 +1,7 @@
 import type * as React from "react";
 
+import type { TranslateFn } from "@/lib/i18n";
+
 export function AccountCard({
 	title,
 	description,
@@ -77,12 +79,24 @@ export function formatDay(
 	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-export function relativeTime(timestamp: number | null | undefined): string {
-	if (!timestamp) return "从未使用";
+export function relativeTime(
+	t: TranslateFn,
+	timestamp: number | null | undefined,
+): string {
+	if (!timestamp) return t("common.neverUsed");
 	const diff = Date.now() - timestamp;
-	if (diff < 60_000) return "刚刚";
-	if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`;
-	if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} 小时前`;
-	if (diff < 30 * 86_400_000) return `${Math.floor(diff / 86_400_000)} 天前`;
+	if (diff < 60_000) return t("console.accountUi.justNow");
+	if (diff < 3_600_000)
+		return t("console.accountUi.minutesAgo", {
+			count: Math.floor(diff / 60_000),
+		});
+	if (diff < 86_400_000)
+		return t("console.accountUi.hoursAgo", {
+			count: Math.floor(diff / 3_600_000),
+		});
+	if (diff < 30 * 86_400_000)
+		return t("console.accountUi.daysAgo", {
+			count: Math.floor(diff / 86_400_000),
+		});
 	return formatDay(timestamp);
 }

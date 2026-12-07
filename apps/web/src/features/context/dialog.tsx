@@ -3,6 +3,8 @@ import { X } from "lucide-react";
 import type * as React from "react";
 import { useEffect } from "react";
 
+import { useT } from "@/lib/i18n";
+
 export function Modal({
 	open,
 	onClose,
@@ -20,6 +22,7 @@ export function Modal({
 	footer?: React.ReactNode;
 	wide?: boolean;
 }) {
+	const t = useT();
 	useEffect(() => {
 		if (!open) {
 			return;
@@ -62,7 +65,7 @@ export function Modal({
 					<Button
 						variant="ghost"
 						size="icon-xs"
-						aria-label="关闭"
+						aria-label={t("console.dialog.close")}
 						onClick={onClose}
 					>
 						<X />

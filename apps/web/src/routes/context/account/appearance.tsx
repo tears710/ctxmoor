@@ -17,15 +17,20 @@ import {
 	writeUiPreferences,
 } from "@/features/context/preferences";
 import { PageHeader, Switch } from "@/features/context/ui";
+import { useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/account/appearance")({
 	component: AppearanceScreen,
 });
 
 const THEME_OPTIONS = [
-	{ id: "system", label: "跟随系统", swatch: "split" },
-	{ id: "light", label: "浅色", swatch: "light" },
-	{ id: "dark", label: "深色", swatch: "dark" },
+	{
+		id: "system",
+		labelKey: "console.userMenu.themeSystem",
+		swatch: "split",
+	},
+	{ id: "light", labelKey: "console.userMenu.themeLight", swatch: "light" },
+	{ id: "dark", labelKey: "console.userMenu.themeDark", swatch: "dark" },
 ] as const;
 
 const DATE_FORMAT_KEY = "ctxmoor.ui.date-format";
@@ -36,13 +41,19 @@ const DATE_FORMATS = [
 	{ id: "en", label: "Dec 5, 2026" },
 ];
 
-const THEME_LABEL: Record<string, string> = {
-	system: "跟随系统",
-	light: "浅色",
-	dark: "深色",
+const THEME_LABEL: Record<
+	string,
+	| "console.userMenu.themeSystem"
+	| "console.userMenu.themeLight"
+	| "console.userMenu.themeDark"
+> = {
+	system: "console.userMenu.themeSystem",
+	light: "console.userMenu.themeLight",
+	dark: "console.userMenu.themeDark",
 };
 
 function AppearanceScreen() {
+	const t = useT();
 	const { theme, setTheme } = useTheme();
 	const [prefs, setPrefs] = useState(() => readUiPreferences());
 	const [dateFormat, setDateFormat] = useState("iso");
@@ -63,11 +74,11 @@ function AppearanceScreen() {
 		toast.success(
 			key === "compact"
 				? value
-					? "已开启紧凑列表"
-					: "已关闭紧凑列表"
+					? t("console.appearance.toast.compactOn")
+					: t("console.appearance.toast.compactOff")
 				: value
-					? "已开启减少动效"
-					: "已关闭减少动效",
+					? t("console.appearance.toast.motionOn")
+					: t("console.appearance.toast.motionOff"),
 		);
 	};
 
@@ -78,18 +89,21 @@ function AppearanceScreen() {
 		} catch {
 			// Non-persistent browsers still get the toast confirmation.
 		}
-		toast.success("日期格式已保存到本机");
+		toast.success(t("console.appearance.toast.dateSaved"));
 	};
 
 	return (
 		<div className="space-y-4">
 			<PageHeader
-				eyebrow="个人中心 · 偏好"
-				title="外观与语言"
-				description="主题与语言只影响当前账号的界面，不改变团队默认配置。跟随系统会实时响应 macOS / Windows 外观切换。"
+				eyebrow={t("console.appearance.eyebrow")}
+				title={t("console.appearance.title")}
+				description={t("console.appearance.description")}
 				actions={
 					<StatusPill tone="neutral" dot={false}>
-						{THEME_LABEL[theme ?? "system"] ?? "跟随系统"}
+						{t(
+							THEME_LABEL[theme ?? "system"] ??
+								"console.userMenu.themeSystem",
+						)}
 					</StatusPill>
 				}
 			/>

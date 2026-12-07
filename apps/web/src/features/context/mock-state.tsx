@@ -1,5 +1,8 @@
 import { cn } from "@ctxmoor/ui/lib/utils";
 import * as React from "react";
+
+import { useT } from "@/lib/i18n";
+
 import { fetchDaemonSnapshot } from "./daemon-client";
 import { fetchSnapshot, type MockState } from "./mock-client";
 import type { ContextSnapshot } from "./mock-data";
@@ -73,6 +76,7 @@ interface SnapshotResult {
  * for empty/error/loading design review, but the default path is real data.
  */
 export function useSnapshot(): SnapshotResult {
+	const t = useT();
 	const { source } = useSnapshotSource();
 	const [snapshot, setSnapshot] = React.useState<ContextSnapshot | null>(null);
 	const [error, setError] = React.useState<Error | null>(null);
@@ -98,11 +102,7 @@ export function useSnapshot(): SnapshotResult {
 			if (source === "error" && attempt === 0) {
 				await new Promise((resolve) => setTimeout(resolve, 320));
 				if (alive) {
-					setError(
-						new Error(
-							"无法连接本地 daemon（127.0.0.1:8787），请确认服务已启动。",
-						),
-					);
+					setError(new Error(t("console.mockState.loadError")));
 				}
 				return;
 			}
@@ -125,7 +125,7 @@ export function useSnapshot(): SnapshotResult {
 		return () => {
 			alive = false;
 		};
-	}, [source, attempt]);
+	}, [source, attempt, t]);
 
 	const retry = React.useCallback(() => {
 		setAttempt((value) => value + 1);
@@ -140,19 +140,35 @@ export function useSnapshot(): SnapshotResult {
 	};
 }
 
-const OPTIONS: Array<{ value: SnapshotSource; label: string; dot: string }> = [
-	{ value: "live", label: "实时", dot: "bg-emerald-400" },
-	{ value: "ready", label: "样例", dot: "bg-sky-400" },
-	{ value: "loading", label: "加载", dot: "bg-cyan-400" },
-	{ value: "empty", label: "空", dot: "bg-amber-400" },
-	{ value: "error", label: "错误", dot: "bg-rose-400" },
+const OPTIONS: Array<{
+	value: SnapshotSource;
+	labelKey:
+		| "console.mockState.live"
+		| "console.mockState.sample"
+		| "console.mockState.loading"
+		| "console.mockState.empty"
+		| "console.mockState.error";
+	dot: string;
+}> = [
+	{ value: "live", labelKey: "console.mockState.live", dot: "bg-emerald-400" },
+	{ value: "ready", labelKey: "console.mockState.sample", dot: "bg-sky-400" },
+	{
+		value: "loading",
+		labelKey: "console.mockState.loading",
+		dot: "bg-cyan-400",
+	},
+	{ value: "empty", labelKey: "console.mockState.empty", dot: "bg-amber-400" },
+	{ value: "error", labelKey: "console.mockState.error", dot: "bg-rose-400" },
 ];
 
 export function MockStateSwitcher({ className }: { className?: string }) {
+	const t = useT();
 	const { source, setSource } = useSnapshotSource();
 	return (
 		<div className={cn("flex items-center gap-2", className)}>
-			<span className="text-muted-foreground text-[11px]">数据源</span>
+			<span className="text-muted-foreground text-[11px]">
+				{t("console.mockState.dataSource")}
+			</span>
 			<div className="border-border bg-muted flex gap-0.5 rounded-md border p-0.5">
 				{OPTIONS.map((option) => {
 					const active = source === option.value;
@@ -170,7 +186,7 @@ export function MockStateSwitcher({ className }: { className?: string }) {
 							)}
 						>
 							<span className={cn("size-1.5 rounded-full", option.dot)} />
-							{option.label}
+							{t(option.labelKey)}
 						</button>
 					);
 				})}

@@ -17,15 +17,20 @@ import type {
 	GrantMatrixCell,
 } from "@ctxmoor/ui/components/grant-matrix";
 import type { StatusTone } from "@ctxmoor/ui/components/status-pill";
+
+import type { TranslationKey, TranslateFn } from "@/lib/i18n";
+
 import type { ContextSnapshot, GrantDiffRowView } from "./mock-data";
 
-export const MODE_META: Record<GrantMode, { label: string; tone: StatusTone }> =
-	{
-		allow: { label: "允许", tone: "healthy" },
-		readonly: { label: "只读", tone: "syncing" },
-		draft: { label: "草稿", tone: "attention" },
-		deny: { label: "未授权", tone: "neutral" },
-	};
+export const MODE_META: Record<
+	GrantMode,
+	{ labelKey: TranslationKey; tone: StatusTone }
+> = {
+	allow: { labelKey: "console.viewModels.mode.allow", tone: "healthy" },
+	readonly: { labelKey: "console.viewModels.mode.readonly", tone: "syncing" },
+	draft: { labelKey: "console.viewModels.mode.draft", tone: "attention" },
+	deny: { labelKey: "console.viewModels.mode.deny", tone: "neutral" },
+};
 
 export const PACK_STATUS_TONE: Record<PackStatus, StatusTone> = {
 	draft: "neutral",
@@ -35,30 +40,38 @@ export const PACK_STATUS_TONE: Record<PackStatus, StatusTone> = {
 	revoked: "risk",
 };
 
-export const RISK_META: Record<RiskLevel, { label: string; tone: StatusTone }> =
-	{
-		g1: { label: "G1 · 内部", tone: "neutral" },
-		g2: { label: "G2 · 系统写", tone: "attention" },
-		g3: { label: "G3 · 外发", tone: "risk" },
-	};
+export const RISK_META: Record<
+	RiskLevel,
+	{ labelKey: TranslationKey; tone: StatusTone }
+> = {
+	g1: { labelKey: "console.viewModels.risk.g1", tone: "neutral" },
+	g2: { labelKey: "console.viewModels.risk.g2", tone: "attention" },
+	g3: { labelKey: "console.viewModels.risk.g3", tone: "risk" },
+};
 
 export const DIFF_RISK_META: Record<
 	GrantDiffRowView["risk"],
-	{ label: string; tone: StatusTone }
+	{ labelKey: TranslationKey; tone: StatusTone }
 > = {
-	low: { label: "低", tone: "healthy" },
-	medium: { label: "中", tone: "attention" },
-	high: { label: "高", tone: "risk" },
+	low: { labelKey: "console.viewModels.diffRisk.low", tone: "healthy" },
+	medium: { labelKey: "console.viewModels.diffRisk.medium", tone: "attention" },
+	high: { labelKey: "console.viewModels.diffRisk.high", tone: "risk" },
 };
 
 export const AUDIT_RESULT_META: Record<
 	string,
-	{ label: string; tone: StatusTone }
+	{ labelKey: TranslationKey; tone: StatusTone }
 > = {
-	ok: { label: "放行", tone: "healthy" },
-	denied: { label: "拒绝", tone: "risk" },
-	pending: { label: "待审批", tone: "attention" },
-	approved: { label: "已批准", tone: "violet" },
+	ok: { labelKey: "console.viewModels.auditResult.ok", tone: "healthy" },
+	denied: { labelKey: "console.viewModels.auditResult.denied", tone: "risk" },
+	pending: {
+		labelKey: "console.viewModels.auditResult.pending",
+		tone: "attention",
+	},
+	approved: {
+		labelKey: "console.viewModels.auditResult.approved",
+		tone: "violet",
+	},
 };
 
 const ACTOR_META: Record<string, { label: string; tone: StatusTone }> = {
@@ -66,14 +79,20 @@ const ACTOR_META: Record<string, { label: string; tone: StatusTone }> = {
 	system: { label: "System", tone: "neutral" },
 };
 
-const PROVIDER_LABEL: Record<string, string> = {
-	dingtalk: "钉钉 OA",
-	crm: "CRM API",
-	smtp: "SMTP 发信",
+const PROVIDER_LABEL: Record<string, TranslationKey> = {
+	dingtalk: "console.providers.dingtalk",
+	crm: "console.providers.crm",
+	smtp: "console.providers.smtp",
 };
+
+function providerLabel(t: TranslateFn, provider: string): string {
+	const key = PROVIDER_LABEL[provider];
+	return key ? t(key) : provider;
+}
 
 function matrixCapabilities(
 	snapshot: ContextSnapshot,
+	t: TranslateFn,
 ): GrantMatrixCapability[] {
 	return [
 		...snapshot.skills.map((skill) => ({
@@ -88,8 +107,8 @@ function matrixCapabilities(
 		})),
 		...snapshot.credentials.map((credential) => ({
 			id: credential.id,
-			name: PROVIDER_LABEL[credential.provider] ?? credential.provider,
-			kindLabel: "凭据",
+			name: providerLabel(t, credential.provider),
+			kindLabel: t("console.viewModels.kindCredential"),
 		})),
 	];
 }
@@ -162,13 +181,19 @@ function usingAgents(
 	});
 }
 
-function scopeLabelOf(snapshot: ContextSnapshot, capabilityId: string): string {
+function scopeLabelOf(
+	snapshot: ContextSnapshot,
+	capabilityId: string,
+	t: TranslateFn,
+): string {
 	const scopes = [
 		...new Set(
 			grantsFor(snapshot, capabilityId).flatMap((grant) => grant.scopes),
 		),
 	];
-	return scopes.length > 0 ? scopes.join(" · ") : "未授予";
+	return scopes.length > 0
+		? scopes.join(" · ")
+		: t("console.viewModels.ungranted");
 }
 
 function commandLine(command: Record<string, unknown> | null): string {
@@ -182,6 +207,7 @@ function commandLine(command: Record<string, unknown> | null): string {
 
 export function buildRegistryItems(
 	snapshot: ContextSnapshot,
+	t: TranslateFn,
 ): CapabilityRegistryItem[] {
 	const items: CapabilityRegistryItem[] = [];
 
@@ -193,12 +219,16 @@ export function buildRegistryItems(
 			id: skill.id,
 			kind: "skill" satisfies CapabilityKind,
 			name: skill.name,
-			subtitle: `${skill.sourcePath} · ${meta?.lastUsed ?? "未调用"}`,
+			subtitle: `${skill.sourcePath} · ${meta?.lastUsed ?? t("console.viewModels.neverCalled")}`,
 			version: `v${skill.version}`,
 			agents: usingAgents(snapshot, skill.id),
-			scopeLabel: scopeLabelOf(snapshot, skill.id),
+			scopeLabel: scopeLabelOf(snapshot, skill.id, t),
 			statusTone: untested ? "attention" : paused ? "neutral" : "healthy",
-			statusLabel: untested ? "待评估" : paused ? "已暂停" : "已通过",
+			statusLabel: untested
+				? t("console.viewModels.untested")
+				: paused
+					? t("common.paused")
+					: t("console.viewModels.passed"),
 		});
 	}
 
@@ -211,9 +241,13 @@ export function buildRegistryItems(
 			subtitle: server.endpoint ?? commandLine(server.command),
 			version: server.transport.toUpperCase(),
 			agents: usingAgents(snapshot, server.id),
-			scopeLabel: `${server.tools.length} tools`,
+			scopeLabel: t("console.viewModels.toolCount", {
+				count: server.tools.length,
+			}),
 			statusTone: unhealthy ? "risk" : "healthy",
-			statusLabel: unhealthy ? "桥接不可用" : "在线",
+			statusLabel: unhealthy
+				? t("console.viewModels.bridgeDown")
+				: t("console.viewModels.online"),
 		});
 	}
 
@@ -223,13 +257,19 @@ export function buildRegistryItems(
 		items.push({
 			id: credential.id,
 			kind: "credential" satisfies CapabilityKind,
-			name: PROVIDER_LABEL[credential.provider] ?? credential.provider,
-			subtitle: `钥匙串 · ${credential.keychainService}`,
+			name: providerLabel(t, credential.provider),
+			subtitle: t("console.viewModels.keychain", {
+				service: credential.keychainService,
+			}),
 			version: "Keychain",
 			agents: usingAgents(snapshot, credential.id),
 			scopeLabel: credential.scopes.join(" · "),
 			statusTone: revoked ? "neutral" : expiring ? "attention" : "healthy",
-			statusLabel: revoked ? "已撤销" : expiring ? "即将轮换" : "使用中",
+			statusLabel: revoked
+				? t("console.viewModels.revoked")
+				: expiring
+					? t("console.viewModels.rotatingSoon")
+					: t("console.viewModels.inUse"),
 		});
 	}
 
@@ -243,7 +283,10 @@ function isRotationDue(credential: CredentialBinding): boolean {
 	);
 }
 
-export function buildMatrix(snapshot: ContextSnapshot): {
+export function buildMatrix(
+	snapshot: ContextSnapshot,
+	t: TranslateFn,
+): {
 	agents: GrantMatrixAgent[];
 	capabilities: GrantMatrixCapability[];
 	cells: GrantMatrixCell[];
@@ -254,7 +297,7 @@ export function buildMatrix(snapshot: ContextSnapshot): {
 		initial: agentInitial(agent.name),
 	}));
 
-	const capabilities = matrixCapabilities(snapshot);
+	const capabilities = matrixCapabilities(snapshot, t);
 
 	const cells: GrantMatrixCell[] = [];
 	for (const agent of snapshot.agents) {
@@ -278,10 +321,11 @@ export function buildMatrix(snapshot: ContextSnapshot): {
 
 export function buildBrokerCredentials(
 	snapshot: ContextSnapshot,
+	t: TranslateFn,
 ): BrokerCredential[] {
 	return snapshot.credentials.map((credential) => ({
 		id: credential.id,
-		name: PROVIDER_LABEL[credential.provider] ?? credential.provider,
+		name: providerLabel(t, credential.provider),
 		handle: `${credential.handlePrefix}${credential.id.slice(-8).toLowerCase()}`,
 		scopes: credential.scopes,
 		ttlSeconds: credential.ttlSeconds,

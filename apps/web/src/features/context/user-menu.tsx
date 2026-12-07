@@ -20,13 +20,17 @@ import { toast } from "sonner";
 
 import { useTheme } from "@/components/theme-provider";
 import { authClient } from "@/lib/auth-client";
+import { useT } from "@/lib/i18n";
 
 import { Modal } from "./dialog";
 
-const THEME_LABEL: Record<string, string> = {
-	system: "跟随系统",
-	light: "浅色",
-	dark: "深色",
+const THEME_LABEL: Record<
+	string,
+	"console.userMenu.themeSystem" | "console.userMenu.themeLight" | "console.userMenu.themeDark"
+> = {
+	system: "console.userMenu.themeSystem",
+	light: "console.userMenu.themeLight",
+	dark: "console.userMenu.themeDark",
 };
 
 export function initialsOf(
@@ -48,6 +52,7 @@ export function ConsoleUserMenu({
 	className?: string;
 	active?: boolean;
 }) {
+	const t = useT();
 	const { data } = authClient.useSession();
 	const user = data?.user;
 	const { theme, setTheme } = useTheme();
@@ -128,9 +133,11 @@ export function ConsoleUserMenu({
 		window.location.replace("/login");
 	};
 
-	const name = user?.name?.trim() || "未登录";
+	const name = user?.name?.trim() || t("common.notSignedIn");
 	const email = user?.email ?? "";
-	const themeLabel = THEME_LABEL[theme ?? "system"] ?? "跟随系统";
+	const themeLabel = t(
+		THEME_LABEL[theme ?? "system"] ?? "console.userMenu.themeSystem",
+	);
 
 	const trigger =
 		variant === "rail" ? (
@@ -140,8 +147,8 @@ export function ConsoleUserMenu({
 				className="ctx-rail-avatar"
 				aria-haspopup="menu"
 				aria-expanded={open}
-				aria-label={`个人中心 · ${name}`}
-				title="个人中心"
+				aria-label={t("console.userMenu.accountLabel", { name })}
+				title={t("console.userMenu.title")}
 				data-active={open || active}
 				onClick={() => (open ? close() : setOpen(true))}
 			>
@@ -154,7 +161,7 @@ export function ConsoleUserMenu({
 				className={className ?? "ctx-user-chip"}
 				aria-haspopup="menu"
 				aria-expanded={open}
-				aria-label={`个人中心 · ${name}`}
+				aria-label={t("console.userMenu.accountLabel", { name })}
 				onClick={() => (open ? close() : setOpen(true))}
 			>
 				<span className="ctx-rail-avatar">
@@ -171,7 +178,7 @@ export function ConsoleUserMenu({
 				<div
 					ref={panelRef}
 					role="menu"
-					aria-label="个人菜单"
+					aria-label={t("console.userMenu.menuLabel")}
 					className="umenu"
 					data-align={variant === "chip" ? "right" : undefined}
 					data-open={open}
@@ -183,7 +190,7 @@ export function ConsoleUserMenu({
 						</span>
 						<div className="umenu-id">
 							<div className="umenu-name">{name}</div>
-							<div className="umenu-mail">{email || "未绑定邮箱"}</div>
+							<div className="umenu-mail">{email || t("common.noEmail")}</div>
 						</div>
 					</div>
 					<Link
@@ -192,7 +199,7 @@ export function ConsoleUserMenu({
 						className="umenu-item"
 					>
 						<User className="size-4" strokeWidth={1.8} />
-						<span>个人资料</span>
+						<span>{t("console.userMenu.profile")}</span>
 					</Link>
 					<button
 						type="button"
@@ -202,7 +209,7 @@ export function ConsoleUserMenu({
 						onClick={() => setThemeOpen((value) => !value)}
 					>
 						<Palette className="size-4" strokeWidth={1.8} />
-						<span>主题</span>
+						<span>{t("console.userMenu.theme")}</span>
 						<span className="umenu-value">{themeLabel}</span>
 						<ChevronDown className="umenu-caret size-3.5" />
 					</button>
@@ -210,11 +217,19 @@ export function ConsoleUserMenu({
 						{[
 							{
 								id: "system" as const,
-								label: "跟随系统",
+								labelKey: "console.userMenu.themeSystem" as const,
 								icon: Monitor,
 							},
-							{ id: "light" as const, label: "浅色", icon: Sun },
-							{ id: "dark" as const, label: "深色", icon: Moon },
+							{
+								id: "light" as const,
+								labelKey: "console.userMenu.themeLight" as const,
+								icon: Sun,
+							},
+							{
+								id: "dark" as const,
+								labelKey: "console.userMenu.themeDark" as const,
+								icon: Moon,
+							},
 						].map((option) => {
 							const Icon = option.icon;
 							const active = (theme ?? "system") === option.id;
@@ -228,11 +243,15 @@ export function ConsoleUserMenu({
 									className="umenu-item"
 									onClick={() => {
 										setTheme(option.id);
-										toast.success(`已切换到${option.label}`);
+										toast.success(
+											t("console.userMenu.themeChanged", {
+												label: t(option.labelKey),
+											}),
+										);
 									}}
 								>
 									<Icon className="size-3.5" strokeWidth={1.8} />
-									<span>{option.label}</span>
+									<span>{t(option.labelKey)}</span>
 									<Check className="umenu-check size-3.5" />
 								</button>
 							);
@@ -246,8 +265,10 @@ export function ConsoleUserMenu({
 						onClick={() => setLanguageOpen((value) => !value)}
 					>
 						<Globe className="size-4" strokeWidth={1.8} />
-						<span>语言</span>
-						<span className="umenu-value">简体中文</span>
+						<span>{t("console.userMenu.language")}</span>
+						<span className="umenu-value">
+							{t("console.userMenu.languageZh")}
+						</span>
 						<ChevronDown className="umenu-caret size-3.5" />
 					</button>
 					<div className="umenu-sub" data-open={languageOpen}>
@@ -257,10 +278,12 @@ export function ConsoleUserMenu({
 							aria-checked="true"
 							data-active="true"
 							className="umenu-item"
-							onClick={() => toast.success("界面语言已设为简体中文")}
+							onClick={() =>
+								toast.success(t("console.userMenu.languageSet"))
+							}
 						>
 							<Check className="size-3.5" />
-							<span>简体中文</span>
+							<span>{t("console.userMenu.languageZh")}</span>
 						</button>
 						<button
 							type="button"
@@ -271,7 +294,7 @@ export function ConsoleUserMenu({
 						>
 							<Globe className="size-3.5" />
 							<span>English</span>
-							<span className="umenu-value">规划</span>
+							<span className="umenu-value">{t("common.planned")}</span>
 						</button>
 					</div>
 					<button
@@ -284,7 +307,7 @@ export function ConsoleUserMenu({
 						}}
 					>
 						<Keyboard className="size-4" strokeWidth={1.8} />
-						<span>快捷键</span>
+						<span>{t("console.userMenu.shortcuts")}</span>
 						<span className="umenu-value">⇧ ?</span>
 					</button>
 					<div className="umenu-sep" />
@@ -292,30 +315,32 @@ export function ConsoleUserMenu({
 						type="button"
 						role="menuitem"
 						className="umenu-item"
-						onClick={() => toast.info("帮助文档将在 M2 随部署包发布")}
+						onClick={() => toast.info(t("console.userMenu.helpUnavailable"))}
 					>
 						<HelpCircle className="size-4" strokeWidth={1.8} />
-						<span>帮助文档</span>
+						<span>{t("console.userMenu.helpDocs")}</span>
 						<ArrowUpRight className="umenu-ext size-3.5" />
 					</button>
 					<button
 						type="button"
 						role="menuitem"
 						className="umenu-item"
-						onClick={() => toast.info("更新日志将在 M2 随部署包发布")}
+						onClick={() =>
+						toast.info(t("console.userMenu.changelogUnavailable"))
+					}
 					>
 						<History className="size-4" strokeWidth={1.8} />
-						<span>更新日志</span>
+						<span>{t("console.userMenu.changelog")}</span>
 						<ArrowUpRight className="umenu-ext size-3.5" />
 					</button>
 					<button
 						type="button"
 						role="menuitem"
 						className="umenu-item"
-						onClick={() => toast.info("社区入口尚未开放")}
+						onClick={() => toast.info(t("console.userMenu.communityUnavailable"))}
 					>
 						<MessageSquare className="size-4" strokeWidth={1.8} />
-						<span>社区</span>
+						<span>{t("console.userMenu.community")}</span>
 						<ArrowUpRight className="umenu-ext size-3.5" />
 					</button>
 					<div className="umenu-sep" />
@@ -327,27 +352,33 @@ export function ConsoleUserMenu({
 						onClick={signOut}
 					>
 						<LogOut className="size-4" strokeWidth={1.8} />
-						<span>{signingOut ? "正在退出…" : "退出登录"}</span>
+						<span>
+							{signingOut
+								? t("console.userMenu.signingOut")
+								: t("console.userMenu.signOut")}
+						</span>
 					</button>
 				</div>
 			) : null}
 			<Modal
 				open={shortcutsOpen}
 				onClose={() => setShortcutsOpen(false)}
-				title="键盘快捷键"
-				description="快捷键在控制台全局生效；浮层按 Esc 关闭。"
+				title={t("console.userMenu.shortcutsTitle")}
+				description={t("console.userMenu.shortcutsDescription")}
 			>
 				<div className="space-y-1">
-					{[
-						{ label: "打开命令面板", keys: ["⌘", "K"] },
-						{ label: "关闭当前浮层", keys: ["Esc"] },
-						{ label: "快捷键帮助", keys: ["⇧", "?"] },
-					].map((row) => (
+					{(
+						[
+							{ label: "console.userMenu.openPalette", keys: ["⌘", "K"] },
+							{ label: "console.userMenu.closeOverlay", keys: ["Esc"] },
+							{ label: "console.userMenu.shortcutHelp", keys: ["⇧", "?"] },
+						] as const
+					).map((row) => (
 						<div
 							key={row.label}
 							className="flex items-center justify-between py-1.5 text-[12.5px]"
 						>
-							<span>{row.label}</span>
+							<span>{t(row.label)}</span>
 							<span className="text-muted-foreground flex items-center gap-1 font-mono text-[11px]">
 								{row.keys.map((key) => (
 									<kbd
