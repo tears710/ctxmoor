@@ -28,6 +28,7 @@
 | 5 | 补未测模块测试：citation-feedback、console-snapshot、im-discovery、claim-extractors | ✅ 已提交 | `5532ef4`；verify 566 pass / 0 fail（5296 expect，54 文件）；biome ci 0 error / 388 文件（58 warning、8 info） |
 | 6 | backlog 补 status/evidence 字段；修正 design/README.md §6 过期状态 | ✅ 已提交 | `cb37ba3`；verify 566 pass / 0 fail（5296 expect，54 文件）；biome ci 0 error / 388 文件（58 warning、8 info） |
 | 7 | 批次全部完成后的兜底项：给 `TwinService` 补单元测试（此前仅 v2.test.ts 一个用例） | ✅ 已提交 | `19abc9e`；verify 589 pass / 0 fail（5368 expect，55 文件）；biome ci 0 error / 389 文件（58 warning、8 info） |
+| 8 | 兜底项：给 `content-cipher` 补单元测试（落库加密实现，此前只被当 helper 用） | ✅ 已提交 | `6917a2e`；verify 616 pass / 0 fail（5458 expect，56 文件）；biome ci 0 error / 390 文件（58 warning、8 info） |
 
 ## 批次遗留项
 
@@ -89,6 +90,15 @@
 - 覆盖要点：create 的 name trim / 空名 / 重名（含仅空白差异）/ grant 必须属于 pack / scope 天花板不得放宽 / 去重 / 允许 draft pack / 缺 pack 透传 NOT_FOUND；list 与 get 的 id/name 双键查找、`toTwinDto` 投影；setStatus 暂停后 resolve 拒绝、恢复后放行、updatedAt 跟随注入时钟；resolve 的 capability 投影（只留 allowed、scopes 收窄、tools 只列 allowed）、空天花板继承 live effective scopes、非 grant 拥有者 DENIED、grant 子集绑定、pack 非 active / revoked / 过期的三种错误码、grant 过期时 `details.reasons` 带 `grant_expired`、packId 为 null 的行、纯 source pack 因无 capability 被拒、token 估算与预算透传。
 - **本批查实的既有行为差异（只固化，未改代码）**：`resolve()` 的 `capabilities` 会按 twin scope 天花板二次收窄（`twin-service.ts:196`），但 `grantIds` 只按 `capability.allowed` 过滤（`twin-service.ts:228`），不看天花板。故 twin 只授 `mcp:github:read` 时，`capabilities` 只剩 MCP，`grantIds` 仍含被排除的 skill grant。下游不因此扩权：`leases.issue` 用 `intersectScopes([capabilityScopes, input.scopes])` 重新收窄（`lease-issuer.ts:189-192`），天花板仍成立；但 lease 的 `grantIdsJson` / `toolGrantIdsJson` / `credentialRefsJson` 会带上天花板外的 grant。是否让两处口径一致属行为变更，留给后续批次决定。
 - 未验证项：无新增未执行验证；本批未跑 `apps/docs` build（未改文档站页面）。
+
+### 批次 8（content-cipher 补测）
+
+- 变更文件：新增 `apps/daemon/test/content-cipher.test.ts`（27 个用例），台账本身。无源码、接口、Schema 变化，无新依赖；只用 `node:crypto`/`node:fs` 与临时目录，不建库、不碰他会话在改的 `source-service.ts`、`knowledge-*.ts`、`local-discovery.ts`。
+- 选它的理由：`apps/daemon/src/services/content-cipher.ts` 是正文落库加密的唯一实现（AES-256-GCM），但全仓只有 `source-snapshots.test.ts:277`、`:287` 把 `createContentCipher` 当构造 helper 用，没有任何用例直接断言它自身的信封格式、认证失败与密钥文件行为。
+- 覆盖要点：信封 `v1.<base64(iv‖tag‖body)>` 的字节布局、空正文只占 28 字节、多字节 UTF-8、2 万段超长正文、每次调用换新 IV（20 次全不同且都可解）、`keyLocator`/`keyVersion` 透传、非 32 字节 key 拒绝；异 key 与翻 body / 翻 tag / 翻 IV 四种篡改均拒绝、27 字节报 `ciphertext payload is truncated`、恰好 28 字节走认证失败而不是截断、六种非 `v1` 前缀报 `unsupported ciphertext payload`；env key 的 base64 / hex / 大写 hex 三种写法互通、首尾空白被 trim、locator 为 `env:CTXMOOR_CONTENT_KEY`、四种错误长度拒绝；file key 的 0700 目录 + 0600 文件、递归补父目录、跨调用复用且不重写密钥、采纳外部预置密钥、已存在但长度错时抛错且不覆盖原文件。
+- **进程单例在子进程里验证**：`bun test` 把所有文件跑在同一进程，`content-cipher.ts:104` 的 `ephemeral` 是模块级共享状态，故 `getDefaultCipher`/`setDefaultCipher` 的全部断言都用 `Bun.spawnSync` 子进程执行（沿用批次 5 的做法），本批不改动共享测试进程的默认 cipher。子进程覆盖：env 分支命中、同进程缓存同一实例、首次调用后改 `process.env` 不生效、无 env 时 locator 为 `ephemeral:process`、`setDefaultCipher` 覆盖生效、两个进程的 ephemeral key 互不通用、env key 非法时抛错而不是静默退回随机 key。
+- **本批查实的既有行为（只固化，未改代码）**：`createFileKeyCipher` 每次调用都 `chmodSync(keyDir, 0o700)`，但只在**新建**密钥文件时 chmod 0600（`content-cipher.ts:88-89` 在 catch 分支内）；已存在的密钥文件权限不会被收紧，用例断言预置的 0644 文件调用后仍是 0644。是否补一次无条件 chmod 属行为变更，留给后续批次决定。
+- 未验证项：权限断言依赖 POSIX mode，CI 只跑 `ubuntu-latest`（`.github/workflows/ci.yml:14`），未在 Windows 验证；本批未改文档站页面，未跑 `apps/docs` build。
 
 ## 待用户裁决（不自动执行）
 
