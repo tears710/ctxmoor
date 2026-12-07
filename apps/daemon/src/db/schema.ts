@@ -285,6 +285,39 @@ export const exportShares = sqliteTable(
 );
 
 export type EvaluationVerdict = "pass" | "warn" | "blocked" | "insufficient";
+export type CitationOutcome = "adopted" | "conflict" | "insufficient";
+export type CitationFeedbackStatus = "reported" | "confirmed" | "disputed";
+
+/** Agent-reported citation outcomes; owner confirmation is tracked separately. */
+export const citationFeedback = sqliteTable(
+	"citation_feedback",
+	{
+		id: text("id").primaryKey(),
+		agentId: text("agent_id")
+			.notNull()
+			.references(() => agentClients.id),
+		packId: text("pack_id")
+			.notNull()
+			.references(() => contextPacks.id),
+		leaseId: text("lease_id").references(() => runtimeLeases.id),
+		sourceId: text("source_id").references(() => sourceConnections.id),
+		snapshotId: text("snapshot_id").references(() => sourceSnapshots.id),
+		claimId: text("claim_id").references(() => memoryClaims.id),
+		path: text("path"),
+		query: text("query"),
+		outcome: text("outcome").$type<CitationOutcome>().notNull(),
+		note: text("note"),
+		status: text("status").$type<CitationFeedbackStatus>().notNull(),
+		decidedBy: text("decided_by"),
+		decidedAt: integer("decided_at"),
+		createdAt: integer("created_at").notNull(),
+	},
+	(table) => [
+		index("citation_feedback_pack_idx").on(table.packId),
+		index("citation_feedback_claim_idx").on(table.claimId),
+		index("citation_feedback_status_idx").on(table.status),
+	],
+);
 
 /** Immutable evaluation runs for a frozen memory-pack version. */
 export const packEvaluations = sqliteTable(

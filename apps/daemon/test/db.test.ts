@@ -35,6 +35,7 @@ describe("sqlite schema and migration", () => {
 			"agent_clients",
 			"agent_grants",
 			"audit_events",
+			"citation_feedback",
 			"context_packs",
 			"credential_bindings",
 			"export_shares",

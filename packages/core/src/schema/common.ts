@@ -51,6 +51,7 @@ export const ID_PREFIXES = {
 	memoryPackVersion: "mpv",
 	exportShare: "share",
 	evaluation: "eval",
+	citationFeedback: "cfb",
 } as const;
 
 export type IdPrefix = (typeof ID_PREFIXES)[keyof typeof ID_PREFIXES];

@@ -3,6 +3,7 @@ import { desc, eq, inArray } from "drizzle-orm";
 import type { DaemonDatabase } from "../db/client";
 import { parseObject, parseStringArray } from "../db/json";
 import {
+	citationFeedback,
 	type EvaluationVerdict,
 	memoryClaimEvidence,
 	memoryClaims,
@@ -21,7 +22,9 @@ export interface EvaluationIssue {
 		| "conflict"
 		| "deleted_source"
 		| "stale_evidence"
-		| "scope_escape";
+		| "scope_escape"
+		| "feedback_conflict"
+		| "feedback_insufficient";
 	claimId?: string;
 	sourceId?: string;
 	ref?: string;
@@ -40,6 +43,16 @@ export interface EvaluationMetrics {
 	staleEvidence: number;
 	scopeEscapes: number;
 	tokenEstimate: number;
+	feedback: {
+		reported: number;
+		adopted: number;
+		conflict: number;
+		insufficient: number;
+		confirmed: number;
+		disputed: number;
+		confirmedConflicts: number;
+		confirmedInsufficient: number;
+	};
 	issues: EvaluationIssue[];
 }
 
@@ -174,6 +187,48 @@ function computeMetrics(
 	const evidenceCovered = claims.filter((claim) =>
 		covered.has(claim.id),
 	).length;
+	const claimIdSet = new Set(claimIds);
+	const snapshotIdSet = new Set(
+		parseStringArray(version.evidenceSnapshotIdsJson),
+	);
+	const feedbackRows = db
+		.select()
+		.from(citationFeedback)
+		.all()
+		.filter(
+			(row) =>
+				(row.claimId !== null && claimIdSet.has(row.claimId)) ||
+				(row.snapshotId !== null && snapshotIdSet.has(row.snapshotId)),
+		);
+	const confirmedConflicts = feedbackRows.filter(
+		(row) => row.status === "confirmed" && row.outcome === "conflict",
+	);
+	const confirmedInsufficient = feedbackRows.filter(
+		(row) => row.status === "confirmed" && row.outcome === "insufficient",
+	);
+	for (const row of confirmedConflicts.slice(0, ISSUE_LIMIT)) {
+		issues.push({
+			kind: "feedback_conflict",
+			claimId: row.claimId ?? undefined,
+		});
+	}
+	for (const row of confirmedInsufficient.slice(0, ISSUE_LIMIT)) {
+		issues.push({
+			kind: "feedback_insufficient",
+			claimId: row.claimId ?? undefined,
+		});
+	}
+	const feedback = {
+		reported: feedbackRows.filter((row) => row.status === "reported").length,
+		adopted: feedbackRows.filter((row) => row.outcome === "adopted").length,
+		conflict: feedbackRows.filter((row) => row.outcome === "conflict").length,
+		insufficient: feedbackRows.filter((row) => row.outcome === "insufficient")
+			.length,
+		confirmed: feedbackRows.filter((row) => row.status === "confirmed").length,
+		disputed: feedbackRows.filter((row) => row.status === "disputed").length,
+		confirmedConflicts: confirmedConflicts.length,
+		confirmedInsufficient: confirmedInsufficient.length,
+	};
 	return {
 		versionId,
 		version: version.version,
@@ -187,6 +242,7 @@ function computeMetrics(
 		staleEvidence: staleEvidence.length,
 		scopeEscapes: scopeEscapeClaims.length,
 		tokenEstimate,
+		feedback,
 		issues,
 	};
 }
@@ -204,7 +260,12 @@ function verdictFor(
 	) {
 		return "blocked";
 	}
-	if (metrics.evidenceCoverage < 0.8 || metrics.conflictGroups > 0) {
+	if (
+		metrics.evidenceCoverage < 0.8 ||
+		metrics.conflictGroups > 0 ||
+		metrics.feedback.confirmedConflicts > 0 ||
+		metrics.feedback.confirmedInsufficient > 0
+	) {
 		return "warn";
 	}
 	return "pass";

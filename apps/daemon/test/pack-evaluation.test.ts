@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import {
+	citationFeedback,
+	contextPacks,
 	memoryClaimEvidence,
 	memoryClaims,
 	memoryPacks,
@@ -15,7 +17,7 @@ import {
 	listPackEvaluations,
 } from "../src/services/pack-evaluation";
 import { SourceService } from "../src/services/source-service";
-import { createHarness, type Harness, START } from "./fixtures/ctx5";
+import { createHarness, type Harness, QODER, START } from "./fixtures/ctx5";
 
 const harnesses: Harness[] = [];
 const dirs: string[] = [];
@@ -257,6 +259,94 @@ describe("pack evaluations", () => {
 		expect(blocked.metrics.deletedSources).toBe(1);
 		expect(
 			blocked.metrics.issues.some((issue) => issue.kind === "deleted_source"),
+		).toBe(true);
+	});
+
+	test("confirmed citation conflicts count, self-reports alone do not", async () => {
+		const h = harness();
+		const seeded = await seed(h, {
+			version: 1,
+			claims: 3,
+			evidenceClaims: 3,
+		});
+		h.db
+			.insert(contextPacks)
+			.values({
+				id: "pack_eval_ctx",
+				task: "eval",
+				persona: null,
+				templateId: null,
+				scopesJson: JSON.stringify(["memory:test"]),
+				capabilityRefsJson: "[]",
+				grantIdsJson: "[]",
+				sourceRefsJson: "[]",
+				policyJson: "{}",
+				ttlSeconds: 600,
+				tokenBudget: 0,
+				status: "active",
+				createdAt: START,
+				updatedAt: START,
+			})
+			.run();
+		h.db
+			.insert(citationFeedback)
+			.values({
+				id: "cfb_reported",
+				agentId: QODER,
+				packId: "pack_eval_ctx",
+				leaseId: null,
+				sourceId: seeded.sourceId,
+				snapshotId: null,
+				claimId: "clm_1_0",
+				path: null,
+				query: null,
+				outcome: "conflict",
+				note: null,
+				status: "reported",
+				decidedBy: null,
+				decidedAt: null,
+				createdAt: START,
+			})
+			.run();
+		const selfReport = evaluatePackVersion(
+			h.db,
+			{ versionId: seeded.versionId, createdBy: "owner" },
+			h.clock.now,
+		);
+		expect(selfReport.verdict).toBe("pass");
+		expect(selfReport.metrics.feedback.reported).toBe(1);
+
+		h.db
+			.insert(citationFeedback)
+			.values({
+				id: "cfb_confirmed",
+				agentId: QODER,
+				packId: "pack_eval_ctx",
+				leaseId: null,
+				sourceId: seeded.sourceId,
+				snapshotId: null,
+				claimId: "clm_1_1",
+				path: null,
+				query: null,
+				outcome: "conflict",
+				note: null,
+				status: "confirmed",
+				decidedBy: "owner",
+				decidedAt: START,
+				createdAt: START,
+			})
+			.run();
+		const confirmed = evaluatePackVersion(
+			h.db,
+			{ versionId: seeded.versionId, createdBy: "owner" },
+			h.clock.now,
+		);
+		expect(confirmed.verdict).toBe("warn");
+		expect(confirmed.metrics.feedback.confirmedConflicts).toBe(1);
+		expect(
+			confirmed.metrics.issues.some(
+				(issue) => issue.kind === "feedback_conflict",
+			),
 		).toBe(true);
 	});
 
