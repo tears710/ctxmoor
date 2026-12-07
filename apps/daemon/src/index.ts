@@ -22,6 +22,10 @@ import {
 import { openDatabase } from "./db/client";
 import { migrateDatabase } from "./db/migrate";
 import { ownerBindings } from "./db/schema";
+import {
+	createEnvKeyCipher,
+	createFileKeyCipher,
+} from "./services/content-cipher";
 
 export interface RunningDaemon {
 	server: ReturnType<typeof Bun.serve>;
@@ -81,6 +85,9 @@ export function startDaemon(
 		db: handle.db,
 		sqlite: handle.sqlite,
 		secrets: resolveSecretStore(env),
+		contentCipher: env.contentKey
+			? createEnvKeyCipher(env.contentKey)
+			: createFileKeyCipher(env.dataDir),
 		mcpRateLimitPerMinute: env.mcpRateLimitPerMinute,
 		ownerAuth,
 		authProxy,

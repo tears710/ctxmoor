@@ -14,6 +14,7 @@ import { createMcpGateway, type McpGateway } from "./mcp/gateway";
 import { appRouter } from "./routers";
 import { createScanService, type ScanService } from "./scanner/service";
 import { createServices, type Services } from "./services";
+import type { ContentCipher } from "./services/content-cipher";
 import {
 	PERSONAL_TOKEN_PREFIX,
 	type PersonalTokenScope,
@@ -27,7 +28,7 @@ const SCOPE_RANK: Record<PersonalTokenScope, number> = {
 
 /** Management/distribution mutations need govern; other writes need write. */
 const GOVERN_PROCEDURE =
-	/^(owner\.|grants\.|leases\.issue|scan\.(import|onboard)|capabilities\.(register|evaluate|deprecate|activate)|packs\.(activate|revoke)|sources\.(pause|resume|createLocal|createCookie|sync)|agents\.(register|issueKey|pause|resume)|.*\.revoke)/;
+	/^(owner\.|grants\.|leases\.issue|scan\.(import|onboard)|capabilities\.(register|evaluate|deprecate|activate)|packs\.(activate|revoke)|sources\.(pause|resume|createLocal|createCookie|sync|delete|purge|restoreVersion)|agents\.(register|issueKey|pause|resume)|.*\.revoke)/;
 
 function requiredScope(method: string, procedure: string): PersonalTokenScope {
 	if (method === "GET") return "read";
@@ -36,6 +37,8 @@ function requiredScope(method: string, procedure: string): PersonalTokenScope {
 
 export interface AppDependencies extends Pick<DbHandle, "db" | "sqlite"> {
 	secrets?: SecretStore;
+	/** AEAD for source document bodies; production passes a file-backed key. */
+	contentCipher?: ContentCipher;
 	/** Tests inject a fixture-backed scanner; the daemon builds the real one. */
 	scan?: ScanService;
 	/** Optional prebuilt pack / lease / audit services (tests inject a clock). */
@@ -74,6 +77,7 @@ export function createApp(deps: AppDependencies): Hono<{
 		createMcpGateway({
 			db: deps.db,
 			services,
+			contentCipher: deps.contentCipher,
 			rateLimitPerMinute: deps.mcpRateLimitPerMinute,
 		});
 	const origins = new Set([
@@ -250,6 +254,7 @@ export function createApp(deps: AppDependencies): Hono<{
 				db: deps.db,
 				sqlite: deps.sqlite,
 				secrets: deps.secrets,
+				contentCipher: deps.contentCipher,
 				scan,
 				services,
 				ownerAuth: deps.ownerAuth,

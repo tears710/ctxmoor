@@ -547,7 +547,7 @@ export type SourceKind =
 	| "cookie_http"
 	| "agent_memory"
 	| "agent_knowledge";
-export type SourceStatus = "active" | "paused" | "error";
+export type SourceStatus = "active" | "paused" | "error" | "deleted";
 
 export interface SourceDto {
 	id: string;
@@ -558,6 +558,7 @@ export interface SourceDto {
 	credentialId: string | null;
 	lastSyncedAt: number | null;
 	lastError: string | null;
+	deletedAt: number | null;
 	documentCount: number;
 	configSummary: {
 		path?: string;
@@ -580,19 +581,53 @@ export interface SourceDocumentDto {
 	mime: string | null;
 	bytes: number;
 	hash: string;
+	currentVersionId: string | null;
 	content: string;
 	fetchedAt: number;
+}
+
+export interface SourceVersionDto {
+	id: string;
+	sourceId: string;
+	documentId: string | null;
+	path: string;
+	version: number;
+	hash: string;
+	bytes: number;
+	mime: string | null;
+	keyLocator: string;
+	keyVersion: number;
+	status: "active" | "pending_delete";
+	createdAt: number;
+	isCurrent: boolean;
+}
+
+export interface SourceDeleteReport {
+	sourceId: string;
+	deletedAt: number;
+	revokedGrants: number;
+}
+
+export interface SourcePurgeReport {
+	sourceId: string;
+	documents: number;
+	versions: number;
+	detachedPacks: number;
 }
 
 export interface SourceSyncReport {
 	sourceId: string;
 	documents: number;
 	removed: number;
+	versions: number;
 	errors: string[];
 }
 
-export function fetchSources(): Promise<SourceDto[]> {
-	return trpcRequest("sources.list", { method: "GET" });
+export function fetchSources(includeDeleted = false): Promise<SourceDto[]> {
+	return trpcRequest("sources.list", {
+		method: "GET",
+		input: includeDeleted ? { includeDeleted: true } : {},
+	});
 }
 
 export type LocalSkipReason =
@@ -681,11 +716,59 @@ export function resumeSource(sourceId: string): Promise<SourceDto> {
 	});
 }
 
+/** Soft delete: hides the source and revokes grants; ciphertext is retained. */
+export function deleteSource(sourceId: string): Promise<SourceDeleteReport> {
+	return trpcRequest("sources.delete", {
+		method: "POST",
+		input: { id: sourceId },
+	});
+}
+
+/** Physical purge after soft delete: ciphertext, rows and pack refs are gone. */
+export function purgeSource(sourceId: string): Promise<SourcePurgeReport> {
+	return trpcRequest("sources.purge", {
+		method: "POST",
+		input: { id: sourceId },
+	});
+}
+
+export function fetchSourceVersions(
+	sourceId: string,
+	path?: string,
+): Promise<SourceVersionDto[]> {
+	return trpcRequest("sources.versions", {
+		method: "GET",
+		input: { id: sourceId, ...(path ? { path } : {}) },
+	});
+}
+
+export function fetchSourceVersionContent(
+	versionId: string,
+): Promise<{ version: SourceVersionDto; content: string }> {
+	return trpcRequest("sources.versionContent", {
+		method: "GET",
+		input: { versionId },
+	});
+}
+
+export function restoreSourceVersion(
+	sourceId: string,
+	versionId: string,
+): Promise<SourceDocumentDto> {
+	return trpcRequest("sources.restoreVersion", {
+		method: "POST",
+		input: { id: sourceId, versionId },
+	});
+}
+
 /* ------------------------------------------------------------------ */
 /* IM channels: provider-specific configs, secrets stay in Keychain.   */
 /* ------------------------------------------------------------------ */
 
 export type ImProvider =
+	| "dingtalk_dws"
+	| "feishu_cli"
+	| "wechat_linux"
 	| "wechat_official"
 	| "wechat_work"
 	| "dingtalk"
@@ -823,7 +906,8 @@ export async function fetchOntologyTerms(): Promise<OntologyTerm[]> {
 		let scopes: string[] = [];
 		try {
 			const parsed: unknown = JSON.parse(row.scopesJson);
-			if (Array.isArray(parsed)) scopes = parsed.filter((item) => typeof item === "string");
+			if (Array.isArray(parsed))
+				scopes = parsed.filter((item) => typeof item === "string");
 		} catch {
 			scopes = [];
 		}

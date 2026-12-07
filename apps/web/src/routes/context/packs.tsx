@@ -532,7 +532,7 @@ function PacksScreen() {
 			</FormField>
 			<FormField
 				label="记忆与知识来源"
-				hint="勾选已加入的清单；同时要勾对应允许条目。文件内容目前不收。"
+				hint="勾选已加入的清单；同时要勾对应允许条目。正文按加密版本提供。"
 			>
 				{manifestSources.length === 0 ? (
 					<p className="text-muted-foreground text-[11px]">

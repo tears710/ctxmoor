@@ -1,16 +1,13 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import type { DaemonDatabase } from "../db/client";
 import { DAEMON_VERSION } from "../daemon-env";
+import type { DaemonDatabase } from "../db/client";
 import type { Services } from "../services";
 import { touchAgent } from "../services/agent-service";
+import type { ContentCipher } from "../services/content-cipher";
 import { newId } from "../services/ids";
 import { touchPersonalToken } from "../services/personal-token-service";
-import {
-	authenticateMcp,
-	isAgentPrincipal,
-	type McpPrincipal,
-} from "./auth";
+import { authenticateMcp, isAgentPrincipal, type McpPrincipal } from "./auth";
 import { httpErrorResponse, McpError, toMcpError } from "./errors";
 import { registerPersonalTools } from "./personal-tools";
 import {
@@ -22,6 +19,8 @@ import { registerGatewayTools } from "./tools";
 export interface McpGatewayOptions {
 	db: DaemonDatabase;
 	services: Services;
+	/** AEAD used by `context.memory` to decrypt authorized document bodies. */
+	contentCipher?: ContentCipher;
 	/** Per-agent requests per minute (spec §7.1 default: 60). */
 	rateLimitPerMinute?: number;
 	rateLimiter?: AgentRateLimiter;
@@ -61,7 +60,11 @@ export function createMcpGateway(options: McpGatewayOptions): McpGateway {
 
 		let principal: McpPrincipal;
 		try {
-			principal = authenticateMcp(db, request.headers.get("authorization"), now);
+			principal = authenticateMcp(
+				db,
+				request.headers.get("authorization"),
+				now,
+			);
 		} catch (error) {
 			// Unauthenticated calls carry no trustworthy actor; no evidence row.
 			return httpErrorResponse(toMcpError(error), traceId);
@@ -108,7 +111,13 @@ export function createMcpGateway(options: McpGatewayOptions): McpGateway {
 
 		const server = new McpServer({ name: "ctxmoor", version: DAEMON_VERSION });
 		if (isAgentPrincipal(principal)) {
-			registerGatewayTools(server, { db, services, principal, now });
+			registerGatewayTools(server, {
+				db,
+				services,
+				cipher: options.contentCipher,
+				principal,
+				now,
+			});
 		} else {
 			registerPersonalTools(server, { db, services, principal, now });
 		}

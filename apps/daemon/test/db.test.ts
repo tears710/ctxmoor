@@ -49,6 +49,7 @@ describe("sqlite schema and migration", () => {
 			"skill_packs",
 			"source_connections",
 			"source_documents",
+			"source_snapshots",
 			"tool_grants",
 			"twins",
 		]);

@@ -138,7 +138,7 @@ function RawDataScreen() {
 				tone="cyan"
 				eyebrow="我的资料 · 原始文件"
 				title="原始文件"
-				description="把接入后的文档从「顺着来源找」升级为「按数据找」：跨来源浏览、检索证据引用与派生实体。正文按需读取，删除未开放。"
+				description="把接入后的文档从「顺着来源找」升级为「按数据找」：跨来源浏览、检索证据引用与派生实体。正文按需读取；来源移除后可彻底删除。"
 				actions={
 					<Button
 						variant="outline"

@@ -1,20 +1,24 @@
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
-import { access, readdir, readFile, stat } from "node:fs/promises";
-import { extname, join, relative, resolve } from "node:path";
+import { access, readdir, readFile, realpath, stat } from "node:fs/promises";
+import { basename, extname, join, relative, resolve, sep } from "node:path";
 import type { Scope } from "@ctxmoor/core";
 import { redact } from "@ctxmoor/core";
 import { and, eq, or } from "drizzle-orm";
 import type { DaemonDatabase } from "../db/client";
 import { parseObject, parseStringArray } from "../db/json";
 import {
+	agentGrants,
+	contextPacks,
 	ontologyEntities,
 	ontologyRelations,
 	sourceConnections,
 	sourceDocuments,
+	sourceSnapshots,
 } from "../db/schema";
 import { DomainError } from "../errors";
 import { createId } from "../ids";
+import { type ContentCipher, getDefaultCipher } from "./content-cipher";
 
 export const MAX_DOCUMENT_CHARS = 200_000;
 export const MAX_FETCH_BYTES = 1_000_000;
@@ -69,9 +73,9 @@ export interface CookieHttpConfig {
 }
 
 /**
- * Inventory-only connection for agent memory/knowledge. Bodies stay on the
- * host until the encryption, versioned-snapshot and deletion chain exists
- * (roadmap §5.3); `contentIngested` records that gate explicitly.
+ * Inventory-only connection for agent memory/knowledge. Until the first sync,
+ * bodies stay on the host; `contentIngested` flips to true once ciphertext
+ * versions are stored.
  */
 export interface ManifestConfig {
 	root: string;
@@ -80,7 +84,7 @@ export interface ManifestConfig {
 	entryCount: number;
 	totalBytes: number;
 	entries: Array<{ path: string; bytes: number; hash: string }>;
-	contentIngested: false;
+	contentIngested: boolean;
 }
 
 export interface SourceDto {
@@ -88,10 +92,11 @@ export interface SourceDto {
 	kind: "local_file" | "cookie_http" | "agent_memory" | "agent_knowledge";
 	name: string;
 	scopes: Scope[];
-	status: "active" | "paused" | "error";
+	status: "active" | "paused" | "error" | "deleted";
 	credentialId: string | null;
 	lastSyncedAt: number | null;
 	lastError: string | null;
+	deletedAt: number | null;
 	documentCount: number;
 	configSummary: Record<string, unknown>;
 	createdAt: number;
@@ -104,25 +109,68 @@ export interface SourceDocumentDto {
 	mime: string | null;
 	bytes: number;
 	hash: string;
+	currentVersionId: string | null;
 	content: string;
 	fetchedAt: number;
+}
+
+export interface SourceVersionDto {
+	id: string;
+	sourceId: string;
+	documentId: string | null;
+	path: string;
+	version: number;
+	hash: string;
+	bytes: number;
+	mime: string | null;
+	keyLocator: string;
+	keyVersion: number;
+	status: "active" | "pending_delete";
+	createdAt: number;
+	isCurrent: boolean;
 }
 
 export interface SyncReport {
 	sourceId: string;
 	documents: number;
 	removed: number;
+	versions: number;
 	errors: string[];
+}
+
+export interface DeleteReport {
+	sourceId: string;
+	deletedAt: number;
+	revokedGrants: number;
+}
+
+export interface PurgeReport {
+	sourceId: string;
+	documents: number;
+	versions: number;
+	detachedPacks: number;
 }
 
 export interface SourceServiceOptions {
 	db: DaemonDatabase;
 	now?: () => number;
 	fetchImpl?: typeof fetch;
+	cipher?: ContentCipher;
 }
 
 type SourceRow = typeof sourceConnections.$inferSelect;
 type DocumentRow = typeof sourceDocuments.$inferSelect;
+type SnapshotRow = typeof sourceSnapshots.$inferSelect;
+type Transaction = Parameters<Parameters<DaemonDatabase["transaction"]>[0]>[0];
+
+interface CollectedDocument {
+	path: string;
+	mime: string | null;
+	bytes: number;
+	hash: string;
+	content: string;
+	fetchedAt: number;
+}
 
 function sha256(text: string): string {
 	return createHash("sha256").update(text).digest("hex");
@@ -283,11 +331,13 @@ export class SourceService {
 	private readonly db: DaemonDatabase;
 	private readonly now: () => number;
 	private readonly fetchImpl: typeof fetch;
+	private readonly cipher: ContentCipher;
 
 	constructor(options: SourceServiceOptions) {
 		this.db = options.db;
 		this.now = options.now ?? Date.now;
 		this.fetchImpl = options.fetchImpl ?? fetch;
+		this.cipher = options.cipher ?? getDefaultCipher();
 	}
 
 	create(input: {
@@ -334,6 +384,7 @@ export class SourceService {
 			status: "active",
 			lastSyncedAt: null,
 			lastError: null,
+			deletedAt: null,
 			createdAt: at,
 			updatedAt: at,
 		};
@@ -362,12 +413,19 @@ export class SourceService {
 			.where(eq(sourceConnections.name, input.name))
 			.get();
 		if (existing) {
+			const previous = parseObject(existing.configJson);
+			const mergedJson = JSON.stringify({
+				...input.config,
+				contentIngested:
+					previous.contentIngested === true ||
+					input.config.contentIngested === true,
+			});
 			this.db
 				.update(sourceConnections)
-				.set({ configJson, updatedAt: at })
+				.set({ configJson: mergedJson, updatedAt: at })
 				.where(eq(sourceConnections.id, existing.id))
 				.run();
-			return this.toDto({ ...existing, configJson, updatedAt: at });
+			return this.toDto({ ...existing, configJson: mergedJson, updatedAt: at });
 		}
 		// Same root scanned under another client name: merge, keep one source.
 		const sameRoot = this.db
@@ -393,6 +451,8 @@ export class SourceService {
 				...input.config,
 				client: old.client ?? input.config.client,
 				clients,
+				contentIngested:
+					old.contentIngested === true || input.config.contentIngested === true,
 			});
 			this.db
 				.update(sourceConnections)
@@ -411,6 +471,7 @@ export class SourceService {
 			status: "paused",
 			lastSyncedAt: null,
 			lastError: null,
+			deletedAt: null,
 			createdAt: at,
 			updatedAt: at,
 		};
@@ -418,11 +479,12 @@ export class SourceService {
 		return this.toDto(row);
 	}
 
-	list(): SourceDto[] {
+	list(includeDeleted = false): SourceDto[] {
 		return this.db
 			.select()
 			.from(sourceConnections)
 			.all()
+			.filter((row) => includeDeleted || row.status !== "deleted")
 			.map((row) => this.toDto(row));
 	}
 
@@ -443,7 +505,13 @@ export class SourceService {
 	}
 
 	setStatus(sourceId: string, status: SourceRow["status"]): SourceDto {
-		this.get(sourceId);
+		const row = this.get(sourceId);
+		if (row.status === "deleted") {
+			throw new DomainError("SOURCE_NOT_FOUND");
+		}
+		if (status === "deleted") {
+			throw new DomainError("INVALID_INPUT");
+		}
 		const at = this.now();
 		this.db
 			.update(sourceConnections)
@@ -454,13 +522,16 @@ export class SourceService {
 	}
 
 	documents(sourceId: string): SourceDocumentDto[] {
-		this.get(sourceId);
+		const source = this.get(sourceId);
+		if (source.status === "deleted") {
+			throw new DomainError("SOURCE_NOT_FOUND");
+		}
 		return this.db
 			.select()
 			.from(sourceDocuments)
 			.where(eq(sourceDocuments.sourceId, sourceId))
 			.all()
-			.map(toDocumentDto);
+			.map((row) => this.toDocumentDto(row));
 	}
 
 	getDocument(documentId: string): SourceDocumentDto {
@@ -472,38 +543,174 @@ export class SourceService {
 		if (!row) {
 			throw new DomainError("SOURCE_NOT_FOUND");
 		}
-		return toDocumentDto(row);
+		const source = this.get(row.sourceId);
+		if (source.status === "deleted") {
+			throw new DomainError("SOURCE_NOT_FOUND");
+		}
+		return this.toDocumentDto(row);
+	}
+
+	versions(sourceId: string, path?: string): SourceVersionDto[] {
+		this.get(sourceId);
+		const documents = this.db
+			.select()
+			.from(sourceDocuments)
+			.where(eq(sourceDocuments.sourceId, sourceId))
+			.all();
+		const currentByPath = new Map(
+			documents.map((row) => [row.path, row.currentVersionId]),
+		);
+		return this.db
+			.select()
+			.from(sourceSnapshots)
+			.where(eq(sourceSnapshots.sourceId, sourceId))
+			.all()
+			.filter((row) => !path || row.path === path)
+			.sort(
+				(left, right) =>
+					left.path.localeCompare(right.path) || right.version - left.version,
+			)
+			.map((row) => ({
+				id: row.id,
+				sourceId: row.sourceId,
+				documentId: row.documentId,
+				path: row.path,
+				version: row.version,
+				hash: row.contentHash,
+				bytes: row.bytes,
+				mime: row.mime,
+				keyLocator: row.keyLocator,
+				keyVersion: row.keyVersion,
+				status: row.status,
+				createdAt: row.createdAt,
+				isCurrent: currentByPath.get(row.path) === row.id,
+			}));
+	}
+
+	versionContent(versionId: string): {
+		version: SourceVersionDto;
+		content: string;
+	} {
+		const row = this.db
+			.select()
+			.from(sourceSnapshots)
+			.where(eq(sourceSnapshots.id, versionId))
+			.get();
+		if (!row) {
+			throw new DomainError("SOURCE_NOT_FOUND");
+		}
+		const current = this.db
+			.select()
+			.from(sourceDocuments)
+			.where(
+				and(
+					eq(sourceDocuments.sourceId, row.sourceId),
+					eq(sourceDocuments.path, row.path),
+				),
+			)
+			.get();
+		return {
+			version: {
+				id: row.id,
+				sourceId: row.sourceId,
+				documentId: row.documentId,
+				path: row.path,
+				version: row.version,
+				hash: row.contentHash,
+				bytes: row.bytes,
+				mime: row.mime,
+				keyLocator: row.keyLocator,
+				keyVersion: row.keyVersion,
+				status: row.status,
+				createdAt: row.createdAt,
+				isCurrent: current?.currentVersionId === row.id,
+			},
+			content: this.decryptSnapshot(row),
+		};
+	}
+
+	restoreVersion(sourceId: string, versionId: string): SourceDocumentDto {
+		const source = this.get(sourceId);
+		if (source.status === "deleted") {
+			throw new DomainError("SOURCE_NOT_FOUND");
+		}
+		const snapshot = this.db
+			.select()
+			.from(sourceSnapshots)
+			.where(eq(sourceSnapshots.id, versionId))
+			.get();
+		if (!snapshot || snapshot.sourceId !== sourceId) {
+			throw new DomainError("SOURCE_NOT_FOUND");
+		}
+		if (snapshot.status !== "active") {
+			throw new DomainError("INVALID_INPUT");
+		}
+		const document = this.db
+			.select()
+			.from(sourceDocuments)
+			.where(
+				and(
+					eq(sourceDocuments.sourceId, sourceId),
+					eq(sourceDocuments.path, snapshot.path),
+				),
+			)
+			.get();
+		if (!document) {
+			throw new DomainError("SOURCE_NOT_FOUND");
+		}
+		const at = this.now();
+		this.db
+			.update(sourceDocuments)
+			.set({
+				hash: snapshot.contentHash,
+				bytes: snapshot.bytes,
+				mime: snapshot.mime,
+				currentVersionId: snapshot.id,
+				fetchedAt: at,
+				updatedAt: at,
+			})
+			.where(eq(sourceDocuments.id, document.id))
+			.run();
+		return this.getDocument(document.id);
 	}
 
 	/**
 	 * Pulls every document for one source. Local paths may be files or
-	 * directories; cookie sources fetch exactly one URL with the brokered
-	 * Cookie header. Failures are recorded on the source and re-thrown.
+	 * directories, agent memory/knowledge sources read their inventoried
+	 * entries, and cookie sources fetch exactly one URL with the brokered
+	 * Cookie header. Bodies are encrypted before any row is written.
 	 */
 	async sync(
 		sourceId: string,
 		options: { cookieHeader?: string | null } = {},
 	): Promise<SyncReport> {
 		const source = this.get(sourceId);
-		if (source.kind === "agent_memory" || source.kind === "agent_knowledge") {
-			throw new DomainError("CONTENT_INGESTION_GATED");
+		if (source.status === "deleted") {
+			throw new DomainError("SOURCE_NOT_FOUND");
 		}
 		if (source.status === "paused") {
 			throw new DomainError("SOURCE_SYNC_FAILED");
 		}
 		const errors: string[] = [];
-		let docs: Array<
-			Omit<DocumentRow, "id" | "sourceId" | "createdAt" | "updatedAt">
-		> = [];
+		let docs: CollectedDocument[] = [];
 		try {
+			const config = parseObject(source.configJson);
 			if (source.kind === "local_file") {
 				docs = await this.collectLocal(
-					parseObject(source.configJson) as unknown as LocalFileConfig,
+					config as unknown as LocalFileConfig,
+					errors,
+				);
+			} else if (
+				source.kind === "agent_memory" ||
+				source.kind === "agent_knowledge"
+			) {
+				docs = await this.collectManifest(
+					config as unknown as ManifestConfig,
 					errors,
 				);
 			} else {
 				docs = await this.collectHttp(
-					parseObject(source.configJson) as unknown as CookieHttpConfig,
+					config as unknown as CookieHttpConfig,
 					options.cookieHeader ?? null,
 				);
 			}
@@ -511,117 +718,407 @@ export class SourceService {
 			const message = redact(
 				error instanceof Error ? error.message : String(error),
 			);
-			this.db
-				.update(sourceConnections)
-				.set({ status: "error", lastError: message, updatedAt: this.now() })
-				.where(eq(sourceConnections.id, sourceId))
-				.run();
+			this.markSyncError(sourceId, message);
 			throw error instanceof DomainError
 				? error
 				: new DomainError("SOURCE_SYNC_FAILED");
 		}
 
 		const at = this.now();
-		const seen: string[] = [];
 		let stored = 0;
-		for (const doc of docs) {
-			seen.push(doc.path);
-			const existing = this.db
-				.select()
-				.from(sourceDocuments)
+		let removed = 0;
+		let versions = 0;
+		try {
+			this.db.transaction((tx) => {
+				const live = tx
+					.select()
+					.from(sourceConnections)
+					.where(eq(sourceConnections.id, sourceId))
+					.get();
+				if (!live || live.status === "deleted") {
+					throw new DomainError("SOURCE_NOT_FOUND");
+				}
+				const seen: string[] = [];
+				for (const doc of docs) {
+					seen.push(doc.path);
+					const existing = tx
+						.select()
+						.from(sourceDocuments)
+						.where(
+							and(
+								eq(sourceDocuments.sourceId, sourceId),
+								eq(sourceDocuments.path, doc.path),
+							),
+						)
+						.get();
+					if (!existing) {
+						const documentId = createId("doc");
+						tx.insert(sourceDocuments)
+							.values({
+								id: documentId,
+								sourceId,
+								path: doc.path,
+								mime: doc.mime,
+								bytes: doc.bytes,
+								hash: doc.hash,
+								currentVersionId: null,
+								fetchedAt: at,
+								createdAt: at,
+								updatedAt: at,
+							})
+							.run();
+						const snapshot = this.insertSnapshot(tx, {
+							sourceId,
+							documentId,
+							doc,
+							version: 1,
+							at,
+						});
+						tx.update(sourceDocuments)
+							.set({ currentVersionId: snapshot.id })
+							.where(eq(sourceDocuments.id, documentId))
+							.run();
+						versions += 1;
+						stored += 1;
+						continue;
+					}
+					if (existing.hash !== doc.hash) {
+						const snapshot = this.insertSnapshot(tx, {
+							sourceId,
+							documentId: existing.id,
+							doc,
+							version: this.nextVersion(tx, sourceId, doc.path),
+							at,
+						});
+						tx.update(sourceDocuments)
+							.set({
+								mime: doc.mime,
+								bytes: doc.bytes,
+								hash: doc.hash,
+								currentVersionId: snapshot.id,
+								fetchedAt: at,
+								updatedAt: at,
+							})
+							.where(eq(sourceDocuments.id, existing.id))
+							.run();
+						versions += 1;
+					} else if (!existing.currentVersionId) {
+						const latest = tx
+							.select()
+							.from(sourceSnapshots)
+							.where(
+								and(
+									eq(sourceSnapshots.sourceId, sourceId),
+									eq(sourceSnapshots.path, doc.path),
+								),
+							)
+							.all()
+							.sort((left, right) => right.version - left.version)[0];
+						const snapshot =
+							latest && latest.contentHash === doc.hash
+								? latest
+								: this.insertSnapshot(tx, {
+										sourceId,
+										documentId: existing.id,
+										doc,
+										version: this.nextVersion(tx, sourceId, doc.path),
+										at,
+									});
+						tx.update(sourceDocuments)
+							.set({
+								currentVersionId: snapshot.id,
+								fetchedAt: at,
+								updatedAt: at,
+							})
+							.where(eq(sourceDocuments.id, existing.id))
+							.run();
+						if (snapshot !== latest) {
+							versions += 1;
+						}
+					}
+					stored += 1;
+				}
+
+				if (source.kind !== "cookie_http") {
+					const stale = tx
+						.select()
+						.from(sourceDocuments)
+						.where(eq(sourceDocuments.sourceId, sourceId))
+						.all()
+						.filter((row) => !seen.includes(row.path));
+					for (const row of stale) {
+						this.clearDerived(tx, row.id);
+						tx.update(sourceSnapshots)
+							.set({
+								documentId: null,
+								status: "pending_delete",
+								updatedAt: at,
+							})
+							.where(eq(sourceSnapshots.documentId, row.id))
+							.run();
+						tx.delete(sourceDocuments)
+							.where(eq(sourceDocuments.id, row.id))
+							.run();
+						removed += 1;
+					}
+				}
+
+				const previous = parseObject(source.configJson);
+				const nextConfig: Record<string, unknown> = {
+					...previous,
+					contentIngested:
+						previous.contentIngested === true || stored > 0 || versions > 0,
+				};
+				if (
+					source.kind === "agent_memory" ||
+					source.kind === "agent_knowledge"
+				) {
+					nextConfig.entries = docs.map((doc) => ({
+						path: doc.path,
+						bytes: doc.bytes,
+						hash: doc.hash,
+					}));
+					nextConfig.entryCount = docs.length;
+					nextConfig.totalBytes = docs.reduce((sum, doc) => sum + doc.bytes, 0);
+				}
+				tx.update(sourceConnections)
+					.set({
+						status: "active",
+						lastSyncedAt: at,
+						lastError: errors.length > 0 ? errors.join("; ") : null,
+						configJson: JSON.stringify(nextConfig),
+						updatedAt: at,
+					})
+					.where(eq(sourceConnections.id, sourceId))
+					.run();
+			});
+		} catch (error) {
+			const message = redact(
+				error instanceof Error ? error.message : String(error),
+			);
+			this.markSyncError(sourceId, message);
+			throw error instanceof DomainError
+				? error
+				: new DomainError("SOURCE_SYNC_FAILED");
+		}
+		return { sourceId, documents: stored, removed, versions, errors };
+	}
+
+	private markSyncError(sourceId: string, message: string): void {
+		const live = this.db
+			.select()
+			.from(sourceConnections)
+			.where(eq(sourceConnections.id, sourceId))
+			.get();
+		if (!live || live.status === "deleted") {
+			return;
+		}
+		this.db
+			.update(sourceConnections)
+			.set({ status: "error", lastError: message, updatedAt: this.now() })
+			.where(eq(sourceConnections.id, sourceId))
+			.run();
+	}
+
+	/** Soft delete: hide the source, revoke its grants, retain ciphertext. */
+	delete(sourceId: string): DeleteReport {
+		const source = this.get(sourceId);
+		if (source.status === "deleted") {
+			return {
+				sourceId,
+				deletedAt: source.deletedAt ?? this.now(),
+				revokedGrants: 0,
+			};
+		}
+		const at = this.now();
+		const revoked = this.db
+			.select()
+			.from(agentGrants)
+			.where(
+				and(
+					eq(agentGrants.capabilityType, "source"),
+					eq(agentGrants.capabilityId, sourceId),
+					eq(agentGrants.status, "active"),
+				),
+			)
+			.all().length;
+		this.db.transaction((tx) => {
+			tx.update(sourceConnections)
+				.set({ status: "deleted", deletedAt: at, updatedAt: at })
+				.where(eq(sourceConnections.id, sourceId))
+				.run();
+			tx.update(sourceSnapshots)
+				.set({ status: "pending_delete", updatedAt: at })
+				.where(eq(sourceSnapshots.sourceId, sourceId))
+				.run();
+			tx.update(agentGrants)
+				.set({ status: "revoked", updatedAt: at })
 				.where(
 					and(
-						eq(sourceDocuments.sourceId, sourceId),
-						eq(sourceDocuments.path, doc.path),
+						eq(agentGrants.capabilityType, "source"),
+						eq(agentGrants.capabilityId, sourceId),
 					),
 				)
-				.get();
-			if (existing) {
-				if (existing.hash !== doc.hash) {
-					this.db
-						.update(sourceDocuments)
-						.set({ ...doc, updatedAt: at })
-						.where(eq(sourceDocuments.id, existing.id))
-						.run();
-				}
-				stored += 1;
-				continue;
-			}
-			this.db
-				.insert(sourceDocuments)
-				.values({
-					id: createId("doc"),
-					sourceId,
-					createdAt: at,
-					updatedAt: at,
-					...doc,
-				})
 				.run();
-			stored += 1;
-		}
+		});
+		return { sourceId, deletedAt: at, revokedGrants: revoked };
+	}
 
-		let removed = 0;
-		if (source.kind === "local_file") {
-			const stale = this.db
+	/** Physical purge after soft delete: ciphertext, rows and pack refs go. */
+	purge(sourceId: string): PurgeReport {
+		const source = this.get(sourceId);
+		if (source.status !== "deleted") {
+			throw new DomainError("INVALID_INPUT");
+		}
+		let documents = 0;
+		let versions = 0;
+		let detachedPacks = 0;
+		this.db.transaction((tx) => {
+			const docs = tx
 				.select()
 				.from(sourceDocuments)
 				.where(eq(sourceDocuments.sourceId, sourceId))
-				.all()
-				.filter((row) => !seen.includes(row.path));
-			for (const row of stale) {
-				// Evidence deletion cascades: ontology rows derived from this
-				// document must disappear before the document row can be removed.
-				const staleEntities = this.db
-					.select()
-					.from(ontologyEntities)
-					.where(eq(ontologyEntities.documentId, row.id))
-					.all();
-				for (const entity of staleEntities) {
-					this.db
-						.delete(ontologyRelations)
-						.where(
-							or(
-								eq(ontologyRelations.fromEntityId, entity.id),
-								eq(ontologyRelations.toEntityId, entity.id),
-							),
-						)
-						.run();
-					this.db
-						.delete(ontologyEntities)
-						.where(eq(ontologyEntities.id, entity.id))
-						.run();
-				}
-				this.db
-					.delete(ontologyRelations)
-					.where(eq(ontologyRelations.documentId, row.id))
-					.run();
-				this.db
-					.delete(sourceDocuments)
-					.where(eq(sourceDocuments.id, row.id))
-					.run();
-				removed += 1;
+				.all();
+			for (const doc of docs) {
+				this.clearDerived(tx, doc.id);
 			}
-		}
+			this.clearSourceOntology(tx, sourceId);
+			versions = tx
+				.select()
+				.from(sourceSnapshots)
+				.where(eq(sourceSnapshots.sourceId, sourceId))
+				.all().length;
+			tx.delete(sourceSnapshots)
+				.where(eq(sourceSnapshots.sourceId, sourceId))
+				.run();
+			tx.delete(sourceDocuments)
+				.where(eq(sourceDocuments.sourceId, sourceId))
+				.run();
+			documents = docs.length;
 
-		this.db
-			.update(sourceConnections)
-			.set({
-				status: "active",
-				lastSyncedAt: at,
-				lastError: errors.length > 0 ? errors.join("; ") : null,
-				updatedAt: at,
-			})
-			.where(eq(sourceConnections.id, sourceId))
+			const packs = tx.select().from(contextPacks).all();
+			for (const pack of packs) {
+				const refs = parseStringArray(pack.sourceRefsJson);
+				if (!refs.includes(sourceId)) {
+					continue;
+				}
+				tx.update(contextPacks)
+					.set({
+						sourceRefsJson: JSON.stringify(
+							refs.filter((ref) => ref !== sourceId),
+						),
+						updatedAt: this.now(),
+					})
+					.where(eq(contextPacks.id, pack.id))
+					.run();
+				detachedPacks += 1;
+			}
+
+			tx.delete(sourceConnections)
+				.where(eq(sourceConnections.id, sourceId))
+				.run();
+		});
+		return { sourceId, documents, versions, detachedPacks };
+	}
+
+	private insertSnapshot(
+		tx: Transaction,
+		input: {
+			sourceId: string;
+			documentId: string;
+			doc: CollectedDocument;
+			version: number;
+			at: number;
+		},
+	): SnapshotRow {
+		const snapshot: SnapshotRow = {
+			id: createId("snap"),
+			sourceId: input.sourceId,
+			documentId: input.documentId,
+			path: input.doc.path,
+			version: input.version,
+			contentHash: input.doc.hash,
+			keyLocator: this.cipher.keyLocator,
+			keyVersion: this.cipher.keyVersion,
+			cipherText: this.cipher.encrypt(input.doc.content),
+			bytes: input.doc.bytes,
+			mime: input.doc.mime,
+			status: "active",
+			createdAt: input.at,
+			updatedAt: input.at,
+		};
+		tx.insert(sourceSnapshots).values(snapshot).run();
+		return snapshot;
+	}
+
+	private nextVersion(tx: Transaction, sourceId: string, path: string): number {
+		const latest = tx
+			.select({ version: sourceSnapshots.version })
+			.from(sourceSnapshots)
+			.where(
+				and(
+					eq(sourceSnapshots.sourceId, sourceId),
+					eq(sourceSnapshots.path, path),
+				),
+			)
+			.all()
+			.reduce((max, row) => Math.max(max, row.version), 0);
+		return latest + 1;
+	}
+
+	private clearDerived(tx: Transaction, documentId: string): void {
+		const staleEntities = tx
+			.select()
+			.from(ontologyEntities)
+			.where(eq(ontologyEntities.documentId, documentId))
+			.all();
+		for (const entity of staleEntities) {
+			tx.delete(ontologyRelations)
+				.where(
+					or(
+						eq(ontologyRelations.fromEntityId, entity.id),
+						eq(ontologyRelations.toEntityId, entity.id),
+					),
+				)
+				.run();
+			tx.delete(ontologyEntities)
+				.where(eq(ontologyEntities.id, entity.id))
+				.run();
+		}
+		tx.delete(ontologyRelations)
+			.where(eq(ontologyRelations.documentId, documentId))
 			.run();
-		return { sourceId, documents: stored, removed, errors };
+	}
+
+	/** Removes any remaining rows tied to the source itself, not a document. */
+	private clearSourceOntology(tx: Transaction, sourceId: string): void {
+		const entities = tx
+			.select()
+			.from(ontologyEntities)
+			.where(eq(ontologyEntities.sourceId, sourceId))
+			.all();
+		for (const entity of entities) {
+			tx.delete(ontologyRelations)
+				.where(
+					or(
+						eq(ontologyRelations.fromEntityId, entity.id),
+						eq(ontologyRelations.toEntityId, entity.id),
+					),
+				)
+				.run();
+		}
+		tx.delete(ontologyRelations)
+			.where(eq(ontologyRelations.sourceId, sourceId))
+			.run();
+		tx.delete(ontologyEntities)
+			.where(eq(ontologyEntities.sourceId, sourceId))
+			.run();
 	}
 
 	private async collectLocal(
 		config: LocalFileConfig,
 		errors: string[],
-	): Promise<
-		Array<Omit<DocumentRow, "id" | "sourceId" | "createdAt" | "updatedAt">>
-	> {
+	): Promise<CollectedDocument[]> {
 		const root = resolve(config.path);
 		const extensions = (config.extensions ?? DEFAULT_EXTENSIONS).map((ext) =>
 			ext.startsWith(".") ? ext.toLowerCase() : `.${ext.toLowerCase()}`,
@@ -640,12 +1137,15 @@ export class SourceService {
 		} else {
 			throw new DomainError("SOURCE_SYNC_FAILED");
 		}
-		const docs: Array<
-			Omit<DocumentRow, "id" | "sourceId" | "createdAt" | "updatedAt">
-		> = [];
+		const docs: CollectedDocument[] = [];
 		const at = this.now();
 		for (const file of files.slice(0, MAX_DIRECTORY_FILES)) {
 			try {
+				const fileInfo = await stat(file);
+				if (fileInfo.size > MAX_FETCH_BYTES) {
+					errors.push(`${file}: too large (limit 1 MB) skipped`);
+					continue;
+				}
 				const content = await readFile(file, "utf8");
 				if (content.includes("\u0000")) {
 					errors.push(`${file}: binary file skipped`);
@@ -721,12 +1221,78 @@ export class SourceService {
 		}
 	}
 
+	/** Reads the files an agent memory/knowledge manifest inventoried. */
+	private async collectManifest(
+		config: ManifestConfig,
+		errors: string[],
+	): Promise<CollectedDocument[]> {
+		const entries = Array.isArray(config.entries) ? config.entries : [];
+		let root: string;
+		try {
+			root = await realpath(resolve(config.root));
+		} catch {
+			throw new DomainError("SOURCE_SYNC_FAILED");
+		}
+		const at = this.now();
+		const seen = new Set<string>();
+		const docs: CollectedDocument[] = [];
+		for (const entry of entries.slice(0, MAX_DIRECTORY_FILES)) {
+			if (typeof entry?.path !== "string" || seen.has(entry.path)) {
+				continue;
+			}
+			seen.add(entry.path);
+			let file: string;
+			try {
+				file = await realpath(resolve(entry.path));
+			} catch {
+				errors.push(`${entry.path}: missing or unreadable`);
+				continue;
+			}
+			if (file !== root && !file.startsWith(`${root}${sep}`)) {
+				errors.push(`${file}: outside the manifest root`);
+				continue;
+			}
+			if (isSensitiveBasename(basename(file))) {
+				errors.push(`${file}: sensitive file skipped`);
+				continue;
+			}
+			try {
+				const info = await stat(file);
+				if (!info.isFile()) {
+					errors.push(`${file}: not a regular file skipped`);
+					continue;
+				}
+				if (info.size > MAX_FETCH_BYTES) {
+					errors.push(`${file}: too large (limit 1 MB) skipped`);
+					continue;
+				}
+				const content = await readFile(file, "utf8");
+				if (content.includes("\u0000")) {
+					errors.push(`${file}: binary file skipped`);
+					continue;
+				}
+				const ext = extname(file).toLowerCase();
+				docs.push({
+					path: file,
+					mime: MIME_BY_EXT[ext] ?? "text/plain",
+					bytes: Buffer.byteLength(content, "utf8"),
+					hash: sha256(content),
+					content: truncate(content),
+					fetchedAt: at,
+				});
+			} catch (error) {
+				errors.push(
+					`${file}: ${redact(error instanceof Error ? error.message : String(error))}`,
+				);
+			}
+		}
+		return docs;
+	}
+
 	private async collectHttp(
 		config: CookieHttpConfig,
 		cookieHeader: string | null,
-	): Promise<
-		Array<Omit<DocumentRow, "id" | "sourceId" | "createdAt" | "updatedAt">>
-	> {
+	): Promise<CollectedDocument[]> {
 		const url = assertFetchableUrl(config.url, config.allowPrivate === true);
 		const headers: Record<string, string> = {
 			accept: "text/markdown, application/json, text/plain;q=0.8, */*;q=0.1",
@@ -793,6 +1359,7 @@ export class SourceService {
 			credentialId: row.credentialId,
 			lastSyncedAt: row.lastSyncedAt,
 			lastError: row.lastError,
+			deletedAt: row.deletedAt,
 			documentCount: count,
 			configSummary: {
 				path: typeof config.path === "string" ? config.path : undefined,
@@ -812,19 +1379,38 @@ export class SourceService {
 			createdAt: row.createdAt,
 		};
 	}
-}
 
-function toDocumentDto(row: DocumentRow): SourceDocumentDto {
-	return {
-		id: row.id,
-		sourceId: row.sourceId,
-		path: row.path,
-		mime: row.mime,
-		bytes: row.bytes,
-		hash: row.hash,
-		content: row.content,
-		fetchedAt: row.fetchedAt,
-	};
+	private toDocumentDto(row: DocumentRow): SourceDocumentDto {
+		const snapshot = row.currentVersionId
+			? this.db
+					.select()
+					.from(sourceSnapshots)
+					.where(eq(sourceSnapshots.id, row.currentVersionId))
+					.get()
+			: undefined;
+		return {
+			id: row.id,
+			sourceId: row.sourceId,
+			path: row.path,
+			mime: row.mime,
+			bytes: row.bytes,
+			hash: row.hash,
+			currentVersionId: row.currentVersionId,
+			content: snapshot ? this.decryptSnapshot(snapshot) : "",
+			fetchedAt: row.fetchedAt,
+		};
+	}
+
+	private decryptSnapshot(snapshot: SnapshotRow): string {
+		if (snapshot.status !== "active") {
+			return "";
+		}
+		try {
+			return this.cipher.decrypt(snapshot.cipherText);
+		} catch {
+			throw new DomainError("CONTENT_KEY_UNAVAILABLE");
+		}
+	}
 }
 
 /** Best-effort check that a local source path is readable before creation. */

@@ -321,12 +321,12 @@ function buildPackPreviews(
 		});
 		const allowedSources = summary.sources.filter((source) => source.allowed);
 		for (const source of allowedSources) {
+			const base = source.kind === "agent_memory" ? "记忆" : "知识";
 			mounts.push({
 				kind: "source",
-				label:
-					source.kind === "agent_memory"
-						? "记忆清单 · 正文未入库"
-						: "知识清单 · 正文未入库",
+				label: source.contentIngested
+					? `${base} · 内容已收录`
+					: `${base}清单 · 正文未入库`,
 				detail: `${source.name} · ${source.entryCount} 项 · ${source.scopes.join(" · ")}`,
 			});
 		}

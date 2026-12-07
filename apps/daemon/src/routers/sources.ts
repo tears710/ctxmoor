@@ -35,7 +35,7 @@ const cookieInput = z.object({
 });
 
 function service(ctx: DaemonContext): SourceService {
-	return new SourceService({ db: ctx.db });
+	return new SourceService({ db: ctx.db, cipher: ctx.contentCipher });
 }
 
 function broker(ctx: DaemonContext) {
@@ -48,8 +48,20 @@ function broker(ctx: DaemonContext) {
 	return createCredentialBroker({ db: ctx.db, store: ctx.secrets });
 }
 
+/** Deleting a source must not leave its cookie secret behind in Keychain. */
+function revokeSourceCredential(ctx: DaemonContext, sourceId: string): void {
+	const source = new SourceService({ db: ctx.db }).get(sourceId);
+	if (source.credentialId) {
+		broker(ctx).revoke(source.credentialId);
+	}
+}
+
 export const sourcesRouter = router({
-	list: domainProcedure.query(({ ctx }) => service(ctx).list()),
+	list: domainProcedure
+		.input(z.object({ includeDeleted: z.boolean().optional() }).optional())
+		.query(({ ctx, input }) =>
+			service(ctx).list(input?.includeDeleted === true),
+		),
 
 	/** Metadata-only discovery of Desktop / Documents / Downloads. */
 	discoverLocal: domainProcedure.query(() => discoverLocalTree()),
@@ -90,7 +102,7 @@ export const sourcesRouter = router({
 				.toLowerCase()
 				.replace(/[^a-z0-9._-]/g, "-");
 			const credential = broker(ctx).create({
-				provider: `cookie:${host}`.slice(0, 64),
+				provider: `cookie.${host}`.slice(0, 64),
 				secret: parsed.header,
 				scopes: input.scopes,
 				ttlSeconds: input.ttlSeconds ?? 86400,
@@ -138,4 +150,44 @@ export const sourcesRouter = router({
 	resume: domainProcedure
 		.input(sourceIdInput)
 		.mutation(({ ctx, input }) => service(ctx).setStatus(input.id, "active")),
+
+	/** Soft delete: hides the source, revokes grants, keeps ciphertext. */
+	delete: domainProcedure.input(sourceIdInput).mutation(({ ctx, input }) => {
+		revokeSourceCredential(ctx, input.id);
+		return service(ctx).delete(input.id);
+	}),
+
+	/** Physical purge after soft delete: ciphertext and rows are removed. */
+	purge: domainProcedure.input(sourceIdInput).mutation(({ ctx, input }) => {
+		const source = service(ctx).get(input.id);
+		if (source.status !== "deleted") {
+			// Purge only accepts quarantined sources; do not revoke the secret
+			// before that precondition is known to hold.
+			return service(ctx).purge(input.id);
+		}
+		revokeSourceCredential(ctx, input.id);
+		return service(ctx).purge(input.id);
+	}),
+
+	versions: domainProcedure
+		.input(
+			sourceIdInput.extend({
+				path: z.string().min(1).optional(),
+			}),
+		)
+		.query(({ ctx, input }) => service(ctx).versions(input.id, input.path)),
+
+	versionContent: domainProcedure
+		.input(z.object({ versionId: z.string().min(1) }))
+		.query(({ ctx, input }) => service(ctx).versionContent(input.versionId)),
+
+	restoreVersion: domainProcedure
+		.input(
+			sourceIdInput.extend({
+				versionId: z.string().min(1),
+			}),
+		)
+		.mutation(({ ctx, input }) =>
+			service(ctx).restoreVersion(input.id, input.versionId),
+		),
 });

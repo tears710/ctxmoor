@@ -24,6 +24,8 @@ export function openDatabase(path: string): DbHandle {
 	sqlite.exec("PRAGMA journal_mode = WAL;");
 	sqlite.exec("PRAGMA foreign_keys = ON;");
 	sqlite.exec("PRAGMA busy_timeout = 5000;");
+	// Overwrite deleted cell content so purged ciphertext is not left in pages.
+	sqlite.exec("PRAGMA secure_delete = ON;");
 	return {
 		db: createDatabase(sqlite),
 		sqlite,

@@ -30,7 +30,7 @@ Groups:
   pack create | preview | activate | revoke | get | share
   lease issue | list | revoke | assert
   twin list | get | create | pause | resume | resolve
-  source list | get | docs | add-local | add-cookie | sync | pause | resume
+  source list | get | docs | add-local | add-cookie | sync | pause | resume | delete | purge | versions | restore
   entity search | get | neighbors
   ontology rebuild | stats | terms | export
   audit query | replay
@@ -721,8 +721,37 @@ async function run(argv: string[]): Promise<void> {
 				);
 				return;
 			}
+			if (action === "delete" || action === "purge") {
+				print(
+					await client.call(`sources.${action}`, "POST", {
+						id: args.required("id"),
+					}),
+					raw,
+				);
+				return;
+			}
+			if (action === "versions") {
+				print(
+					await client.call("sources.versions", "GET", {
+						id: args.required("id"),
+						...(args.text("path") ? { path: args.text("path") } : {}),
+					}),
+					raw,
+				);
+				return;
+			}
+			if (action === "restore") {
+				print(
+					await client.call("sources.restoreVersion", "POST", {
+						id: args.required("id"),
+						versionId: args.required("version"),
+					}),
+					raw,
+				);
+				return;
+			}
 			throw new Error(
-				"source expects list | get | docs | add-local | add-cookie | sync | pause | resume",
+				"source expects list | get | docs | add-local | add-cookie | sync | pause | resume | delete | purge | versions | restore",
 			);
 		}
 

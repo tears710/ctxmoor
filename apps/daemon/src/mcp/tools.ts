@@ -19,9 +19,11 @@ import {
 	getActionRequest,
 } from "../services/action-service";
 import { listCapabilities } from "../services/capability-registry";
+import type { ContentCipher } from "../services/content-cipher";
 import { ContextError } from "../services/errors";
 import { newId } from "../services/ids";
 import { OntologyService } from "../services/ontology-service";
+import { SourceService } from "../services/source-service";
 import type { AgentPrincipal } from "./auth";
 import {
 	resolveLease,
@@ -33,6 +35,7 @@ import { McpError, toMcpError } from "./errors";
 export interface ToolRuntime {
 	db: DaemonDatabase;
 	services: Services;
+	cipher?: ContentCipher;
 	principal: AgentPrincipal;
 	now: () => number;
 }
@@ -196,6 +199,7 @@ export const GATEWAY_TOOL_NAMES = [
 	"capability.request",
 	"context.pack",
 	"context.sources",
+	"context.memory",
 	"action.request",
 	"action.status",
 	"ontology.search",
@@ -254,7 +258,7 @@ export function registerGatewayTools(
 		"context.sources",
 		{
 			description:
-				"List the memory/knowledge sources this lease authorizes, as inventory manifests (paths, counts, hashes). Bodies are never returned while content ingestion is gated. Read-only; re-checks the lease and live grants.",
+				"List the memory/knowledge sources this lease authorizes, as inventory manifests (paths, counts, hashes). Bodies are available through context.memory once ingested. Read-only; re-checks the lease and live grants.",
 			inputSchema: {
 				leaseToken: z.string().min(1),
 				kind: z.enum(["agent_memory", "agent_knowledge"]).optional(),
@@ -292,6 +296,105 @@ export function registerGatewayTools(
 					ref: `context.sources:${sources.length}`,
 					leaseId: usable.lease.id,
 					policy: { kind: kind ?? null },
+				};
+			}),
+	);
+
+	server.registerTool(
+		"context.memory",
+		{
+			description:
+				"Read decrypted document bodies from memory/knowledge sources this lease authorizes. Every call re-checks the lease and live grants; content is capped per call.",
+			inputSchema: {
+				leaseToken: z.string().min(1),
+				sourceId: z.string().min(1).optional(),
+				path: z.string().min(1).optional(),
+				query: z.string().min(1).optional(),
+				limit: z.number().int().min(1).max(20).optional(),
+				maxChars: z.number().int().min(1_000).max(60_000).optional(),
+			},
+		},
+		async ({ leaseToken, sourceId, path, query, limit, maxChars }) =>
+			runTool(runtime, "load", async (refs) => {
+				const usable = requireLease(runtime, leaseToken, refs);
+				const sources = usable.summary.sources.filter(
+					(source) => source.allowed,
+				);
+				const source = sourceId
+					? sources.find((item) => item.sourceId === sourceId)
+					: (sources.find((item) => item.contentIngested) ?? sources[0]);
+				if (!source) {
+					throw new ContextError(
+						"DENIED",
+						sourceId
+							? `source not authorized by this lease: ${sourceId}`
+							: "lease authorizes no memory/knowledge source",
+					);
+				}
+				if (!source.contentIngested) {
+					throw new ContextError(
+						"INVALID_STATE",
+						`source content is not ingested yet: ${source.sourceId}`,
+					);
+				}
+				const service = new SourceService({
+					db: runtime.db,
+					cipher: runtime.cipher,
+				});
+				let documents = service.documents(source.sourceId);
+				if (path) {
+					documents = documents.filter((doc) => doc.path === path);
+				}
+				if (query) {
+					const needle = query.toLowerCase();
+					documents = documents.filter((doc) =>
+						doc.content.toLowerCase().includes(needle),
+					);
+				}
+				let remaining = maxChars ?? 20_000;
+				let truncated = false;
+				const files: Array<{
+					path: string;
+					hash: string;
+					bytes: number;
+					versionId: string | null;
+					content: string;
+				}> = [];
+				for (const doc of documents.slice(0, limit ?? 10)) {
+					if (remaining <= 0 || doc.content.length === 0) {
+						truncated = true;
+						continue;
+					}
+					const content = doc.content.slice(0, remaining);
+					if (content.length < doc.content.length) {
+						truncated = true;
+					}
+					remaining -= content.length;
+					files.push({
+						path: doc.path,
+						hash: doc.hash,
+						bytes: doc.bytes,
+						versionId: doc.currentVersionId,
+						content,
+					});
+				}
+				return {
+					data: {
+						leaseId: usable.lease.id,
+						packId: usable.pack.id,
+						packTask: usable.pack.task,
+						sourceId: source.sourceId,
+						name: source.name,
+						kind: source.kind,
+						contentIngested: source.contentIngested,
+						total: documents.length,
+						returned: files.length,
+						truncated,
+						files,
+					},
+					ref: `context.memory:${source.sourceId}:${files.length}`,
+					leaseId: usable.lease.id,
+					policy: { sourceId: source.sourceId, path: path ?? null },
 				};
 			}),
 	);

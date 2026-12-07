@@ -19,6 +19,8 @@ const envSchema = z.object({
 	CTXMOOR_DATA_DIR: z.string().min(1).optional(),
 	CTXMOOR_KEYCHAIN_BACKEND: z.enum(["security", "file"]).optional(),
 	CTXMOOR_TEST_VAULT_DIR: z.string().min(1).optional(),
+	/** 32-byte base64 or hex content key; empty means use the data-dir key file. */
+	CTXMOOR_CONTENT_KEY: z.string().min(1).optional(),
 	CTXMOOR_DAEMON_AUTH_TIMEOUT_MS: z.coerce
 		.number()
 		.int()
@@ -45,6 +47,7 @@ export interface DaemonEnv {
 	nodeEnv: "development" | "test" | "production";
 	keychainBackend?: "security" | "file";
 	testVaultDir?: string;
+	contentKey?: string;
 	/** Explicit console token; when absent the daemon reads/creates the 0600 file. */
 	consoleToken?: string;
 	/** Per-agent MCP gateway rate limit (spec §7.1). */
@@ -67,6 +70,7 @@ export function loadEnv(
 		nodeEnv: parsed.NODE_ENV,
 		keychainBackend: parsed.CTXMOOR_KEYCHAIN_BACKEND,
 		testVaultDir: parsed.CTXMOOR_TEST_VAULT_DIR,
+		contentKey: parsed.CTXMOOR_CONTENT_KEY,
 		consoleToken: parsed.CTXMOOR_CONSOLE_TOKEN,
 		mcpRateLimitPerMinute: parsed.CTXMOOR_MCP_RATE_LIMIT_PER_MIN,
 		authTimeoutMs: parsed.CTXMOOR_DAEMON_AUTH_TIMEOUT_MS,

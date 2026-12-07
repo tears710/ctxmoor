@@ -7,12 +7,15 @@ import type { DaemonDatabase } from "../db/client";
 import { DomainError, toTRPCError } from "../errors";
 import type { ScanService } from "../scanner/service";
 import type { Services } from "../services";
+import type { ContentCipher } from "../services/content-cipher";
 
 export interface DaemonContext {
 	db: DaemonDatabase;
 	sqlite: Database;
 	/** Secret store; routers that need it fail closed when absent. */
 	secrets?: SecretStore;
+	/** Content AEAD for document bodies; defaults to the process cipher. */
+	contentCipher?: ContentCipher;
 	/** Optional prebuilt services (tests inject a deterministic clock). */
 	services?: Services;
 	/** Optional prebuilt scanner; routers build one from db when absent. */

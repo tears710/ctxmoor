@@ -23,7 +23,7 @@
 | 设计规范 | [`design-spec.md`](./design-spec.md) | 玻璃层级、色彩、字体、间距、布局、组件、动效、无障碍、实现映射 | ✅ 已完成 |
 | 设计 Token | [`tokens.css`](./tokens.css) | 与 `packages/ui/src/styles/globals.css` 对齐的变量与玻璃类 | ✅ 已完成 |
 | 本体标准对齐 | [`ontology-standards.md`](./ontology-standards.md) | OWL / SHACL / SKOS / PROV / ISO 系列调研、差距、决策、目标模型与分期 | ✅ 已增补 |
-| S24A 隐私快照设计 | [`s24a-privacy-snapshot-design.md`](./s24a-privacy-snapshot-design.md) | 加密、密钥定位符、留存策略、不可变 RawSnapshot、指针迁移与删除协调设计 | 🟡 设计完成，未实施 |
+| S24A 隐私快照设计 | [`s24a-privacy-snapshot-design.md`](./s24a-privacy-snapshot-design.md) | 加密、密钥定位符、留存策略、不可变 RawSnapshot、指针迁移与删除协调设计 | ✅ 已实施：AEAD 落库、source_snapshots 版本、delete/purge（2026-12-07） |
 | 可交互原型 | [`prototype/index.html`](./prototype/index.html) | 单文件 12 主屏原型，深色 / 浅色、移动端降级、命令面板与交互脚本 | ✅ 已完成 |
 | 视觉截图 | [`prototype/screens/`](./prototype/screens/) · [`architecture-screens/`](./architecture-screens/) | 原型 14 张截图保留；architecture-screens 为旧版架构参考，不作为 v3.0 新图验收依据 | 历史参考 |
 | 交付索引 | `README.md` | 本文件 | ✅ 已完成 |

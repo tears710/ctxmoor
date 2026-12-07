@@ -13,6 +13,7 @@ import {
 	skillPacks,
 	sourceConnections,
 	sourceDocuments,
+	sourceSnapshots,
 } from "../db/schema";
 import { DomainError } from "../errors";
 import { createId } from "../ids";
@@ -23,6 +24,7 @@ import {
 	findBusinessEntityType,
 	findBusinessRelationType,
 } from "../ontology/business-model";
+import { type ContentCipher, getDefaultCipher } from "./content-cipher";
 
 type EntityRow = typeof ontologyEntities.$inferSelect;
 type RelationRow = typeof ontologyRelations.$inferSelect;
@@ -211,12 +213,18 @@ function stringField(value: unknown): string | null {
 export class OntologyService {
 	private readonly db: DaemonDatabase;
 	private readonly now: () => number;
+	private readonly cipher: ContentCipher;
 	private pausedSourcesCache: Set<string> | null = null;
 	private documentIdsCache: Set<string> | null = null;
 
-	constructor(options: { db: DaemonDatabase; now?: () => number }) {
+	constructor(options: {
+		db: DaemonDatabase;
+		now?: () => number;
+		cipher?: ContentCipher;
+	}) {
 		this.db = options.db;
 		this.now = options.now ?? Date.now;
+		this.cipher = options.cipher ?? getDefaultCipher();
 	}
 
 	rebuild(): RebuildReport {
@@ -450,6 +458,25 @@ export class OntologyService {
 		return { ...stats, documentsScanned, errors };
 	}
 
+	private documentContent(document: DocumentRow): string {
+		if (!document.currentVersionId) {
+			return "";
+		}
+		const snapshot = this.db
+			.select()
+			.from(sourceSnapshots)
+			.where(eq(sourceSnapshots.id, document.currentVersionId))
+			.get();
+		if (!snapshot || snapshot.status !== "active") {
+			return "";
+		}
+		try {
+			return this.cipher.decrypt(snapshot.cipherText);
+		} catch {
+			return "";
+		}
+	}
+
 	private extractDocument(
 		document: DocumentRow,
 		source: SourceRow | undefined,
@@ -485,7 +512,7 @@ export class OntologyService {
 		}
 		let parsed: unknown;
 		try {
-			parsed = JSON.parse(document.content);
+			parsed = JSON.parse(this.documentContent(document));
 		} catch {
 			return;
 		}

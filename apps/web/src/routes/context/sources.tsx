@@ -292,7 +292,7 @@ function SourcesScreen() {
 				tone="cyan"
 				eyebrow="Connector Studio · 自动发现 · 声明式 Recipe"
 				title="资料来源"
-				description="只读检查本机目录和已配置的连接，为每个来源列一份可看懂的同步草案。你只勾选允许读哪些目录；文件内容不读，凭据只留代号。"
+				description="只读检查本机目录和已配置的连接，为每个来源列一份可看懂的同步草案。正文经加密后入库，可版本回滚和彻底删除；凭据只留代号。"
 				actions={
 					<>
 						<Button
@@ -339,7 +339,7 @@ function SourcesScreen() {
 			<Panel
 				kicker="Auto discovery"
 				title="来源扫描结果"
-				description={`最近扫描 ${shortTime(discovery.scannedAt)} · 3 个常用目录 · ${formatNumber(discovery.documents)} 个可接入文件 · 只解析结构与元数据，不抓正文。`}
+				description={`最近扫描 ${shortTime(discovery.scannedAt)} · 3 个常用目录 · ${formatNumber(discovery.documents)} 个可接入文件 · 扫描只看结构；收录后正文加密入库。`}
 				badge={<StatusPill tone="healthy">只读扫描</StatusPill>}
 			>
 				<ScanStrip
@@ -491,7 +491,9 @@ function SourcesScreen() {
 										{candidate.kind === "cookie"
 											? "Cookie · 代号"
 											: candidate.kind === "manifest"
-												? "清单 · 正文未入库"
+												? candidate.source?.configSummary.contentIngested
+													? "清单 · 内容已收录"
+													: "清单 · 待收录"
 												: "本地 · hash"}
 									</ScopeChip>
 									<ScopeChip muted>

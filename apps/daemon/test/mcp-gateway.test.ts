@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { eq } from "drizzle-orm";
@@ -137,6 +140,7 @@ describe("MCP gateway tools", () => {
 				"capability.search",
 				"context.pack",
 				"context.sources",
+				"context.memory",
 				"ontology.get",
 				"ontology.neighbors",
 				"ontology.search",
@@ -568,5 +572,66 @@ describe("manifest sources through the gateway", () => {
 			kind: "agent_knowledge",
 		});
 		expect(denied.body.total).toBe(0);
+	});
+
+	test("context.memory returns decrypted bodies for an ingested authorized source", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "ctxmoor-mcp-memory-"));
+		try {
+			const file = join(dir, "MEMORY.md");
+			writeFileSync(file, "# Memory\n\nprefers concise answers");
+			const fx = createFixture();
+			const client = await connect(fx, fx.qoderKey);
+			const sources = new SourceService({ db: fx.h.db });
+			const manifest = sources.createManifest({
+				kind: "agent_memory",
+				name: "qoder:user-memory",
+				config: {
+					root: dir,
+					scope: "user",
+					client: "qoder",
+					entryCount: 1,
+					totalBytes: 34,
+					entries: [{ path: file, bytes: 34, hash: "a".repeat(64) }],
+					contentIngested: false,
+				},
+				scopes: ["memory:read"],
+			});
+			sources.setStatus(manifest.id, "active");
+			const grant = upsertGrant(fx.h.db, {
+				agentId: QODER,
+				capabilityType: "source",
+				capabilityId: manifest.id,
+				mode: "readonly",
+				scopes: ["memory:read"],
+			});
+			const pack = fx.h.services.compiler.create({
+				task: "memory-read",
+				scopes: ["memory:read"],
+				grantIds: [grant.id],
+				sourceRefs: [manifest.id],
+			});
+			fx.h.services.compiler.preview(pack.id);
+			fx.h.services.compiler.activate(pack.id);
+			await sources.sync(manifest.id);
+
+			const lease = await issueLease(client, pack.id);
+			const { isError, body } = await call(client, "context.memory", {
+				leaseToken: lease.leaseToken,
+			});
+			expect(isError).toBe(false);
+			expect(body.contentIngested).toBe(true);
+			expect(body.total).toBe(1);
+			const files = body.files as Array<Record<string, unknown>>;
+			expect(files[0]?.content).toContain("prefers concise answers");
+			expect(files[0]?.path).toBe(realpathSync(file));
+
+			const empty = await call(client, "context.memory", {
+				leaseToken: lease.leaseToken,
+				query: "not-in-any-document",
+			});
+			expect(empty.body.total).toBe(0);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });

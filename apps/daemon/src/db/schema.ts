@@ -285,7 +285,8 @@ export const auditEvents = sqliteTable(
 /* ---------------------------------------------------------------------------
  * v2: source ingestion, ontology and digital twins.
  *
- * Documents store extracted text only; cookie values live in the credential
+ * Document bodies are AEAD ciphertext in `source_snapshots`; `source_documents`
+ * only points at the current version. Cookie values live in the credential
  * broker (Keychain) and never touch these tables.
  * ------------------------------------------------------------------------- */
 
@@ -294,7 +295,8 @@ export type SourceKind =
 	| "cookie_http"
 	| "agent_memory"
 	| "agent_knowledge";
-export type SourceStatus = "active" | "paused" | "error";
+export type SourceStatus = "active" | "paused" | "error" | "deleted";
+export type SnapshotStatus = "active" | "pending_delete";
 export type TwinStatus = "active" | "paused";
 export type OntologyTermKind = "entity" | "relation";
 
@@ -313,6 +315,7 @@ export const sourceConnections = sqliteTable(
 		status: text("status").$type<SourceStatus>().notNull(),
 		lastSyncedAt: integer("last_synced_at"),
 		lastError: text("last_error"),
+		deletedAt: integer("deleted_at"),
 		...timestamps,
 	},
 	(table) => [
@@ -332,7 +335,8 @@ export const sourceDocuments = sqliteTable(
 		mime: text("mime"),
 		bytes: integer("bytes").notNull(),
 		hash: text("hash").notNull(),
-		content: text("content").notNull(),
+		/** Current version pointer; ciphertext lives in `source_snapshots`. */
+		currentVersionId: text("current_version_id"),
 		fetchedAt: integer("fetched_at").notNull(),
 		...timestamps,
 	},
@@ -342,6 +346,42 @@ export const sourceDocuments = sqliteTable(
 			table.path,
 		),
 		index("source_documents_source_id_idx").on(table.sourceId),
+	],
+);
+
+/**
+ * Append-only encrypted content versions. Rows are never UPDATEd in place for
+ * bodies/hashes; deletion moves status to `pending_delete`, and only purge
+ * removes rows. `document_id` is nulled when the live document disappears but
+ * the version is still retained.
+ */
+export const sourceSnapshots = sqliteTable(
+	"source_snapshots",
+	{
+		id: text("id").primaryKey(),
+		sourceId: text("source_id")
+			.notNull()
+			.references(() => sourceConnections.id),
+		documentId: text("document_id").references(() => sourceDocuments.id),
+		path: text("path").notNull(),
+		version: integer("version").notNull(),
+		contentHash: text("content_hash").notNull(),
+		keyLocator: text("key_locator").notNull(),
+		keyVersion: integer("key_version").notNull(),
+		cipherText: text("cipher_text").notNull(),
+		bytes: integer("bytes").notNull(),
+		mime: text("mime"),
+		status: text("status").$type<SnapshotStatus>().notNull(),
+		createdAt: integer("created_at").notNull(),
+		updatedAt: integer("updated_at").notNull(),
+	},
+	(table) => [
+		uniqueIndex("source_snapshots_source_path_version_idx").on(
+			table.sourceId,
+			table.path,
+			table.version,
+		),
+		index("source_snapshots_source_id_idx").on(table.sourceId),
 	],
 );
 
@@ -461,8 +501,14 @@ export const personalMcpTokens = sqliteTable(
 	],
 );
 
-/** IM 渠道：公开配置进 config_json，AppSecret 等只存 Keychain 句柄。 */
+/**
+ * IM 渠道：本地桥接（DWS CLI / 飞书 CLI / 微信 Linux 容器）零凭据，
+ * 官方开放平台渠道的 AppSecret 等只存 Keychain 句柄。
+ */
 export type ImChannelProvider =
+	| "dingtalk_dws"
+	| "feishu_cli"
+	| "wechat_linux"
 	| "wechat_official"
 	| "wechat_work"
 	| "dingtalk"

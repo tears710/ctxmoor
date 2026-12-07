@@ -7,7 +7,12 @@ import { createApp } from "../src/app";
 import { OwnerAuthService } from "../src/auth/owner";
 import { type DbHandle, openDatabase } from "../src/db/client";
 import { migrateDatabase } from "../src/db/migrate";
-import { scanRuns, sourceConnections, sourceDocuments } from "../src/db/schema";
+import {
+	scanRuns,
+	sourceConnections,
+	sourceDocuments,
+	sourceSnapshots,
+} from "../src/db/schema";
 import { appRouter } from "../src/routers";
 import { qoderAdapter } from "../src/scanner/adapters/qoder";
 import {
@@ -237,7 +242,7 @@ describe("memory and knowledge import", () => {
 		rmSync(dir, { recursive: true, force: true });
 	});
 
-	test("selected manifests become paused sources without document bodies", async () => {
+	test("selected manifests become paused sources and ingest encrypted bodies on resume", async () => {
 		const started = service.start();
 		await waitForFinish(service, started.id);
 		const view = service.result(started.id);
@@ -275,9 +280,34 @@ describe("memory and knowledge import", () => {
 		).toBe(true);
 		const first = rows[0];
 		if (!first) throw new Error("manifest source missing");
-		await expect(sources.sync(first.id)).rejects.toThrow(
-			"CONTENT_INGESTION_GATED",
+		await expect(sources.sync(first.id)).rejects.toThrow("SOURCE_SYNC_FAILED");
+
+		sources.setStatus(first.id, "active");
+		const report = await sources.sync(first.id);
+		expect(report.documents).toBeGreaterThan(0);
+		expect(report.versions).toBe(report.documents);
+		const listedDto = sources.list().find((dto) => dto.id === first.id);
+		expect(listedDto?.configSummary.contentIngested).toBe(true);
+
+		const documents = sources.documents(first.id);
+		expect(documents.length).toBe(report.documents);
+		expect(documents.every((doc) => doc.content.length > 0)).toBe(true);
+		expect(
+			documents.some((doc) => doc.content.includes("prefers concise answers")),
+		).toBe(true);
+
+		const snapshots = handle.db.select().from(sourceSnapshots).all();
+		expect(snapshots.length).toBe(report.versions);
+		expect(snapshots.every((row) => row.cipherText.startsWith("v1."))).toBe(
+			true,
 		);
+		expect(
+			snapshots.every(
+				(row) =>
+					!row.cipherText.includes("prefers concise answers") &&
+					!row.cipherText.includes("User memory"),
+			),
+		).toBe(true);
 
 		const again = await caller.scan.import({
 			id: started.id,
