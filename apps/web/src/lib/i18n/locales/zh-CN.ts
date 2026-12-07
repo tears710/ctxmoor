@@ -36,6 +36,7 @@ export const zhCN = {
 			cookieBridge: "网页登录态",
 			skills: "技能与工具",
 			memoryKnowledge: "记忆与知识",
+			knowledgeBases: "知识库",
 			sources: "资料来源",
 			packs: "任务包",
 			rawData: "原始文件",

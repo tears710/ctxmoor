@@ -31,6 +31,7 @@ export const en: Dictionary = {
 			cookieBridge: "Web sessions",
 			skills: "Skills & tools",
 			memoryKnowledge: "Memory & knowledge",
+			knowledgeBases: "Knowledge bases",
 			sources: "Sources",
 			packs: "Task packs",
 			rawData: "Raw files",

@@ -146,6 +146,11 @@ const SPACES = [
 				labelKey: "console.items.memoryKnowledge",
 				icon: Brain,
 			},
+			{
+				to: "/context/knowledge-bases",
+				labelKey: "console.items.knowledgeBases",
+				icon: BookOpen,
+			},
 		],
 	},
 	{
