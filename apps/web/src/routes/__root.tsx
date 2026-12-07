@@ -16,6 +16,7 @@ import Header from "@/components/header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { identifyAnalyticsUser } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
+import { useI18n } from "@/lib/i18n";
 import type { trpc } from "@/utils/trpc";
 
 import "../index.css";
@@ -52,6 +53,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 function RootComponent() {
 	const session = authClient.useSession();
 	const user = session.data?.user;
+	const { t } = useI18n();
 	const pathname = useRouterState({
 		select: (state) => state.location.pathname,
 	});
@@ -62,6 +64,13 @@ function RootComponent() {
 		if (session.isPending) return;
 		identifyAnalyticsUser(user);
 	}, [session.isPending, user]);
+
+	useEffect(() => {
+		document.title = t("app.title");
+		document
+			.querySelector('meta[name="description"]')
+			?.setAttribute("content", t("app.description"));
+	}, [t]);
 
 	useEffect(() => {
 		if (typeof history !== "undefined") {

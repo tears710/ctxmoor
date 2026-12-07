@@ -23,7 +23,7 @@ describe("sqlite schema and migration", () => {
 		rmSync(dir, { recursive: true, force: true });
 	});
 
-	test("creates the 12 M1 tables plus the v2 source/ontology/twin/im and personal token tables", () => {
+	test("creates the 12 M1 tables plus v2 source/ontology/twin/im, memory pack and personal token tables", () => {
 		const rows = handle.sqlite
 			.query(
 				"select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like '\\_\\_drizzle%' escape '\\' order by name",
@@ -39,6 +39,10 @@ describe("sqlite schema and migration", () => {
 			"credential_bindings",
 			"im_channels",
 			"mcp_servers",
+			"memory_claim_evidence",
+			"memory_claims",
+			"memory_pack_versions",
+			"memory_packs",
 			"ontology_entities",
 			"ontology_relations",
 			"ontology_terms",

@@ -10,6 +10,9 @@ import { parseObject, parseStringArray } from "../db/json";
 import {
 	agentGrants,
 	contextPacks,
+	memoryClaimEvidence,
+	memoryClaims,
+	memoryPackVersions,
 	ontologyEntities,
 	ontologyRelations,
 	sourceConnections,
@@ -89,7 +92,12 @@ export interface ManifestConfig {
 
 export interface SourceDto {
 	id: string;
-	kind: "local_file" | "cookie_http" | "agent_memory" | "agent_knowledge";
+	kind:
+		| "local_file"
+		| "cookie_http"
+		| "agent_memory"
+		| "agent_knowledge"
+		| "derived";
 	name: string;
 	scopes: Scope[];
 	status: "active" | "paused" | "error" | "deleted";
@@ -128,6 +136,20 @@ export interface SourceVersionDto {
 	status: "active" | "pending_delete";
 	createdAt: number;
 	isCurrent: boolean;
+}
+
+export interface GeneratedDocument {
+	path: string;
+	mime: string | null;
+	content: string;
+}
+
+export interface MaterializeReport {
+	sourceId: string;
+	created: boolean;
+	documents: number;
+	removed: number;
+	versions: number;
 }
 
 export interface SyncReport {
@@ -350,7 +372,11 @@ export class SourceService {
 		if (input.scopes.length === 0) {
 			throw new DomainError("INVALID_INPUT");
 		}
-		if (input.kind === "agent_memory" || input.kind === "agent_knowledge") {
+		if (
+			input.kind === "agent_memory" ||
+			input.kind === "agent_knowledge" ||
+			input.kind === "derived"
+		) {
 			throw new DomainError("INVALID_INPUT");
 		}
 		if (input.kind === "local_file") {
@@ -413,6 +439,10 @@ export class SourceService {
 			.where(eq(sourceConnections.name, input.name))
 			.get();
 		if (existing) {
+			if (existing.kind === "derived") {
+				// A scan must never overwrite a materialized pack version.
+				return this.toDto(existing);
+			}
 			const previous = parseObject(existing.configJson);
 			const mergedJson = JSON.stringify({
 				...input.config,
@@ -634,6 +664,10 @@ export class SourceService {
 		if (source.status === "deleted") {
 			throw new DomainError("SOURCE_NOT_FOUND");
 		}
+		if (source.kind === "derived") {
+			// Published pack versions are immutable; rollback republishes a copy.
+			throw new DomainError("INVALID_INPUT");
+		}
 		const snapshot = this.db
 			.select()
 			.from(sourceSnapshots)
@@ -687,6 +721,10 @@ export class SourceService {
 		const source = this.get(sourceId);
 		if (source.status === "deleted") {
 			throw new DomainError("SOURCE_NOT_FOUND");
+		}
+		if (source.kind === "derived") {
+			// Derived sources are written only by the memory-pack materializer.
+			throw new DomainError("INVALID_INPUT");
 		}
 		if (source.status === "paused") {
 			throw new DomainError("SOURCE_SYNC_FAILED");
@@ -904,6 +942,185 @@ export class SourceService {
 		return { sourceId, documents: stored, removed, versions, errors };
 	}
 
+	/**
+	 * Writes generated documents into a `derived` source. This is the only write
+	 * path for derived content: it reuses the encrypted snapshot/version logic
+	 * and is idempotent for identical bodies, so republishing the same frozen
+	 * pack content does not create a new version.
+	 */
+	materializeGenerated(input: {
+		name: string;
+		scopes: Scope[];
+		config: Record<string, unknown>;
+		docs: GeneratedDocument[];
+	}): MaterializeReport {
+		if (input.scopes.length === 0 || input.docs.length === 0) {
+			throw new DomainError("INVALID_INPUT");
+		}
+		const name = input.name.trim().slice(0, 120);
+		if (!name) {
+			throw new DomainError("INVALID_INPUT");
+		}
+		const at = this.now();
+		const byPath = new Map<string, CollectedDocument>();
+		for (const doc of input.docs) {
+			const content = truncate(doc.content);
+			byPath.set(doc.path, {
+				path: doc.path,
+				mime: doc.mime,
+				bytes: Buffer.byteLength(content, "utf8"),
+				hash: sha256(content),
+				content,
+				fetchedAt: at,
+			});
+		}
+		const docs = [...byPath.values()];
+		const configJson = JSON.stringify({
+			...input.config,
+			entryCount: docs.length,
+			totalBytes: docs.reduce((sum, doc) => sum + doc.bytes, 0),
+			totalChars: docs.reduce((sum, doc) => sum + doc.content.length, 0),
+			contentIngested: true,
+			materializedAt: at,
+		});
+
+		let source = this.db
+			.select()
+			.from(sourceConnections)
+			.where(eq(sourceConnections.name, name))
+			.get();
+		if (source && (source.kind !== "derived" || source.status === "deleted")) {
+			throw new DomainError("INVALID_INPUT");
+		}
+		const created = !source;
+		if (!source) {
+			source = {
+				id: createId("src"),
+				kind: "derived",
+				name,
+				configJson,
+				credentialId: null,
+				scopesJson: JSON.stringify(input.scopes),
+				status: "active",
+				lastSyncedAt: at,
+				lastError: null,
+				deletedAt: null,
+				createdAt: at,
+				updatedAt: at,
+			};
+			this.db.insert(sourceConnections).values(source).run();
+		}
+		const sourceId = source.id;
+
+		let documents = 0;
+		let removed = 0;
+		let versions = 0;
+		this.db.transaction((tx) => {
+			const live = tx
+				.select()
+				.from(sourceConnections)
+				.where(eq(sourceConnections.id, sourceId))
+				.get();
+			if (live?.kind !== "derived" || live.status === "deleted") {
+				throw new DomainError("INVALID_INPUT");
+			}
+			const seen: string[] = [];
+			for (const doc of docs) {
+				seen.push(doc.path);
+				documents += 1;
+				const existing = tx
+					.select()
+					.from(sourceDocuments)
+					.where(
+						and(
+							eq(sourceDocuments.sourceId, sourceId),
+							eq(sourceDocuments.path, doc.path),
+						),
+					)
+					.get();
+				if (!existing) {
+					const documentId = createId("doc");
+					tx.insert(sourceDocuments)
+						.values({
+							id: documentId,
+							sourceId,
+							path: doc.path,
+							mime: doc.mime,
+							bytes: doc.bytes,
+							hash: doc.hash,
+							currentVersionId: null,
+							fetchedAt: at,
+							createdAt: at,
+							updatedAt: at,
+						})
+						.run();
+					const snapshot = this.insertSnapshot(tx, {
+						sourceId,
+						documentId,
+						doc,
+						version: 1,
+						at,
+					});
+					tx.update(sourceDocuments)
+						.set({ currentVersionId: snapshot.id })
+						.where(eq(sourceDocuments.id, documentId))
+						.run();
+					versions += 1;
+					continue;
+				}
+				if (existing.hash !== doc.hash) {
+					const snapshot = this.insertSnapshot(tx, {
+						sourceId,
+						documentId: existing.id,
+						doc,
+						version: this.nextVersion(tx, sourceId, doc.path),
+						at,
+					});
+					tx.update(sourceDocuments)
+						.set({
+							mime: doc.mime,
+							bytes: doc.bytes,
+							hash: doc.hash,
+							currentVersionId: snapshot.id,
+							fetchedAt: at,
+							updatedAt: at,
+						})
+						.where(eq(sourceDocuments.id, existing.id))
+						.run();
+					versions += 1;
+				}
+			}
+
+			const stale = tx
+				.select()
+				.from(sourceDocuments)
+				.where(eq(sourceDocuments.sourceId, sourceId))
+				.all()
+				.filter((row) => !seen.includes(row.path));
+			for (const row of stale) {
+				this.clearDerived(tx, row.id);
+				tx.update(sourceSnapshots)
+					.set({ documentId: null, status: "pending_delete", updatedAt: at })
+					.where(eq(sourceSnapshots.documentId, row.id))
+					.run();
+				tx.delete(sourceDocuments).where(eq(sourceDocuments.id, row.id)).run();
+				removed += 1;
+			}
+
+			tx.update(sourceConnections)
+				.set({
+					configJson,
+					status: "active",
+					lastSyncedAt: at,
+					lastError: null,
+					updatedAt: at,
+				})
+				.where(eq(sourceConnections.id, sourceId))
+				.run();
+		});
+		return { sourceId, created, documents, removed, versions };
+	}
+
 	private markSyncError(sourceId: string, message: string): void {
 		const live = this.db
 			.select()
@@ -973,6 +1190,7 @@ export class SourceService {
 		let documents = 0;
 		let versions = 0;
 		let detachedPacks = 0;
+		const at = this.now();
 		this.db.transaction((tx) => {
 			const docs = tx
 				.select()
@@ -983,6 +1201,35 @@ export class SourceService {
 				this.clearDerived(tx, doc.id);
 			}
 			this.clearSourceOntology(tx, sourceId);
+
+			// Evidence rows and version pointers would block the FK deletes below.
+			const evidence = tx
+				.select()
+				.from(memoryClaimEvidence)
+				.where(eq(memoryClaimEvidence.sourceId, sourceId))
+				.all();
+			const affectedClaims = [...new Set(evidence.map((row) => row.claimId))];
+			tx.delete(memoryClaimEvidence)
+				.where(eq(memoryClaimEvidence.sourceId, sourceId))
+				.run();
+			for (const claimId of affectedClaims) {
+				const remaining = tx
+					.select()
+					.from(memoryClaimEvidence)
+					.where(eq(memoryClaimEvidence.claimId, claimId))
+					.all();
+				if (remaining.length === 0) {
+					tx.update(memoryClaims)
+						.set({ status: "stale", updatedAt: at })
+						.where(eq(memoryClaims.id, claimId))
+						.run();
+				}
+			}
+			tx.update(memoryPackVersions)
+				.set({ derivedSourceId: null, updatedAt: at })
+				.where(eq(memoryPackVersions.derivedSourceId, sourceId))
+				.run();
+
 			versions = tx
 				.select()
 				.from(sourceSnapshots)

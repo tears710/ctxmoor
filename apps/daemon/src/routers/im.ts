@@ -6,7 +6,11 @@ import { parseObject } from "../db/json";
 import type { ImChannelProvider } from "../db/schema";
 import { createId } from "../ids";
 import { detectImClients } from "../services/im-discovery";
-import { ImService, probeImProvider } from "../services/im-service";
+import {
+	ImService,
+	isBridgeProvider,
+	probeImChannel,
+} from "../services/im-service";
 import { type DaemonContext, domainProcedure, router } from "../trpc/init";
 
 const idInput = z.object({ id: z.string().min(1) });
@@ -40,6 +44,24 @@ const feishuSecrets = z.object({
 });
 
 const upsertInput = z.discriminatedUnion("provider", [
+	z.object({
+		...common,
+		provider: z.literal("dingtalk_dws"),
+		config: z.object({ cliPath: z.string().min(1).max(512).optional() }),
+		secrets: z.undefined().optional(),
+	}),
+	z.object({
+		...common,
+		provider: z.literal("feishu_cli"),
+		config: z.object({ command: z.string().min(1).max(512).optional() }),
+		secrets: z.undefined().optional(),
+	}),
+	z.object({
+		...common,
+		provider: z.literal("wechat_linux"),
+		config: z.object({ container: z.string().min(1).max(256) }),
+		secrets: z.undefined().optional(),
+	}),
 	z.object({
 		...common,
 		provider: z.literal("wechat_official"),
@@ -105,7 +127,7 @@ function compactSecrets(
 export const imRouter = router({
 	list: domainProcedure.query(({ ctx }) => service(ctx).list()),
 
-	/** Metadata-only scan of installed IM clients under /Applications. */
+	/** Metadata-only scan of installed IM clients and local bridges. */
 	detect: domainProcedure.query(() => detectImClients()),
 
 	upsert: domainProcedure.input(upsertInput).mutation(({ ctx, input }) => {
@@ -118,30 +140,39 @@ export const imRouter = router({
 		const store = secrets ? broker(ctx) : null;
 
 		if (!input.id) {
-			if (!store || !secrets) {
+			if (!isBridgeProvider(input.provider) && (!store || !secrets)) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message: "MISSING_SECRETS",
 				});
 			}
-			const credential = store.create({
-				provider: `im.${input.provider}`,
-				secret: JSON.stringify(secrets),
-				scopes: [imScope(input.provider)],
-				ttlSeconds: 365 * 24 * 3600,
-			});
-			try {
-				return channels.create({
-					id: createId("im"),
-					provider: input.provider,
-					name: input.name.trim(),
-					config: input.config,
-					credentialId: credential.id,
+			if (secrets && store) {
+				const credential = store.create({
+					provider: `im.${input.provider}`,
+					secret: JSON.stringify(secrets),
+					scopes: [imScope(input.provider)],
+					ttlSeconds: 365 * 24 * 3600,
 				});
-			} catch (cause) {
-				store.revoke(credential.id);
-				throw cause;
+				try {
+					return channels.create({
+						id: createId("im"),
+						provider: input.provider,
+						name: input.name.trim(),
+						config: input.config,
+						credentialId: credential.id,
+					});
+				} catch (cause) {
+					store.revoke(credential.id);
+					throw cause;
+				}
 			}
+			return channels.create({
+				id: createId("im"),
+				provider: input.provider,
+				name: input.name.trim(),
+				config: input.config,
+				credentialId: null,
+			});
 		}
 
 		const existing = channels.get(input.id);
@@ -186,23 +217,27 @@ export const imRouter = router({
 	test: domainProcedure.input(idInput).mutation(async ({ ctx, input }) => {
 		const channels = service(ctx);
 		const channel = channels.get(input.id);
-		if (!channel.credentialId) {
-			throw new TRPCError({
-				code: "PRECONDITION_FAILED",
-				message: "CREDENTIAL_MISSING",
-			});
+		const secrets: Record<string, unknown> = {};
+		if (!isBridgeProvider(channel.provider)) {
+			if (!channel.credentialId) {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message: "CREDENTIAL_MISSING",
+				});
+			}
+			const raw = broker(ctx).getSecret(channel.credentialId);
+			if (!raw) {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message: "CREDENTIAL_REVOKED",
+				});
+			}
+			Object.assign(secrets, parseObject(raw));
 		}
-		const raw = broker(ctx).getSecret(channel.credentialId);
-		if (!raw) {
-			throw new TRPCError({
-				code: "PRECONDITION_FAILED",
-				message: "CREDENTIAL_REVOKED",
-			});
-		}
-		const result = await probeImProvider(
+		const result = await probeImChannel(
 			channel.provider,
 			channel.config,
-			parseObject(raw),
+			secrets,
 		);
 		const updated = channels.recordTest(input.id, result);
 		return {

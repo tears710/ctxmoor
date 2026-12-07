@@ -4,6 +4,7 @@ import ReactDOM from "react-dom/client";
 
 import Loader from "./components/loader";
 import { initAnalytics } from "./lib/analytics";
+import { I18nProvider } from "./lib/i18n";
 import { routeTree } from "./routeTree.gen";
 import { queryClient, trpc } from "./utils/trpc";
 
@@ -17,7 +18,9 @@ const router = createRouter({
 	context: { trpc, queryClient },
 	Wrap: function WrapComponent({ children }: { children: React.ReactNode }) {
 		return (
-			<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+			<QueryClientProvider client={queryClient}>
+				<I18nProvider>{children}</I18nProvider>
+			</QueryClientProvider>
 		);
 	},
 });

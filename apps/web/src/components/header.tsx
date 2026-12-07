@@ -1,15 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import { Network } from "lucide-react";
-
+import { useT } from "@/lib/i18n";
+import { LanguageToggle } from "./language-toggle";
 import { ModeToggle } from "./mode-toggle";
 import UserMenu from "./user-menu";
 
 export default function Header() {
+	const t = useT();
 	const links = [
-		{ to: "/", label: "首页" },
-		{ to: "/context", label: "控制台" },
-		{ to: "/context/ontology", label: "本体" },
-		{ to: "/context/audit", label: "审计" },
+		{ to: "/", label: t("nav.home") },
+		{ to: "/context", label: t("nav.console") },
+		{ to: "/context/ontology", label: t("nav.ontology") },
+		{ to: "/context/audit", label: t("nav.audit") },
 	] as const;
 
 	return (
@@ -26,6 +28,7 @@ export default function Header() {
 					</Link>
 
 					<div className="flex items-center gap-2 sm:hidden">
+						<LanguageToggle />
 						<ModeToggle />
 						<UserMenu />
 					</div>
@@ -45,6 +48,7 @@ export default function Header() {
 				</nav>
 
 				<div className="hidden items-center gap-2 sm:ml-auto sm:flex">
+					<LanguageToggle />
 					<ModeToggle />
 					<UserMenu />
 				</div>

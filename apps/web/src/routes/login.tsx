@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import SignInForm from "@/components/sign-in-form";
 import SignUpForm from "@/components/sign-up-form";
 import { authClient } from "@/lib/auth-client";
+import { useT } from "@/lib/i18n";
 import { safeNext } from "@/utils/safe-next";
 
 export const Route = createFileRoute("/login")({
@@ -15,6 +16,7 @@ export const Route = createFileRoute("/login")({
 });
 
 function RouteComponent() {
+	const t = useT();
 	const [showSignIn, setShowSignIn] = useState(true);
 	const { next } = Route.useSearch();
 	const {
@@ -36,14 +38,14 @@ function RouteComponent() {
 						<Network className="size-5" />
 					</div>
 					<p className="font-heading text-sm font-medium tracking-tight">
-						ctx<span className="text-muted-foreground">moor</span> 控制台
+						ctx<span className="text-muted-foreground">moor</span>{" "}
+						{t("login.consoleSuffix")}
 					</p>
 				</div>
 
 				{!isPending && sessionError ? (
 					<p className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12px] text-amber-700 dark:text-amber-300">
-						身份服务不可达：请确认本机可以访问
-						auth.example.com（办公网络可能拦截该域名）。
+						{t("login.authUnreachable", { host: "auth.example.com" })}
 					</p>
 				) : null}
 
@@ -57,7 +59,7 @@ function RouteComponent() {
 				)}
 
 				<p className="text-muted-foreground/80 mt-6 text-center text-[11px]">
-					身份认证由 Better Auth 提供 · 登录后才能访问本机 daemon 控制台
+					{t("login.footerNote")}
 				</p>
 			</div>
 		</div>

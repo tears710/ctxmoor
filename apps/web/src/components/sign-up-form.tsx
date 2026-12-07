@@ -5,13 +5,24 @@ import { useForm } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
 import { UserPlus } from "lucide-react";
 import { toast } from "sonner";
-import z from "zod";
 
 import { captureAnalyticsEvent, identifyAnalyticsUser } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
+import { useT } from "@/lib/i18n";
 
 import Loader from "./loader";
 import SocialAuthButtons from "./social-auth-buttons";
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validationMessage(error: unknown): string | undefined {
+	if (typeof error === "string") return error;
+	if (error && typeof error === "object" && "message" in error) {
+		const message = (error as { message?: unknown }).message;
+		return typeof message === "string" ? message : undefined;
+	}
+	return undefined;
+}
 
 export default function SignUpForm({
 	onSwitchToSignIn,
@@ -23,6 +34,7 @@ export default function SignUpForm({
 	const navigate = useNavigate({
 		from: "/",
 	});
+	const t = useT();
 	const { isPending } = authClient.useSession();
 
 	const form = useForm({
@@ -45,20 +57,13 @@ export default function SignUpForm({
 						navigate({
 							to: "/dashboard",
 						});
-						toast.success("Sign up successful");
+						toast.success(t("auth.signUp.successToast"));
 					},
 					onError: (error) => {
 						toast.error(error.error.message || error.error.statusText);
 					},
 				},
 			);
-		},
-		validators: {
-			onSubmit: z.object({
-				name: z.string().min(2, "Name must be at least 2 characters"),
-				email: z.email("Invalid email address"),
-				password: z.string().min(8, "Password must be at least 8 characters"),
-			}),
 		},
 	});
 
@@ -73,10 +78,10 @@ export default function SignUpForm({
 					<UserPlus className="size-5" />
 				</div>
 				<h1 className="font-heading text-2xl font-semibold tracking-tight">
-					Create your account
+					{t("auth.signUp.title")}
 				</h1>
 				<p className="text-muted-foreground text-xs">
-					One workspace for auth, billing and AI.
+					{t("auth.signUp.subtitle")}
 				</p>
 			</div>
 
@@ -91,10 +96,18 @@ export default function SignUpForm({
 				className="mt-5 space-y-4"
 			>
 				<div>
-					<form.Field name="name">
+					<form.Field
+						name="name"
+						validators={{
+							onSubmit: ({ value }) =>
+								value.trim().length < 2
+									? t("auth.signUp.errors.nameMin")
+									: undefined,
+						}}
+					>
 						{(field) => (
 							<div className="space-y-2">
-								<Label htmlFor={field.name}>Name</Label>
+								<Label htmlFor={field.name}>{t("auth.signUp.name")}</Label>
 								<Input
 									id={field.name}
 									name={field.name}
@@ -102,24 +115,33 @@ export default function SignUpForm({
 									onBlur={field.handleBlur}
 									onChange={(e) => field.handleChange(e.target.value)}
 								/>
-								{field.state.meta.errors.map((error) => (
-									<p
-										key={error?.message}
-										className="text-destructive text-[11px]"
-									>
-										{error?.message}
-									</p>
-								))}
+								{field.state.meta.errors.map((error) => {
+									const message = validationMessage(error);
+									if (!message) return null;
+									return (
+										<p key={message} className="text-destructive text-[11px]">
+											{message}
+										</p>
+									);
+								})}
 							</div>
 						)}
 					</form.Field>
 				</div>
 
 				<div>
-					<form.Field name="email">
+					<form.Field
+						name="email"
+						validators={{
+							onSubmit: ({ value }) =>
+								EMAIL_PATTERN.test(value)
+									? undefined
+									: t("auth.signUp.errors.emailInvalid"),
+						}}
+					>
 						{(field) => (
 							<div className="space-y-2">
-								<Label htmlFor={field.name}>Email</Label>
+								<Label htmlFor={field.name}>{t("auth.signUp.email")}</Label>
 								<Input
 									id={field.name}
 									name={field.name}
@@ -128,24 +150,33 @@ export default function SignUpForm({
 									onBlur={field.handleBlur}
 									onChange={(e) => field.handleChange(e.target.value)}
 								/>
-								{field.state.meta.errors.map((error) => (
-									<p
-										key={error?.message}
-										className="text-destructive text-[11px]"
-									>
-										{error?.message}
-									</p>
-								))}
+								{field.state.meta.errors.map((error) => {
+									const message = validationMessage(error);
+									if (!message) return null;
+									return (
+										<p key={message} className="text-destructive text-[11px]">
+											{message}
+										</p>
+									);
+								})}
 							</div>
 						)}
 					</form.Field>
 				</div>
 
 				<div>
-					<form.Field name="password">
+					<form.Field
+						name="password"
+						validators={{
+							onSubmit: ({ value }) =>
+								value.length < 8
+									? t("auth.signUp.errors.passwordMin")
+									: undefined,
+						}}
+					>
 						{(field) => (
 							<div className="space-y-2">
-								<Label htmlFor={field.name}>Password</Label>
+								<Label htmlFor={field.name}>{t("auth.signUp.password")}</Label>
 								<Input
 									id={field.name}
 									name={field.name}
@@ -154,14 +185,15 @@ export default function SignUpForm({
 									onBlur={field.handleBlur}
 									onChange={(e) => field.handleChange(e.target.value)}
 								/>
-								{field.state.meta.errors.map((error) => (
-									<p
-										key={error?.message}
-										className="text-destructive text-[11px]"
-									>
-										{error?.message}
-									</p>
-								))}
+								{field.state.meta.errors.map((error) => {
+									const message = validationMessage(error);
+									if (!message) return null;
+									return (
+										<p key={message} className="text-destructive text-[11px]">
+											{message}
+										</p>
+									);
+								})}
 							</div>
 						)}
 					</form.Field>
@@ -179,7 +211,9 @@ export default function SignUpForm({
 							className="w-full"
 							disabled={!canSubmit || isSubmitting}
 						>
-							{isSubmitting ? "Submitting..." : "Sign Up"}
+							{isSubmitting
+								? t("auth.signUp.submitting")
+								: t("auth.signUp.submit")}
 						</Button>
 					)}
 				</form.Subscribe>
@@ -191,7 +225,7 @@ export default function SignUpForm({
 					onClick={onSwitchToSignIn}
 					className="text-muted-foreground hover:text-foreground text-xs"
 				>
-					Already have an account? Sign In
+					{t("auth.signUp.switchToSignIn")}
 				</Button>
 			</div>
 		</div>

@@ -16,6 +16,7 @@ import { useState } from "react";
 
 import { captureAnalyticsEvent } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
+import { useT } from "@/lib/i18n";
 import { isAdmin } from "@/lib/roles";
 import { clearSessionQueries } from "@/utils/trpc";
 
@@ -24,6 +25,7 @@ import { FeedbackDialog } from "./feedback-dialog";
 export default function UserMenu() {
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
+	const t = useT();
 	const { data: session, isPending } = authClient.useSession();
 	const [feedbackOpen, setFeedbackOpen] = useState(false);
 
@@ -34,7 +36,7 @@ export default function UserMenu() {
 	if (!session) {
 		return (
 			<Link to="/login">
-				<Button variant="outline">Sign In</Button>
+				<Button variant="outline">{t("userMenu.signIn")}</Button>
 			</Link>
 		);
 	}
@@ -52,7 +54,7 @@ export default function UserMenu() {
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="end" className="min-w-52">
 					<DropdownMenuGroup>
-						<DropdownMenuLabel>My Account</DropdownMenuLabel>
+						<DropdownMenuLabel>{t("userMenu.myAccount")}</DropdownMenuLabel>
 						<DropdownMenuSeparator />
 						<DropdownMenuItem>{session.user.email}</DropdownMenuItem>
 						<DropdownMenuItem
@@ -63,11 +65,11 @@ export default function UserMenu() {
 							}}
 						>
 							<Link2Icon />
-							Connected accounts
+							{t("userMenu.connectedAccounts")}
 						</DropdownMenuItem>
 						<DropdownMenuItem onClick={() => setFeedbackOpen(true)}>
 							<MessageSquareIcon />
-							Send feedback
+							{t("userMenu.sendFeedback")}
 						</DropdownMenuItem>
 						{isAdmin(session.user.role) ? (
 							<DropdownMenuItem
@@ -78,7 +80,7 @@ export default function UserMenu() {
 								}}
 							>
 								<ShieldCheck />
-								Admin console
+								{t("userMenu.adminConsole")}
 							</DropdownMenuItem>
 						) : null}
 						<DropdownMenuItem
@@ -99,7 +101,7 @@ export default function UserMenu() {
 								});
 							}}
 						>
-							Sign Out
+							{t("userMenu.signOut")}
 						</DropdownMenuItem>
 					</DropdownMenuGroup>
 				</DropdownMenuContent>

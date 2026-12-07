@@ -4,11 +4,13 @@ import { agentsRouter } from "./agents";
 import { auditRouter } from "./audit";
 import { authRouter } from "./auth";
 import { capabilitiesRouter } from "./capabilities";
+import { claimsRouter } from "./claims";
 import { consoleRouter } from "./console";
 import { credentialsRouter } from "./credentials";
 import { grantsRouter } from "./grants";
 import { imRouter } from "./im";
 import { leasesRouter } from "./leases";
+import { memoryPacksRouter } from "./memory-packs";
 import { ontologyRouter } from "./ontology";
 import { ownerRouter } from "./owner";
 import { packsRouter } from "./packs";
@@ -37,6 +39,8 @@ export const appRouter = router({
 	grants: grantsRouter,
 	credentials: credentialsRouter,
 	sources: sourcesRouter,
+	claims: claimsRouter,
+	memoryPacks: memoryPacksRouter,
 	im: imRouter,
 	ontology: ontologyRouter,
 	twins: twinsRouter,

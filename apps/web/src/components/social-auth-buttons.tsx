@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { captureAnalyticsEvent } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 import { isTauri } from "@/lib/desktop";
+import { useT } from "@/lib/i18n";
 
 import { GitHubIcon, GoogleIcon } from "./brand-icons";
 
@@ -38,6 +39,7 @@ export default function SocialAuthButtons({
 }: {
 	callbackURL?: string;
 }) {
+	const t = useT();
 	const [pending, setPending] = useState<SocialProvider | null>(null);
 	const enabled = useQuery({
 		queryKey: ["oauth-providers"],
@@ -78,7 +80,9 @@ export default function SocialAuthButtons({
 			if (error) {
 				toast.error(
 					error.message ||
-						`${provider === "github" ? "GitHub" : "Google"} sign in is not available`,
+						t("auth.social.unavailable", {
+							provider: provider === "github" ? "GitHub" : "Google",
+						}),
 				);
 				setPending(null);
 				return;
@@ -86,7 +90,7 @@ export default function SocialAuthButtons({
 			captureAnalyticsEvent("sign_in_started", { method: provider });
 		} catch (error) {
 			toast.error(
-				error instanceof Error ? error.message : "Social sign in failed",
+				error instanceof Error ? error.message : t("auth.social.failed"),
 			);
 			setPending(null);
 		}
@@ -109,14 +113,16 @@ export default function SocialAuthButtons({
 						>
 							{provider.icon}
 							{pending === provider.id
-								? "Redirecting…"
-								: `Continue with ${provider.label}`}
+								? t("auth.social.redirecting")
+								: t("auth.social.continueWith", {
+										provider: provider.label,
+									})}
 						</Button>
 					))}
 			</div>
 			<div className="text-muted-foreground flex items-center gap-3 text-[10px] tracking-[0.18em] uppercase">
 				<span className="bg-border/70 h-px flex-1" />
-				or continue with email
+				{t("auth.social.orEmail")}
 				<span className="bg-border/70 h-px flex-1" />
 			</div>
 		</div>

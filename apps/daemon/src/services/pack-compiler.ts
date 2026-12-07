@@ -422,13 +422,18 @@ export class PackCompiler {
 			this.estimateTokens(parseJsonArray(pack.capabilityRefsJson)) +
 			sources
 				.filter((source) => source.allowed)
-				.reduce(
-					(sum, source) =>
+				.reduce((sum, source) => {
+					// Derived pack documents are distilled bodies; estimate from
+					// their size instead of a manifest entry count.
+					if (source.kind === "derived") {
+						return sum + Math.ceil(source.totalBytes / TOKEN_CHARS_PER_TOKEN);
+					}
+					return (
 						sum +
 						TOKEN_SOURCE_OVERHEAD +
-						source.entryCount * TOKEN_MANIFEST_ENTRY,
-					0,
-				);
+						source.entryCount * TOKEN_MANIFEST_ENTRY
+					);
+				}, 0);
 		const budgetExceeded =
 			pack.tokenBudget > 0 && estimatedTokens > pack.tokenBudget;
 		return {

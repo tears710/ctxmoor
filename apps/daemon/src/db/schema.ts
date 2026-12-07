@@ -294,7 +294,9 @@ export type SourceKind =
 	| "local_file"
 	| "cookie_http"
 	| "agent_memory"
-	| "agent_knowledge";
+	| "agent_knowledge"
+	/** Materialized memory-pack versions; immutable and never synced from disk. */
+	| "derived";
 export type SourceStatus = "active" | "paused" | "error" | "deleted";
 export type SnapshotStatus = "active" | "pending_delete";
 export type TwinStatus = "active" | "paused";
@@ -382,6 +384,141 @@ export const sourceSnapshots = sqliteTable(
 			table.version,
 		),
 		index("source_snapshots_source_id_idx").on(table.sourceId),
+	],
+);
+
+/* ---------------------------------------------------------------------------
+ * Memory packs: claims are merged/deduped facts with evidence; publishing a
+ * pack freezes them into an immutable version backed by a `derived` source.
+ * ------------------------------------------------------------------------- */
+
+export type ClaimStatus =
+	| "candidate"
+	| "approved"
+	| "rejected"
+	| "superseded"
+	| "stale";
+export type ClaimOrigin = "document" | "manual";
+export type MemoryPackStatus = "active" | "archived";
+export type MemoryPackVersionStatus = "published" | "superseded" | "archived";
+
+/**
+ * One atomic statement. `scope_key` is the canonical scope group; statements
+ * only merge inside one group, so a claim never spans two authorization
+ * categories. Bodies are AEAD ciphertext; `statement_preview` is redacted.
+ */
+export const memoryClaims = sqliteTable(
+	"memory_claims",
+	{
+		id: text("id").primaryKey(),
+		subject: text("subject").notNull(),
+		predicate: text("predicate").notNull(),
+		scopeKey: text("scope_key").notNull(),
+		scopesJson: text("scopes_json").notNull(),
+		statementCipher: text("statement_cipher").notNull(),
+		statementPreview: text("statement_preview").notNull(),
+		normalizedHash: text("normalized_hash").notNull(),
+		confidence: integer("confidence").notNull(),
+		origin: text("origin").$type<ClaimOrigin>().notNull(),
+		status: text("status").$type<ClaimStatus>().notNull(),
+		supersedesId: text("supersedes_id"),
+		supersededById: text("superseded_by_id"),
+		decidedAt: integer("decided_at"),
+		decidedBy: text("decided_by"),
+		decisionNote: text("decision_note"),
+		...timestamps,
+	},
+	(table) => [
+		index("memory_claims_key_idx").on(
+			table.subject,
+			table.predicate,
+			table.scopeKey,
+		),
+		index("memory_claims_hash_idx").on(table.normalizedHash, table.scopeKey),
+		index("memory_claims_status_idx").on(table.status),
+	],
+);
+
+export const memoryClaimEvidence = sqliteTable(
+	"memory_claim_evidence",
+	{
+		id: text("id").primaryKey(),
+		claimId: text("claim_id")
+			.notNull()
+			.references(() => memoryClaims.id),
+		sourceId: text("source_id")
+			.notNull()
+			.references(() => sourceConnections.id),
+		documentId: text("document_id").references(() => sourceDocuments.id),
+		snapshotId: text("snapshot_id")
+			.notNull()
+			.references(() => sourceSnapshots.id),
+		evidenceRef: text("evidence_ref").notNull(),
+		contentHash: text("content_hash").notNull(),
+		quotePreview: text("quote_preview"),
+		createdAt: integer("created_at").notNull(),
+	},
+	(table) => [
+		uniqueIndex("memory_claim_evidence_claim_snapshot_idx").on(
+			table.claimId,
+			table.snapshotId,
+		),
+		index("memory_claim_evidence_claim_idx").on(table.claimId),
+		index("memory_claim_evidence_source_idx").on(table.sourceId),
+	],
+);
+
+/** Logical pack: one scope group, many immutable published versions. */
+export const memoryPacks = sqliteTable(
+	"memory_packs",
+	{
+		id: text("id").primaryKey(),
+		name: text("name").notNull(),
+		description: text("description"),
+		scopeKey: text("scope_key").notNull(),
+		scopesJson: text("scopes_json").notNull(),
+		status: text("status").$type<MemoryPackStatus>().notNull(),
+		currentVersionId: text("current_version_id"),
+		...timestamps,
+	},
+	(table) => [
+		uniqueIndex("memory_packs_name_idx").on(table.name),
+		index("memory_packs_scope_key_idx").on(table.scopeKey),
+	],
+);
+
+/**
+ * Frozen pack content. `claim_digests_json` drives version diffs; bodies live
+ * in the derived source's snapshots, which stay immutable after publish.
+ */
+export const memoryPackVersions = sqliteTable(
+	"memory_pack_versions",
+	{
+		id: text("id").primaryKey(),
+		packId: text("pack_id")
+			.notNull()
+			.references(() => memoryPacks.id),
+		version: integer("version").notNull(),
+		parentVersionId: text("parent_version_id"),
+		status: text("status").$type<MemoryPackVersionStatus>().notNull(),
+		contentHash: text("content_hash").notNull(),
+		claimIdsJson: text("claim_ids_json").notNull(),
+		claimDigestsJson: text("claim_digests_json").notNull(),
+		evidenceSnapshotIdsJson: text("evidence_snapshot_ids_json").notNull(),
+		statsJson: text("stats_json").notNull(),
+		derivedSourceId: text("derived_source_id").references(
+			() => sourceConnections.id,
+		),
+		note: text("note"),
+		publishedAt: integer("published_at").notNull(),
+		...timestamps,
+	},
+	(table) => [
+		uniqueIndex("memory_pack_versions_pack_version_idx").on(
+			table.packId,
+			table.version,
+		),
+		index("memory_pack_versions_pack_idx").on(table.packId),
 	],
 );
 

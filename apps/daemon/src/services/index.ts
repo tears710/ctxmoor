@@ -1,14 +1,22 @@
 import type { DaemonDatabase } from "../db/client";
 import { AuditWriter } from "./audit";
+import { ClaimService } from "./claim-service";
+import type { ContentCipher } from "./content-cipher";
 import { LeaseIssuer } from "./lease-issuer";
+import { MemoryPackService } from "./memory-pack-service";
 import { PackCompiler } from "./pack-compiler";
 import { TwinService } from "./twin-service";
 
 export interface ServiceOptions {
 	now?: () => number;
+	/** AEAD used by claim statements and derived pack snapshots. */
+	cipher?: ContentCipher;
 }
 
-/** Builds the pack / lease / audit / twin services against one database handle. */
+/**
+ * Builds the pack / lease / audit / twin / memory-pack services against one
+ * database handle.
+ */
 export function createServices(
 	db: DaemonDatabase,
 	options: ServiceOptions = {},
@@ -17,7 +25,20 @@ export function createServices(
 	const compiler = new PackCompiler(db, options);
 	const leases = new LeaseIssuer(db, { ...options, compiler, audit });
 	const twins = new TwinService({ db, compiler, now: options.now });
-	return { audit, compiler, leases, twins };
+	const claims = new ClaimService({
+		db,
+		now: options.now,
+		cipher: options.cipher,
+		audit,
+	});
+	const memoryPacks = new MemoryPackService({
+		db,
+		claims,
+		now: options.now,
+		cipher: options.cipher,
+		audit,
+	});
+	return { audit, compiler, leases, twins, claims, memoryPacks };
 }
 
 export type Services = ReturnType<typeof createServices>;
@@ -58,6 +79,14 @@ export type {
 	ReplayEvent,
 } from "./audit";
 export { AuditWriter } from "./audit";
+export type {
+	ClaimDetailDto,
+	ClaimDto,
+	ClaimEvidenceDto,
+	ClaimListFilter,
+	DeriveReport,
+} from "./claim-service";
+export { ClaimService, claimScopeKey } from "./claim-service";
 export type { ContextErrorCode } from "./errors";
 export { ContextError, isContextError } from "./errors";
 export type {
@@ -69,6 +98,12 @@ export type {
 	LeaseUsableResult,
 } from "./lease-issuer";
 export { LeaseIssuer, toLeaseDto } from "./lease-issuer";
+export type {
+	MemoryPackDto,
+	MemoryPackVersionDiff,
+	MemoryPackVersionDto,
+} from "./memory-pack-service";
+export { MemoryPackService } from "./memory-pack-service";
 export type { OnboardReport } from "./onboarding-service";
 export { onboardScanResult } from "./onboarding-service";
 export type {
@@ -97,7 +132,9 @@ export {
 } from "./pack-compiler";
 export type {
 	CookieHttpConfig,
+	GeneratedDocument,
 	LocalFileConfig,
+	MaterializeReport,
 	SourceDocumentDto,
 	SourceDto,
 	SyncReport,

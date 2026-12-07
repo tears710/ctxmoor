@@ -9,7 +9,7 @@ import {
 	Sparkles,
 	Terminal,
 } from "lucide-react";
-
+import { type TranslationKey, useT } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/")({
@@ -23,28 +23,30 @@ const stack = [
 	{ label: "Polar", tone: "bg-violet-400" },
 ];
 
-const features = [
+const features: Array<{
+	icon: typeof ShieldCheck;
+	titleKey: TranslationKey;
+	descriptionKey: TranslationKey;
+}> = [
 	{
 		icon: ShieldCheck,
-		title: "Auth that fits",
-		description:
-			"Email, GitHub and Google sign-in share one session model, with connected-account controls built in.",
+		titleKey: "landing.features.authTitle",
+		descriptionKey: "landing.features.authDescription",
 	},
 	{
 		icon: Sparkles,
-		title: "AI-native surface",
-		description:
-			"A streaming chat workspace wired to your server, ready for tools, prompts and model experiments.",
+		titleKey: "landing.features.aiTitle",
+		descriptionKey: "landing.features.aiDescription",
 	},
 	{
 		icon: CreditCard,
-		title: "Billing in one click",
-		description:
-			"Polar checkout and customer portal are already connected to the same auth identity.",
+		titleKey: "landing.features.billingTitle",
+		descriptionKey: "landing.features.billingDescription",
 	},
 ];
 
 function HomeComponent() {
+	const t = useT();
 	const healthCheck = useQuery(trpc.healthCheck.queryOptions());
 
 	return (
@@ -56,31 +58,33 @@ function HomeComponent() {
 							<span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400/60" />
 							<span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
 						</span>
-						Open source · production ready
+						{t("landing.badge")}
 					</div>
 
 					<div className="space-y-5">
 						<h1 className="font-heading text-4xl leading-[1.04] font-semibold tracking-[-0.03em] text-balance sm:text-5xl lg:text-6xl">
-							Ship your next idea from{" "}
-							<span className="text-aurora">one ctxmoor.</span>
+							{t("landing.heroTitleLead")}
+							<span className="text-aurora">
+								{t("landing.heroTitleAccent")}
+							</span>
+							{t("landing.heroTitleTail")}
 						</h1>
 						<p className="text-muted-foreground max-w-xl text-sm/relaxed sm:text-base/relaxed">
-							A full-stack starter that already speaks auth, APIs, billing and
-							AI. Keep the pieces you like, replace the rest, and stay in flow.
+							{t("landing.heroSubtitle")}
 						</p>
 					</div>
 
 					<div className="flex flex-wrap items-center gap-3">
 						<Link to="/dashboard">
 							<Button size="lg" className="group">
-								Open dashboard
+								{t("landing.openDashboard")}
 								<ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
 							</Button>
 						</Link>
 						<Link to="/ai">
 							<Button size="lg" variant="outline">
 								<Sparkles />
-								Try AI chat
+								{t("landing.tryAiChat")}
 							</Button>
 						</Link>
 					</div>
@@ -103,41 +107,41 @@ function HomeComponent() {
 						<div className="mb-5 flex items-start justify-between gap-4">
 							<div>
 								<p className="text-muted-foreground text-[10px] font-medium tracking-[0.18em] uppercase">
-									Live workspace
+									{t("landing.liveWorkspace")}
 								</p>
 								<h2 className="font-heading mt-1 text-lg font-medium">
-									System overview
+									{t("landing.systemOverview")}
 								</h2>
 							</div>
 							<span className="flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-medium text-emerald-600 dark:text-emerald-300">
 								<span className="size-1.5 rounded-full bg-emerald-400" />
-								Online
+								{t("landing.online")}
 							</span>
 						</div>
 
 						<div className="space-y-2">
 							<StatusRow
 								icon={Database}
-								label="API health"
+								label={t("landing.apiHealth")}
 								value={
 									healthCheck.isLoading
-										? "Checking…"
+										? t("landing.checking")
 										: healthCheck.data
-											? "Connected"
-											: "Offline"
+											? t("landing.connected")
+											: t("landing.offline")
 								}
 								ok={Boolean(healthCheck.data)}
 							/>
 							<StatusRow
 								icon={ShieldCheck}
-								label="Auth providers"
-								value="Email · GitHub · Google"
+								label={t("landing.authProviders")}
+								value={t("landing.authProvidersValue")}
 								ok
 							/>
 							<StatusRow
 								icon={CreditCard}
-								label="Billing"
-								value="Polar checkout"
+								label={t("landing.billing")}
+								value={t("landing.billingValue")}
 								ok
 							/>
 						</div>
@@ -149,7 +153,7 @@ function HomeComponent() {
 								<span className="size-2 rounded-full bg-emerald-400/70" />
 								<span className="ml-auto flex items-center gap-1 text-[10px]">
 									<Terminal className="size-3" />
-									terminal
+									{t("landing.terminal")}
 								</span>
 							</div>
 							<p>
@@ -167,17 +171,17 @@ function HomeComponent() {
 			</section>
 
 			<section className="mt-16 grid gap-4 sm:grid-cols-3">
-				{features.map(({ icon: Icon, title, description }) => (
+				{features.map(({ icon: Icon, titleKey, descriptionKey }) => (
 					<div
-						key={title}
+						key={titleKey}
 						className="glass-panel group rounded-2xl p-5 transition-transform duration-300 hover:-translate-y-0.5"
 					>
 						<div className="border-border/60 bg-card/50 text-primary mb-4 grid size-10 place-items-center rounded-xl border shadow-[inset_0_1px_0_rgb(255_255_255/0.08)]">
 							<Icon className="size-4" />
 						</div>
-						<h3 className="font-heading text-sm font-medium">{title}</h3>
+						<h3 className="font-heading text-sm font-medium">{t(titleKey)}</h3>
 						<p className="text-muted-foreground mt-2 text-xs/relaxed">
-							{description}
+							{t(descriptionKey)}
 						</p>
 					</div>
 				))}

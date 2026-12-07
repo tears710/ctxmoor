@@ -54,18 +54,75 @@ interface ProviderMeta {
 	icon: typeof MessageSquare;
 	accent: string;
 	note: string;
+	tier: "bridge" | "official";
 	config: FieldDef[];
 	secrets: FieldDef[];
 }
 
 const PROVIDERS: Record<ImProvider, ProviderMeta> = {
+	dingtalk_dws: {
+		vendor: "钉钉",
+		label: "DWS CLI",
+		icon: Bell,
+		accent:
+			"border-blue-400/30 bg-blue-400/10 text-blue-700 dark:text-blue-300",
+		tier: "bridge",
+		note: "本地桥接（推荐）：复用本机已登录的钉钉 DWS CLI，无需在开放平台创建应用。测试会运行 dws auth status 校验登录态与 token。",
+		config: [
+			{
+				key: "cliPath",
+				label: "CLI 路径（可选）",
+				placeholder: "默认从 PATH 与 Qoder 插件目录解析",
+				hint: "检测到本机 DWS CLI 时会自动填入",
+			},
+		],
+		secrets: [],
+	},
+	feishu_cli: {
+		vendor: "飞书",
+		label: "CLI",
+		icon: Send,
+		accent:
+			"border-indigo-400/30 bg-indigo-400/10 text-indigo-700 dark:text-indigo-300",
+		tier: "bridge",
+		note: "本地桥接（推荐）：飞书官方 lark-cli，OAuth 登录、凭证存 macOS 钥匙串，无需开放平台应用。安装：npx @larksuite/cli@latest install。测试会运行 lark-cli auth status 校验登录态。",
+		config: [
+			{
+				key: "command",
+				label: "CLI 命令（可选）",
+				placeholder: "默认 lark-cli",
+				hint: "检测到本机 lark-cli 时会自动填入",
+			},
+		],
+		secrets: [],
+	},
+	wechat_linux: {
+		vendor: "微信",
+		label: "Linux 容器",
+		icon: MessageSquare,
+		accent:
+			"border-emerald-400/30 bg-emerald-400/10 text-emerald-700 dark:text-emerald-300",
+		tier: "bridge",
+		note: "本地桥接（推荐）：对接 Docker 中运行的微信 Linux 版客户端，登录态在客户端内维护。测试会检查容器运行状态。",
+		config: [
+			{
+				key: "container",
+				label: "容器名称",
+				placeholder: "如 wechat-linux",
+				required: true,
+				hint: "检测到名称含 wechat 的容器时会自动填入",
+			},
+		],
+		secrets: [],
+	},
 	wechat_official: {
 		vendor: "微信",
 		label: "公众号",
 		icon: MessageSquare,
 		accent:
 			"border-emerald-400/30 bg-emerald-400/10 text-emerald-700 dark:text-emerald-300",
-		note: "公众号官方接口：读取会话与基础消息，需在微信公众平台开启服务器配置。",
+		tier: "official",
+		note: "公众号官方接口（备选）：读取会话与基础消息，需在微信公众平台开启服务器配置。",
 		config: [
 			{
 				key: "appId",
@@ -98,7 +155,8 @@ const PROVIDERS: Record<ImProvider, ProviderMeta> = {
 		label: "企业微信",
 		icon: Building2,
 		accent: "border-sky-400/30 bg-sky-400/10 text-sky-700 dark:text-sky-300",
-		note: "企业微信官方接口：按 corpId + 应用 Secret 获取 access_token，读取应用消息。",
+		tier: "official",
+		note: "企业微信官方接口（备选）：按 corpId + 应用 Secret 获取 access_token，读取应用消息。",
 		config: [
 			{
 				key: "corpId",
@@ -137,7 +195,8 @@ const PROVIDERS: Record<ImProvider, ProviderMeta> = {
 		icon: Bell,
 		accent:
 			"border-blue-400/30 bg-blue-400/10 text-blue-700 dark:text-blue-300",
-		note: "钉钉开放平台：AppKey + AppSecret 换取 access_token；机器人、日历等能力再按需授权。",
+		tier: "official",
+		note: "钉钉开放平台（备选）：AppKey + AppSecret 换取 access_token；机器人、日历等能力再按需授权。",
 		config: [
 			{
 				key: "appKey",
@@ -176,7 +235,8 @@ const PROVIDERS: Record<ImProvider, ProviderMeta> = {
 		icon: Send,
 		accent:
 			"border-indigo-400/30 bg-indigo-400/10 text-indigo-700 dark:text-indigo-300",
-		note: "飞书开放平台：App ID + App Secret 换取 tenant_access_token，按应用权限读取消息与日历。",
+		tier: "official",
+		note: "飞书开放平台（备选）：App ID + App Secret 换取 tenant_access_token，按应用权限读取消息与日历。",
 		config: [
 			{
 				key: "appId",
@@ -207,11 +267,29 @@ const PROVIDERS: Record<ImProvider, ProviderMeta> = {
 };
 
 const PROVIDER_ORDER: ImProvider[] = [
+	"dingtalk_dws",
+	"feishu_cli",
+	"wechat_linux",
 	"wechat_official",
 	"wechat_work",
 	"dingtalk",
 	"feishu",
 ];
+
+const BRIDGE_ORDER = PROVIDER_ORDER.filter(
+	(id) => PROVIDERS[id].tier === "bridge",
+);
+
+const OFFICIAL_ORDER = PROVIDER_ORDER.filter(
+	(id) => PROVIDERS[id].tier === "official",
+);
+
+/** Bridge providers prefill one config field from the detection result. */
+const DETECTED_CONFIG_KEY: Partial<Record<ImProvider, string>> = {
+	dingtalk_dws: "cliPath",
+	feishu_cli: "command",
+	wechat_linux: "container",
+};
 
 const STATUS_TONE = {
 	active: "healthy",
@@ -239,7 +317,7 @@ function ImScreen() {
 	const [channels, setChannels] = useState<ImChannelDto[] | null>(null);
 	const [detections, setDetections] = useState<ImDetection[]>([]);
 	const [loadError, setLoadError] = useState<Error | null>(null);
-	const [provider, setProvider] = useState<ImProvider>("dingtalk");
+	const [provider, setProvider] = useState<ImProvider>("dingtalk_dws");
 	const [editingId, setEditingId] = useState<string | null>(null);
 	const [name, setName] = useState("");
 	const [values, setValues] = useState<Record<string, string>>(emptyValues);
@@ -277,12 +355,13 @@ function ImScreen() {
 		const detection = detections.find(
 			(item) => item.provider === next && item.installed,
 		);
-		setName(
-			detection
-				? `${detection.label}${PROVIDERS[next].label === detection.label ? "" : ` · ${PROVIDERS[next].label}`}`
-				: "",
+		const configKey = DETECTED_CONFIG_KEY[next];
+		setName(detection ? detection.label : "");
+		setValues(
+			detection?.path && configKey
+				? { [configKey]: detection.path }
+				: emptyValues(),
 		);
-		setValues(emptyValues());
 		setFormError(null);
 	};
 
@@ -424,6 +503,81 @@ function ImScreen() {
 		}
 	};
 
+	const renderProviderChip = (id: ImProvider) => {
+		const item = PROVIDERS[id];
+		const Icon = item.icon;
+		const active = provider === id;
+		return (
+			<button
+				key={id}
+				type="button"
+				onClick={() => switchProvider(id)}
+				className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[12px] transition-colors ${
+					active
+						? item.accent
+						: "border-border/60 text-muted-foreground hover:text-foreground"
+				}`}
+			>
+				<Icon className="size-3.5" />
+				{item.vendor === item.label
+					? item.vendor
+					: `${item.vendor} · ${item.label}`}
+			</button>
+		);
+	};
+
+	const renderProviderCard = (id: ImProvider) => {
+		const item = PROVIDERS[id];
+		const Icon = item.icon;
+		const detection = detections.find((entry) => entry.provider === id);
+		const connected = (channels ?? []).filter(
+			(channel) => channel.provider === id,
+		).length;
+		const active = provider === id && !editingId;
+		return (
+			<button
+				key={id}
+				type="button"
+				onClick={() => switchProvider(id)}
+				className={`rounded-lg border p-2.5 text-left transition-colors ${
+					active ? item.accent : "border-border/60 hover:bg-muted/40"
+				}`}
+			>
+				<div className="flex items-center gap-2">
+					<Icon className="size-3.5" />
+					<span className="min-w-0 flex-1 truncate text-[12px] font-medium">
+						{item.vendor === item.label
+							? item.vendor
+							: `${item.vendor} · ${item.label}`}
+					</span>
+					<StatusPill
+						tone={
+							connected > 0
+								? "healthy"
+								: detection?.installed
+									? "attention"
+									: "neutral"
+						}
+					>
+						{connected > 0
+							? `已接入 ${connected}`
+							: detection?.installed
+								? "待接入"
+								: "未安装"}
+					</StatusPill>
+				</div>
+				<div className="text-muted-foreground mt-1.5 text-[10.5px]">
+					{detection?.installed
+						? `${detection.label}${detection.version ? ` ${detection.version}` : ""} · 登录态需确认`
+						: "未检测到本机客户端 / 桥接"}
+				</div>
+				<div className="text-muted-foreground mt-0.5 truncate text-[10px]">
+					{item.note.split("：")[0]}
+				</div>
+			</button>
+		);
+	};
+
 	if (loadError && !channels) {
 		return <ScreenError error={loadError} onRetry={() => void load()} />;
 	}
@@ -440,7 +594,7 @@ function ImScreen() {
 				tone="cyan"
 				eyebrow="Connect · IM 接入"
 				title="IM 接入"
-				description="每家 IM 的开放平台凭据与能力都不同，按以下四类分别接入。AppSecret 等只写入 macOS Keychain，daemon 仅保存句柄。"
+				description="首选本地桥接：钉钉 DWS CLI、飞书 CLI、微信 Linux 容器复用本机登录态，无需开放平台应用。官方接口下沉为备选；备选渠道的 AppSecret 等只写入 macOS Keychain。"
 				actions={
 					<Button
 						variant="outline"
@@ -458,8 +612,8 @@ function ImScreen() {
 				items={[
 					{
 						tone: detections.some((item) => item.installed) ? "green" : "slate",
-						title: `检测到 ${detections.filter((item) => item.installed).length} 个 IM 客户端`,
-						sub: "只读安装与版本元数据，不读取聊天内容",
+						title: `检测到 ${detections.filter((item) => item.installed).length} 个客户端 / 桥接`,
+						sub: "App、CLI 与 Docker 容器元数据，不读聊天内容",
 					},
 					{
 						tone: channels && channels.length > 0 ? "green" : "slate",
@@ -468,8 +622,8 @@ function ImScreen() {
 					},
 					{
 						tone: "green",
-						title: "凭据只进 Keychain",
-						sub: "AppSecret 不落库、不回显",
+						title: "桥接零凭据",
+						sub: "桥接不存密码；官方 AppSecret 只进 Keychain",
 					},
 					{
 						tone: "cyan",
@@ -481,68 +635,31 @@ function ImScreen() {
 
 			<Panel
 				kicker="Detected clients"
-				title="本机 IM 客户端"
-				description="点击卡片切换到对应厂商的接入表单；检测到客户端时自动预填接入名称。"
+				title="本机 IM 客户端与桥接"
+				description="点击卡片切换到对应渠道的接入表单；检测到 CLI 或容器时自动预填路径与容器名。"
 				badge={
 					<StatusPill tone="syncing">
 						{detections.filter((item) => item.installed).length} 已安装
 					</StatusPill>
 				}
 			>
-				<div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-					{PROVIDER_ORDER.map((id) => {
-						const item = PROVIDERS[id];
-						const Icon = item.icon;
-						const detection = detections.find((entry) => entry.provider === id);
-						const connected = (channels ?? []).filter(
-							(channel) => channel.provider === id,
-						).length;
-						const active = provider === id && !editingId;
-						return (
-							<button
-								key={id}
-								type="button"
-								onClick={() => switchProvider(id)}
-								className={`rounded-lg border p-2.5 text-left transition-colors ${
-									active
-										? item.accent
-										: "border-border/60 hover:bg-muted/40"
-								}`}
-							>
-								<div className="flex items-center gap-2">
-									<Icon className="size-3.5" />
-									<span className="min-w-0 flex-1 truncate text-[12px] font-medium">
-										{item.vendor === item.label
-											? item.vendor
-											: `${item.vendor} · ${item.label}`}
-									</span>
-									<StatusPill
-										tone={
-											connected > 0
-												? "healthy"
-												: detection?.installed
-													? "attention"
-													: "neutral"
-										}
-									>
-										{connected > 0
-											? `已接入 ${connected}`
-											: detection?.installed
-												? "待接入"
-												: "未安装"}
-									</StatusPill>
-								</div>
-								<div className="text-muted-foreground mt-1.5 text-[10.5px]">
-									{detection?.installed
-										? `${detection.label}${detection.version ? ` ${detection.version}` : ""} · 登录态需确认`
-										: "未在本机检测到客户端"}
-								</div>
-								<div className="text-muted-foreground mt-0.5 truncate text-[10px]">
-									{item.note.split("：")[0]}
-								</div>
-							</button>
-						);
-					})}
+				<div className="space-y-3">
+					<div>
+						<div className="text-muted-foreground text-[11px] font-medium">
+							本地桥接 · 首选
+						</div>
+						<div className="mt-1.5 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+							{BRIDGE_ORDER.map(renderProviderCard)}
+						</div>
+					</div>
+					<div>
+						<div className="text-muted-foreground text-[11px] font-medium">
+							官方接口 · 备选
+						</div>
+						<div className="mt-1.5 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+							{OFFICIAL_ORDER.map(renderProviderCard)}
+						</div>
+					</div>
 				</div>
 			</Panel>
 
@@ -550,21 +667,23 @@ function ImScreen() {
 				<div className="glass-panel rounded-lg p-4">
 					<div className="flex items-center gap-2 text-[13px] font-medium">
 						<ShieldCheck className="size-4 text-emerald-500" />
-						凭据边界
+						接入策略
 					</div>
 					<p className="text-muted-foreground mt-1 text-[12px] leading-5">
-						AppSecret / CorpSecret 只进 Keychain；配置表仅保留 AppID、Webhook
-						等公开字段。测试连接时会真实换取 access_token。
+						本地桥接优先：DWS CLI / 飞书 CLI / 微信 Linux 容器复用本机登录态，
+						免去开放平台建应用、企业认证与回调域名。官方接口保留为备选，
+						桥接不可用或需要组织级能力时再启用。
 					</p>
 				</div>
 				<div className="glass-panel rounded-lg p-4">
 					<div className="flex items-center gap-2 text-[13px] font-medium">
 						<MessageSquare className="size-4 text-sky-500" />
-						微信接入范围
+						凭据边界
 					</div>
 					<p className="text-muted-foreground mt-1 text-[12px] leading-5">
-						一期只接公众号与企业微信官方接口。个人微信无官方
-						API，不走爬取或协议号。
+						桥接渠道不保存任何 IM 密码，登录态留在 CLI / 容器内，daemon 只做
+						探活；官方渠道的 AppSecret / CorpSecret 仍只进 Keychain，不落库、
+						不回显。
 					</p>
 				</div>
 			</div>
@@ -583,29 +702,12 @@ function ImScreen() {
 					}
 				>
 					<div className="space-y-4">
-						<div className="flex flex-wrap gap-2">
-							{PROVIDER_ORDER.map((id) => {
-								const item = PROVIDERS[id];
-								const Icon = item.icon;
-								const active = provider === id;
-								return (
-									<button
-										key={id}
-										type="button"
-										onClick={() => switchProvider(id)}
-										className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[12px] transition-colors ${
-											active
-												? item.accent
-												: "border-border/60 text-muted-foreground hover:text-foreground"
-										}`}
-									>
-										<Icon className="size-3.5" />
-										{item.vendor === item.label
-											? item.vendor
-											: `${item.vendor} · ${item.label}`}
-									</button>
-								);
-							})}
+						<div className="flex flex-wrap items-center gap-2">
+							{BRIDGE_ORDER.map((id) => renderProviderChip(id))}
+							<span className="text-muted-foreground text-[10.5px]">
+								官方接口 · 备选
+							</span>
+							{OFFICIAL_ORDER.map((id) => renderProviderChip(id))}
 						</div>
 
 						<div className="space-y-1.5">
@@ -688,7 +790,9 @@ function ImScreen() {
 								仅保存
 							</Button>
 							<span className="text-muted-foreground text-[11px]">
-								测试会调用对应开放平台的 token 接口
+								{meta.tier === "bridge"
+									? "测试会在本机运行 CLI / 容器探活"
+									: "测试会调用对应开放平台的 token 接口"}
 							</span>
 						</div>
 					</div>
@@ -708,7 +812,7 @@ function ImScreen() {
 						<ScreenEmpty
 							icon={<MessageSquare className="size-5" />}
 							title="尚未接入 IM"
-							description="从左侧选择微信、钉钉或飞书，填入开放平台凭据后保存并测试。"
+							description="选择本地桥接（DWS CLI / 飞书 CLI / 微信 Linux 容器）或官方备选渠道，完成配置后保存并测试。"
 						/>
 					) : (
 						<div className="space-y-4">
@@ -720,6 +824,7 @@ function ImScreen() {
 											{group.meta.vendor === group.meta.label
 												? group.meta.vendor
 												: `${group.meta.vendor} · ${group.meta.label}`}
+											{group.meta.tier === "official" ? " · 备选" : ""}
 										</div>
 										{group.items.map((channel) => (
 											<div
@@ -819,7 +924,7 @@ function ImScreen() {
 													<span>
 														凭据：
 														{channel.hasSecret
-															? "Keychain 句柄已保存"
+															? "Keychain 代号已保存"
 															: "未保存"}
 													</span>
 												</div>

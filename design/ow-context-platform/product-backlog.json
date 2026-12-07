@@ -1,5 +1,5 @@
 {
-  "feature": "ctxmoor 产品能力闭环待办 v3.0：22 项能力、44 个执行故事；M1 后端与控制台接线已实现，UI/H1 与发布待验收；M2/M3 待实施",
+  "feature": "ctxmoor 产品能力闭环待办 v3.0：22 项能力、45 个执行故事；M1 后端与控制台接线已实现，UI/H1 与发布待验收；M2/M3 待实施",
   "source": "design/ow-context-platform/m1-dispatch.md",
   "codebase": ".",
   "stories": [
@@ -486,6 +486,16 @@
       "scopeNotes": "M3｜P2｜待评审；只做一种配置资产生命周期，不实现模型训练或团队空间",
       "blockedBy": ["S39"],
       "techGuidance": "永不改模型权重；改进建议不自动发布，Recipe/Claim 类型扩展另行拆故事"
+    },
+    {
+      "id": "S41",
+      "title": "IM 渠道本地桥接优先与官方备选分层",
+      "covers": [13],
+      "tasks": ["新增钉钉 DWS CLI、飞书 CLI、微信 Linux 容器三类桥接渠道，配置零平台凭据", "发现服务识别 PATH 与 Qoder 插件目录中的 DWS、飞书 CLI 与名称含 wechat 的容器并自动预填", "桥接探活：dws auth status 校验登录态、CLI --version 校验可执行、docker inspect 校验容器状态", "官方开放平台渠道保留并降级为备选分组，凭据仍只进 Keychain", "测试覆盖桥接探活正反路径与零凭据持久化，不触碰真实聊天内容"],
+      "executionFit": "fits-one-run",
+      "demoBoundary": "控制台可创建桥接渠道并真实探活：DWS 已登录时返回组织与用户名，未登录或容器停止时给出可恢复指引",
+      "scopeNotes": "M1.5｜P1｜2026-12-06 拍板（Brief 决策 9）：本地桥接优先、官方接口备选；消息读写与 L0 采集仍属 M2 来源纳管，本故事不消费聊天内容",
+      "techGuidance": "桥接零凭据：登录态留在 CLI/容器内，daemon 仅 spawn 探活命令；桥接渠道 credentialId 允许为空。具体栈：钉钉 dws（Qoder 插件 bin）、飞书 lark-cli（npm @larksuite/cli，官方开源，auth status 探活）、微信 ricwang/docker-wechat（微信 Linux 官方 deb，amd64/arm64，noVNC 5800）"
     }
   ]
 }

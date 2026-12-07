@@ -546,7 +546,8 @@ export type SourceKind =
 	| "local_file"
 	| "cookie_http"
 	| "agent_memory"
-	| "agent_knowledge";
+	| "agent_knowledge"
+	| "derived";
 export type SourceStatus = "active" | "paused" | "error" | "deleted";
 
 export interface SourceDto {
@@ -758,6 +759,210 @@ export function restoreSourceVersion(
 	return trpcRequest("sources.restoreVersion", {
 		method: "POST",
 		input: { id: sourceId, versionId },
+	});
+}
+
+/* ------------------------------------------------------------------ */
+/* Claims and memory packs: merge/dedupe -> frozen versions -> packs.  */
+/* ------------------------------------------------------------------ */
+
+export type ClaimStatus =
+	| "candidate"
+	| "approved"
+	| "rejected"
+	| "superseded"
+	| "stale";
+
+export interface ClaimEvidenceDto {
+	id: string;
+	sourceId: string;
+	snapshotId: string;
+	evidenceRef: string;
+	contentHash: string;
+	quotePreview: string | null;
+}
+
+export interface ClaimDto {
+	id: string;
+	subject: string;
+	predicate: string;
+	scopes: string[];
+	scopeKey: string;
+	statementPreview: string;
+	confidence: number;
+	origin: "document" | "manual";
+	status: ClaimStatus;
+	supersedesId: string | null;
+	supersededById: string | null;
+	evidenceCount: number;
+	decidedAt: number | null;
+	decidedBy: string | null;
+	decisionNote: string | null;
+	createdAt: number;
+	updatedAt: number;
+}
+
+export interface ClaimDetailDto extends ClaimDto {
+	statement: string;
+	evidence: ClaimEvidenceDto[];
+}
+
+export interface ClaimDeriveReport {
+	sources: number;
+	extracted: number;
+	created: number;
+	merged: number;
+	skipped: number;
+	errors: string[];
+}
+
+export function deriveClaims(sourceId?: string): Promise<ClaimDeriveReport> {
+	return trpcRequest("claims.derive", {
+		method: "POST",
+		input: sourceId ? { sourceId } : {},
+	});
+}
+
+export function fetchClaims(filter?: {
+	status?: ClaimStatus;
+	scopeKey?: string;
+	subject?: string;
+	limit?: number;
+}): Promise<ClaimDto[]> {
+	return trpcRequest("claims.list", {
+		method: "GET",
+		input: filter ?? {},
+	});
+}
+
+export function fetchClaim(id: string): Promise<ClaimDetailDto> {
+	return trpcRequest("claims.get", { method: "GET", input: { id } });
+}
+
+export function approveClaim(
+	id: string,
+	input: { supersedesId?: string | null; note?: string | null } = {},
+): Promise<ClaimDto> {
+	return trpcRequest("claims.approve", {
+		method: "POST",
+		input: { id, ...input },
+	});
+}
+
+export function rejectClaim(
+	id: string,
+	note?: string | null,
+): Promise<ClaimDto> {
+	return trpcRequest("claims.reject", { method: "POST", input: { id, note } });
+}
+
+export function retractClaim(
+	id: string,
+	note?: string | null,
+): Promise<ClaimDto> {
+	return trpcRequest("claims.retract", {
+		method: "POST",
+		input: { id, note },
+	});
+}
+
+export function reopenClaim(id: string): Promise<ClaimDto> {
+	return trpcRequest("claims.reopen", { method: "POST", input: { id } });
+}
+
+export interface MemoryPackDto {
+	id: string;
+	name: string;
+	description: string | null;
+	scopes: string[];
+	scopeKey: string;
+	status: "active" | "archived";
+	currentVersionId: string | null;
+	createdAt: number;
+	updatedAt: number;
+}
+
+export interface MemoryPackVersionDto {
+	id: string;
+	packId: string;
+	version: number;
+	parentVersionId: string | null;
+	status: "published" | "superseded" | "archived";
+	contentHash: string;
+	claimCount: number;
+	evidenceCount: number;
+	tokenEstimate: number;
+	derivedSourceId: string | null;
+	note: string | null;
+	publishedAt: number;
+	createdAt: number;
+}
+
+export interface MemoryPackVersionDiff {
+	fromVersionId: string | null;
+	toVersionId: string;
+	added: string[];
+	removed: string[];
+	changed: string[];
+	unchanged: number;
+}
+
+export function fetchMemoryPacks(): Promise<MemoryPackDto[]> {
+	return trpcRequest("memoryPacks.list", { method: "GET" });
+}
+
+export function createMemoryPack(input: {
+	name: string;
+	description?: string | null;
+	scopes: string[];
+}): Promise<MemoryPackDto> {
+	return trpcRequest("memoryPacks.create", { method: "POST", input });
+}
+
+export function fetchMemoryPackVersions(
+	packId: string,
+): Promise<MemoryPackVersionDto[]> {
+	return trpcRequest("memoryPacks.versions", {
+		method: "GET",
+		input: { id: packId },
+	});
+}
+
+export function publishMemoryPack(
+	packId: string,
+	input: { note?: string | null; claimIds?: string[] } = {},
+): Promise<MemoryPackVersionDto> {
+	return trpcRequest("memoryPacks.publish", {
+		method: "POST",
+		input: { id: packId, ...input },
+	});
+}
+
+export function diffMemoryPack(
+	packId: string,
+	input: { fromVersionId?: string; toVersionId?: string } = {},
+): Promise<MemoryPackVersionDiff> {
+	return trpcRequest("memoryPacks.diff", {
+		method: "GET",
+		input: { id: packId, ...input },
+	});
+}
+
+export function republishMemoryPackVersion(
+	packId: string,
+	versionId: string,
+	note?: string | null,
+): Promise<MemoryPackVersionDto> {
+	return trpcRequest("memoryPacks.republish", {
+		method: "POST",
+		input: { id: packId, versionId, note },
+	});
+}
+
+export function archiveMemoryPack(packId: string): Promise<MemoryPackDto> {
+	return trpcRequest("memoryPacks.archive", {
+		method: "POST",
+		input: { id: packId },
 	});
 }
 

@@ -71,7 +71,8 @@ export function createApp(deps: AppDependencies): Hono<{
 }> {
 	const app = new Hono<{ Variables: { authSession: AuthSession | null } }>();
 	const scan = deps.scan ?? createScanService({ db: deps.db });
-	const services = deps.services ?? createServices(deps.db);
+	const services =
+		deps.services ?? createServices(deps.db, { cipher: deps.contentCipher });
 	const mcp =
 		deps.mcpGateway ??
 		createMcpGateway({
