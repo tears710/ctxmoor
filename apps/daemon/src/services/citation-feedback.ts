@@ -1,5 +1,5 @@
 import { redact } from "@ctxmoor/core";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { DaemonDatabase } from "../db/client";
 import {
 	type CitationFeedbackStatus,
@@ -90,18 +90,24 @@ export function listCitationFeedback(
 		limit?: number;
 	} = {},
 ): CitationFeedbackDto[] {
+	const conditions = [
+		filter.packId === undefined
+			? undefined
+			: eq(citationFeedback.packId, filter.packId),
+		filter.claimId === undefined
+			? undefined
+			: eq(citationFeedback.claimId, filter.claimId),
+		filter.status === undefined
+			? undefined
+			: eq(citationFeedback.status, filter.status),
+	].filter((condition) => condition !== undefined);
 	return db
 		.select()
 		.from(citationFeedback)
+		.where(and(...conditions))
 		.orderBy(desc(citationFeedback.createdAt))
-		.all()
-		.filter(
-			(row) =>
-				(filter.packId === undefined || row.packId === filter.packId) &&
-				(filter.claimId === undefined || row.claimId === filter.claimId) &&
-				(filter.status === undefined || row.status === filter.status),
-		)
-		.slice(0, filter.limit ?? 100);
+		.limit(filter.limit ?? 100)
+		.all();
 }
 
 export function decideCitationFeedback(

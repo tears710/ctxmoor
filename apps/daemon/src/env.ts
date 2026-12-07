@@ -49,15 +49,43 @@ export type CoercedEnvSchema = {
   CTXMOOR_DAEMON_ALLOWED_ORIGINS?: string;
   
   /**
+   * **CTXMOOR_DAEMON_ALLOWED_HOSTS**  
+   * Comma-separated tunnel hostnames allowed past the loopback Host guard.  
+   * ![icon](data:image/svg+xml;utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2220%22%20height%3D%2220%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20fill%3D%22%23808080%22%20d%3D%22M29%2022h-5a2.003%202.003%200%200%201-2-2v-6a2%202%200%200%201%202-2h5v2h-5v6h5ZM18%2012h-4V8h-2v14h6a2.003%202.003%200%200%200%202-2v-6a2%202%200%200%200-2-2m-4%208v-6h4v6Zm-6-8H3v2h5v2H4a2%202%200%200%200-2%202v2a2%202%200%200%200%202%202h6v-8a2%202%200%200%200-2-2m0%208H4v-2h4Z%22%2F%3E%3C%2Fsvg%3E)   
+   */
+  CTXMOOR_DAEMON_ALLOWED_HOSTS?: string;
+  
+  /**
    * **CTXMOOR_QUARANTINE_DAYS**  
    * Deleted sources auto-purge after this many days (clamped to 1–90, default 30).  
    * ![icon](data:image/svg+xml;utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2220%22%20height%3D%2220%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20fill%3D%22%23808080%22%20d%3D%22M26%2012h-4v2h4v2h-3v2h3v2h-4v2h4a2.003%202.003%200%200%200%202-2v-6a2%202%200%200%200-2-2m-7%2010h-6v-4a2%202%200%200%201%202-2h2v-2h-4v-2h4a2%202%200%200%201%202%202v2a2%202%200%200%201-2%202h-2v2h4ZM8%2020v-8H6v1H4v2h2v5H4v2h6v-2z%22%2F%3E%3C%2Fsvg%3E)   
    */
   CTXMOOR_QUARANTINE_DAYS?: number;
   
+  /**
+   * **CTXMOOR_ACTION_DIR**  
+   * Action sandbox root; defaults to ~/.ctxmoor/actions.  
+   * ![icon](data:image/svg+xml;utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2220%22%20height%3D%2220%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20fill%3D%22%23808080%22%20d%3D%22M29%2022h-5a2.003%202.003%200%200%201-2-2v-6a2%202%200%200%201%202-2h5v2h-5v6h5ZM18%2012h-4V8h-2v14h6a2.003%202.003%200%200%200%202-2v-6a2%202%200%200%200-2-2m-4%208v-6h4v6Zm-6-8H3v2h5v2H4a2%202%200%200%200-2%202v2a2%202%200%200%200%202%202h6v-8a2%202%200%200%200-2-2m0%208H4v-2h4Z%22%2F%3E%3C%2Fsvg%3E)   
+   */
+  CTXMOOR_ACTION_DIR?: string;
+  
+  /**
+   * **CTXMOOR_ACTION_ALLOW_PRIVATE**  
+   * 1 allows http and private-network webhook targets (development only).  
+   * ![icon](data:image/svg+xml;utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2220%22%20height%3D%2220%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20fill%3D%22%23808080%22%20d%3D%22M29%2022h-5a2.003%202.003%200%200%201-2-2v-6a2%202%200%200%201%202-2h5v2h-5v6h5ZM18%2012h-4V8h-2v14h6a2.003%202.003%200%200%200%202-2v-6a2%202%200%200%200-2-2m-4%208v-6h4v6Zm-6-8H3v2h5v2H4a2%202%200%200%200-2%202v2a2%202%200%200%200%202%202h6v-8a2%202%200%200%200-2-2m0%208H4v-2h4Z%22%2F%3E%3C%2Fsvg%3E)   
+   */
+  CTXMOOR_ACTION_ALLOW_PRIVATE?: string;
+  
+  /**
+   * **CTXMOOR_MAIL_COMMAND**  
+   * Mail bridge command, e.g. "sendmail -i"; unset disables email.send.  
+   * ![icon](data:image/svg+xml;utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2220%22%20height%3D%2220%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20fill%3D%22%23808080%22%20d%3D%22M29%2022h-5a2.003%202.003%200%200%201-2-2v-6a2%202%200%200%201%202-2h5v2h-5v6h5ZM18%2012h-4V8h-2v14h6a2.003%202.003%200%200%200%202-2v-6a2%202%200%200%200-2-2m-4%208v-6h4v6Zm-6-8H3v2h5v2H4a2%202%200%200%200-2%202v2a2%202%200%200%200%202%202h6v-8a2%202%200%200%200-2-2m0%208H4v-2h4Z%22%2F%3E%3C%2Fsvg%3E)   
+   */
+  CTXMOOR_MAIL_COMMAND?: string;
+  
 };
 
-type _CoercedEnvSchema_d1740c5b = CoercedEnvSchema;
+type _CoercedEnvSchema_5130c2ba = CoercedEnvSchema;
 
 export type EnvSchemaAsStrings = {
   [Property in keyof CoercedEnvSchema]:
@@ -65,9 +93,9 @@ export type EnvSchemaAsStrings = {
       : (NonNullable<CoercedEnvSchema[Property]> extends boolean ? ('true' | 'false') : string)
 };
 
-type _EnvSchemaAsStrings_d1740c5b = EnvSchemaAsStrings;
+type _EnvSchemaAsStrings_5130c2ba = EnvSchemaAsStrings;
 
-export type PublicCoercedEnvSchema = Readonly<Pick<CoercedEnvSchema, 'NODE_ENV' | 'CTXMOOR_DAEMON_HOST' | 'CTXMOOR_DAEMON_PORT' | 'CTXMOOR_DAEMON_DATABASE_PATH' | 'CTXMOOR_DAEMON_AUTH_URL' | 'VITE_AUTH_URL' | 'CTXMOOR_DAEMON_ALLOWED_ORIGINS' | 'CTXMOOR_QUARANTINE_DAYS'>>;
+export type PublicCoercedEnvSchema = Readonly<Pick<CoercedEnvSchema, 'NODE_ENV' | 'CTXMOOR_DAEMON_HOST' | 'CTXMOOR_DAEMON_PORT' | 'CTXMOOR_DAEMON_DATABASE_PATH' | 'CTXMOOR_DAEMON_AUTH_URL' | 'VITE_AUTH_URL' | 'CTXMOOR_DAEMON_ALLOWED_ORIGINS' | 'CTXMOOR_DAEMON_ALLOWED_HOSTS' | 'CTXMOOR_QUARANTINE_DAYS' | 'CTXMOOR_ACTION_DIR' | 'CTXMOOR_ACTION_ALLOW_PRIVATE' | 'CTXMOOR_MAIL_COMMAND'>>;
 
 // re-export of the runtime ENV proxy, typed to this package's schema
 export const ENV = _ENV as unknown as Readonly<CoercedEnvSchema>;

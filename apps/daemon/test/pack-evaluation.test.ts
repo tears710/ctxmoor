@@ -1,6 +1,5 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import {
@@ -20,28 +19,10 @@ import {
 	listPackEvaluations,
 } from "../src/services/pack-evaluation";
 import { SourceService } from "../src/services/source-service";
-import { createHarness, type Harness, QODER, START } from "./fixtures/ctx5";
+import { type Harness, QODER, START } from "./fixtures/ctx5";
+import { tempLifecycle } from "./fixtures/lifecycle";
 
-const harnesses: Harness[] = [];
-const dirs: string[] = [];
-
-function harness(): Harness {
-	const created = createHarness();
-	harnesses.push(created);
-	return created;
-}
-
-function tempDir(prefix: string): string {
-	const dir = mkdtempSync(join(tmpdir(), prefix));
-	dirs.push(dir);
-	return dir;
-}
-
-afterEach(() => {
-	for (const current of harnesses.splice(0)) current.close();
-	for (const dir of dirs.splice(0))
-		rmSync(dir, { recursive: true, force: true });
-});
+const lifecycle = tempLifecycle();
 
 interface SeedOptions {
 	version: number;
@@ -51,7 +32,7 @@ interface SeedOptions {
 }
 
 async function seed(h: Harness, options: SeedOptions) {
-	const dir = tempDir("ctxmoor-eval-");
+	const dir = lifecycle.tempDir("ctxmoor-eval-");
 	writeFileSync(join(dir, "note.md"), `version ${options.version}`);
 	const sources = new SourceService({
 		db: h.db,
@@ -170,7 +151,7 @@ async function seed(h: Harness, options: SeedOptions) {
 
 describe("pack evaluations", () => {
 	test("passes a healthy version and persists the run", async () => {
-		const h = harness();
+		const h = lifecycle.harness();
 		const { versionId, packId } = await seed(h, {
 			version: 1,
 			claims: 3,
@@ -188,7 +169,7 @@ describe("pack evaluations", () => {
 	});
 
 	test("flags insufficient samples and coverage regressions against baseline", async () => {
-		const h = harness();
+		const h = lifecycle.harness();
 		const baseline = await seed(h, {
 			version: 1,
 			claims: 3,
@@ -233,7 +214,7 @@ describe("pack evaluations", () => {
 	});
 
 	test("blocks stale claims and deleted evidence sources", async () => {
-		const h = harness();
+		const h = lifecycle.harness();
 		const seeded = await seed(h, {
 			version: 1,
 			claims: 3,
@@ -266,7 +247,7 @@ describe("pack evaluations", () => {
 	});
 
 	test("confirmed citation conflicts count, self-reports alone do not", async () => {
-		const h = harness();
+		const h = lifecycle.harness();
 		const seeded = await seed(h, {
 			version: 1,
 			claims: 3,
@@ -354,7 +335,7 @@ describe("pack evaluations", () => {
 	});
 
 	test("gates distribution on the latest evaluation", async () => {
-		const h = harness();
+		const h = lifecycle.harness();
 		const seeded = await seed(h, { version: 1, claims: 3, evidenceClaims: 3 });
 		expect(evaluationGate(h.db, seeded.versionId)).toMatchObject({
 			verdict: "unverified",
@@ -430,7 +411,7 @@ describe("pack evaluations", () => {
 	});
 
 	test("rejects baselines from another pack", async () => {
-		const h = harness();
+		const h = lifecycle.harness();
 		const seeded = await seed(h, { version: 1, claims: 3, evidenceClaims: 3 });
 		expect(() =>
 			evaluatePackVersion(h.db, {
@@ -439,5 +420,17 @@ describe("pack evaluations", () => {
 				createdBy: "owner",
 			}),
 		).toThrow("same pack");
+	});
+
+	test("rejects a baseline that is not older than the candidate", async () => {
+		const h = lifecycle.harness();
+		const seeded = await seed(h, { version: 2, claims: 3, evidenceClaims: 3 });
+		expect(() =>
+			evaluatePackVersion(h.db, {
+				versionId: seeded.versionId,
+				baselineVersionId: seeded.versionId,
+				createdBy: "owner",
+			}),
+		).toThrow("older version");
 	});
 });

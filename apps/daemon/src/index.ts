@@ -92,6 +92,8 @@ export function startDaemon(
 		mcpRateLimitPerMinute: env.mcpRateLimitPerMinute,
 		ownerAuth,
 		authProxy,
+		trustedOrigins: env.allowedOrigins,
+		allowedHosts: env.allowedHosts,
 	});
 	const server = Bun.serve({
 		hostname: env.host,

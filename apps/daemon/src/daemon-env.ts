@@ -34,6 +34,13 @@ const envSchema = z.object({
 		.min(1)
 		.max(10_000)
 		.default(60),
+	/** Extra console origins (comma-separated) for CORS and origin checks. */
+	CTXMOOR_DAEMON_ALLOWED_ORIGINS: z.string().optional(),
+	/** Tunnel hostnames (comma-separated) allowed past the Host guard. */
+	CTXMOOR_DAEMON_ALLOWED_HOSTS: z.string().optional(),
+	CTXMOOR_ACTION_DIR: z.string().min(1).optional(),
+	CTXMOOR_ACTION_ALLOW_PRIVATE: z.enum(["0", "1"]).optional(),
+	CTXMOOR_MAIL_COMMAND: z.string().min(1).optional(),
 	NODE_ENV: z
 		.enum(["development", "test", "production"])
 		.default("development"),
@@ -54,6 +61,17 @@ export interface DaemonEnv {
 	mcpRateLimitPerMinute: number;
 	/** Auth proxy timeout; Better Auth cold starts can exceed five seconds. */
 	authTimeoutMs: number;
+	/** Extra console origins allowed for CORS and POST origin checks. */
+	allowedOrigins: string[];
+	/** Tunnel hostnames allowed past the loopback Host guard. */
+	allowedHosts: string[];
+}
+
+function parseList(value: string | undefined): string[] {
+	return (value ?? "")
+		.split(",")
+		.map((entry) => entry.trim())
+		.filter(Boolean);
 }
 
 export function loadEnv(
@@ -74,5 +92,7 @@ export function loadEnv(
 		consoleToken: parsed.CTXMOOR_CONSOLE_TOKEN,
 		mcpRateLimitPerMinute: parsed.CTXMOOR_MCP_RATE_LIMIT_PER_MIN,
 		authTimeoutMs: parsed.CTXMOOR_DAEMON_AUTH_TIMEOUT_MS,
+		allowedOrigins: parseList(parsed.CTXMOOR_DAEMON_ALLOWED_ORIGINS),
+		allowedHosts: parseList(parsed.CTXMOOR_DAEMON_ALLOWED_HOSTS),
 	};
 }

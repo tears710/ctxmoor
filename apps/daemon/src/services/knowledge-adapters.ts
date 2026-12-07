@@ -384,6 +384,21 @@ function isDingTalkDocument(node: Record<string, unknown>): boolean {
 	);
 }
 
+/** Incremental cursor: an unchanged path is kept as a metadata-only document. */
+function skipUnchanged(
+	known: KnowledgeKnown | undefined,
+	path: string,
+	updatedAt: number | null,
+): boolean {
+	return (
+		updatedAt !== null &&
+		known !== undefined &&
+		known.cursor > 0 &&
+		known.paths.has(path) &&
+		updatedAt <= known.cursor
+	);
+}
+
 async function collectDingTalk(
 	config: KnowledgeBaseConfig,
 	run: CommandRunner,
@@ -415,14 +430,12 @@ async function collectDingTalk(
 			numberField(node, ["updateTime", "updatedAt"]),
 		);
 		if (updatedAt !== null && updatedAt > cursor) cursor = updatedAt;
-		if (
-			updatedAt !== null &&
-			known !== undefined &&
-			known.cursor > 0 &&
-			known.paths.has(path) &&
-			updatedAt <= known.cursor
-		) {
-			docs.push({ path, mime: "text/markdown", remoteUpdatedAt: updatedAt });
+		if (skipUnchanged(known, path, updatedAt)) {
+			docs.push({
+				path,
+				mime: "text/markdown",
+				remoteUpdatedAt: updatedAt ?? undefined,
+			});
 			continue;
 		}
 		try {
@@ -534,14 +547,12 @@ async function collectFeishu(
 			]),
 		);
 		if (updatedAt !== null && updatedAt > cursor) cursor = updatedAt;
-		if (
-			updatedAt !== null &&
-			known !== undefined &&
-			known.cursor > 0 &&
-			known.paths.has(path) &&
-			updatedAt <= known.cursor
-		) {
-			docs.push({ path, mime: "text/markdown", remoteUpdatedAt: updatedAt });
+		if (skipUnchanged(known, path, updatedAt)) {
+			docs.push({
+				path,
+				mime: "text/markdown",
+				remoteUpdatedAt: updatedAt ?? undefined,
+			});
 			continue;
 		}
 		try {

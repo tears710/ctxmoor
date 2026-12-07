@@ -177,6 +177,45 @@ function requireLease(
 	return usable;
 }
 
+interface ReadableLeaseSources {
+	blocked: Set<string>;
+	sources: UsableLease["summary"]["sources"];
+}
+
+/** Lease sources that stay readable after the quality gate, plus what it hid. */
+function readableLeaseSources(
+	runtime: ToolRuntime,
+	usable: UsableLease,
+	options: { requireContentIngested?: boolean; sourceId?: string } = {},
+): ReadableLeaseSources {
+	const candidates = usable.summary.sources
+		.filter((source) => source.allowed)
+		.filter(
+			(source) => !options.requireContentIngested || source.contentIngested,
+		);
+	const blocked = blockedDerivedSourceIds(
+		runtime.db,
+		candidates.map((source) => source.sourceId),
+	);
+	return {
+		blocked,
+		sources: candidates.filter(
+			(source) =>
+				(!options.sourceId || source.sourceId === options.sourceId) &&
+				!blocked.has(source.sourceId),
+		),
+	};
+}
+
+function withoutReservedPayload(
+	payload: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+	if (!payload || !("__answerability" in payload)) return payload;
+	const next = { ...payload };
+	delete next.__answerability;
+	return next;
+}
+
 function packContent(
 	runtime: ToolRuntime,
 	scopes: Scope[],
@@ -206,8 +245,9 @@ function packContent(
 }
 
 /**
- * The gateway tools from spec §7.1 plus the ontology reads. Nothing else is
- * registered; the names are part of the public contract.
+ * The registered gateway tools: spec §7.1 reads/writes plus the ontology and
+ * answerability helpers. This list is the public contract; the gateway test
+ * compares it against the live registration, so new tools must be added here.
  */
 export const GATEWAY_TOOL_NAMES = [
 	"capability.search",
@@ -216,6 +256,7 @@ export const GATEWAY_TOOL_NAMES = [
 	"context.sources",
 	"context.memory",
 	"context.search",
+	"context.answerable",
 	"context.feedback",
 	"action.request",
 	"action.status",
@@ -335,22 +376,15 @@ export function registerGatewayTools(
 		async ({ leaseToken, sourceId, path, query, limit, maxChars, cursor }) =>
 			runTool(runtime, "load", async (refs) => {
 				const usable = requireLease(runtime, leaseToken, refs);
-				const allowedSources = usable.summary.sources.filter(
-					(source) => source.allowed,
-				);
-				const blocked = blockedDerivedSourceIds(
-					runtime.db,
-					allowedSources.map((source) => source.sourceId),
-				);
+				const { blocked, sources } = readableLeaseSources(runtime, usable, {
+					sourceId,
+				});
 				if (sourceId && blocked.has(sourceId)) {
 					throw new ContextError(
 						"DENIED",
 						"source is blocked by its quality evaluation",
 					);
 				}
-				const sources = allowedSources.filter(
-					(source) => !blocked.has(source.sourceId),
-				);
 				const source = sourceId
 					? sources.find((item) => item.sourceId === sourceId)
 					: (sources.find((item) => item.contentIngested) ?? sources[0]);
@@ -472,16 +506,16 @@ export function registerGatewayTools(
 			runTool(runtime, "cite", async (refs) => {
 				const usable = requireLease(runtime, leaseToken, refs);
 				const needle = query.toLowerCase();
-				const searchable = usable.summary.sources
-					.filter((source) => source.allowed && source.contentIngested)
-					.filter((source) => !sourceId || source.sourceId === sourceId);
-				const blocked = blockedDerivedSourceIds(
-					runtime.db,
-					searchable.map((source) => source.sourceId),
-				);
-				const sources = searchable.filter(
-					(source) => !blocked.has(source.sourceId),
-				);
+				const { blocked, sources } = readableLeaseSources(runtime, usable, {
+					requireContentIngested: true,
+					sourceId,
+				});
+				if (sourceId && blocked.has(sourceId)) {
+					throw new ContextError(
+						"DENIED",
+						"source is blocked by its quality evaluation",
+					);
+				}
 				const service = new SourceService({
 					db: runtime.db,
 					cipher: runtime.cipher,
@@ -578,16 +612,10 @@ export function registerGatewayTools(
 		async ({ leaseToken, question, sourceId }) =>
 			runTool(runtime, "cite", async (refs) => {
 				const usable = requireLease(runtime, leaseToken, refs);
-				const searchable = usable.summary.sources
-					.filter((source) => source.allowed && source.contentIngested)
-					.filter((source) => !sourceId || source.sourceId === sourceId);
-				const blocked = blockedDerivedSourceIds(
-					runtime.db,
-					searchable.map((source) => source.sourceId),
-				);
-				const sources = searchable.filter(
-					(source) => !blocked.has(source.sourceId),
-				);
+				const { sources } = readableLeaseSources(runtime, usable, {
+					requireContentIngested: true,
+					sourceId,
+				});
 				const result = new AnswerabilityService({
 					db: runtime.db,
 					cipher: runtime.cipher,
@@ -976,6 +1004,7 @@ export function registerGatewayTools(
 					evidenceGate || !(mode === "allow" || modeAllowsAction(mode, risk))
 						? "always"
 						: "auto";
+				const callerPayload = withoutReservedPayload(payload);
 				const request = createActionRequest(
 					runtime.db,
 					{
@@ -986,7 +1015,7 @@ export function registerGatewayTools(
 						// the console; the agent reads it back via action.status.
 						payload: answerability
 							? {
-									...(payload ?? {}),
+									...(callerPayload ?? {}),
 									__answerability: {
 										question: question ?? null,
 										coverage: answerability.coverage,
@@ -996,7 +1025,7 @@ export function registerGatewayTools(
 										basisSummary: answerability.basisSummary,
 									},
 								}
-							: payload,
+							: callerPayload,
 						reason,
 						targetScope,
 						writesSystem,

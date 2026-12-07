@@ -53,10 +53,28 @@ export interface AppDependencies extends Pick<DbHandle, "db" | "sqlite"> {
 	authProxy?: AuthProxy;
 	afterBind?: (userId: string) => Promise<void> | void;
 	trustedOrigins?: string[];
+	/** Public hosts a tunnel forwards to this loopback daemon. */
+	allowedHosts?: string[];
 }
 
 /** The console runs on a separate loopback origin during local dev. */
 const LOOPBACK_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "localhost", "::1"]);
+
+function normalizeHostname(value: string): string {
+	return value
+		.trim()
+		.toLowerCase()
+		.replace(/^\[|\]$/g, "");
+}
+
+function hostnameOf(host: string): string | null {
+	try {
+		return normalizeHostname(new URL(`http://${host}`).hostname);
+	} catch {
+		return null;
+	}
+}
 const DEFAULT_CONSOLE_ORIGINS = [
 	"http://localhost:3001",
 	"http://127.0.0.1:3001",
@@ -85,18 +103,23 @@ export function createApp(deps: AppDependencies): Hono<{
 		...DEFAULT_CONSOLE_ORIGINS,
 		...(deps.trustedOrigins ?? []),
 	]);
+	const allowedHosts = new Set(
+		(deps.allowedHosts ?? []).map(normalizeHostname).filter(Boolean),
+	);
+	const trustedHost = (hostname: string | null): boolean =>
+		hostname !== null &&
+		(LOOPBACK_HOSTNAMES.has(hostname) || allowedHosts.has(hostname));
 
 	app.use(secureHeaders());
 	app.use(bodyLimit({ maxSize: 1024 * 1024 }));
 
 	app.use(async (c, next) => {
 		c.header("Cache-Control", "no-store");
-		const hostname = new URL(c.req.url).hostname;
+		const hostname = normalizeHostname(new URL(c.req.url).hostname);
 		const host = c.req.header("host");
 		if (
-			(hostname !== "127.0.0.1" && hostname !== "localhost") ||
-			(host !== undefined &&
-				!/^(127\.0\.0\.1|localhost)(?::\d{1,5})?$/.test(host))
+			!trustedHost(hostname) ||
+			(host !== undefined && !trustedHost(hostnameOf(host)))
 		) {
 			return c.json({ error: "Untrusted host" }, 403);
 		}

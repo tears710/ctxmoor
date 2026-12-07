@@ -1,5 +1,5 @@
 import type { Scope } from "@ctxmoor/core";
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { DaemonDatabase } from "../db/client";
 import { parseObject, parseStringArray } from "../db/json";
 import {
@@ -335,10 +335,14 @@ export function evaluatePackVersion(
 			.from(memoryPackVersions)
 			.where(eq(memoryPackVersions.id, input.baselineVersionId))
 			.get();
-		if (!baselineVersion || baselineVersion.packId !== version.packId) {
+		if (
+			!baselineVersion ||
+			baselineVersion.packId !== version.packId ||
+			baselineVersion.version >= version.version
+		) {
 			throw new ContextError(
 				"INVALID_INPUT",
-				"baseline must be a version of the same pack",
+				"baseline must be an older version of the same pack",
 			);
 		}
 		const baselineMetrics = computeMetrics(db, input.baselineVersionId);
@@ -433,16 +437,29 @@ export function blockedDerivedSourceIds(
 	sourceIds: string[],
 ): Set<string> {
 	if (sourceIds.length === 0) return new Set();
+	const blocked = new Set<string>();
 	const versions = db
 		.select()
 		.from(memoryPackVersions)
 		.where(inArray(memoryPackVersions.derivedSourceId, sourceIds))
 		.all();
-	const blocked = new Set<string>();
 	for (const version of versions) {
 		if (!version.derivedSourceId) continue;
 		if (evaluationGate(db, version.id).hardBlocked) {
 			blocked.add(version.derivedSourceId);
+		}
+	}
+	// The follow channel reuses one source across versions, so it is gated by
+	// the pack's current version instead of a frozen version row.
+	const channelPacks = db
+		.select()
+		.from(memoryPacks)
+		.where(inArray(memoryPacks.channelSourceId, sourceIds))
+		.all();
+	for (const pack of channelPacks) {
+		if (!pack.channelSourceId || !pack.currentVersionId) continue;
+		if (evaluationGate(db, pack.currentVersionId).hardBlocked) {
+			blocked.add(pack.channelSourceId);
 		}
 	}
 	return blocked;
@@ -455,14 +472,19 @@ export function listPackEvaluations(
 	const rows = db
 		.select()
 		.from(packEvaluations)
-		.orderBy(desc(packEvaluations.createdAt))
-		.all()
-		.filter(
-			(row) =>
-				(filter.packId === undefined || row.packId === filter.packId) &&
-				(filter.versionId === undefined || row.versionId === filter.versionId),
+		.where(
+			and(
+				filter.packId === undefined
+					? undefined
+					: eq(packEvaluations.packId, filter.packId),
+				filter.versionId === undefined
+					? undefined
+					: eq(packEvaluations.versionId, filter.versionId),
+			),
 		)
-		.slice(0, filter.limit ?? 50);
+		.orderBy(desc(packEvaluations.createdAt))
+		.limit(filter.limit ?? 50)
+		.all();
 	return rows.map((row) => ({
 		id: row.id,
 		packId: row.packId,

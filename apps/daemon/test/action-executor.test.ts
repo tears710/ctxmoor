@@ -177,7 +177,13 @@ describe("action execution", () => {
 			},
 			h.clock.now,
 		);
-		decideActionRequest(h.db, privateTarget.id, "approved", "owner", h.clock.now);
+		decideActionRequest(
+			h.db,
+			privateTarget.id,
+			"approved",
+			"owner",
+			h.clock.now,
+		);
 		const blocked = await executeActionRequest(h.db, privateTarget.id, {
 			now: h.clock.now,
 			lookupImpl: (async () => [{ address: "10.0.0.8", family: 4 }]) as never,
@@ -284,6 +290,34 @@ describe("action execution", () => {
 		expect(blocked.executionError).toContain("newline");
 	});
 
+	test("email.send takes recipients from target, never payload.to", async () => {
+		const h = harness();
+		const request = createActionRequest(
+			h.db,
+			{
+				agentId: QODER,
+				actionType: "email.send",
+				target: null,
+				payload: {
+					to: "owner@example.com",
+					subject: "x",
+					body: "hello",
+				},
+				approval: "auto",
+			},
+			h.clock.now,
+		);
+		decideActionRequest(h.db, request.id, "approved", "owner", h.clock.now);
+		const rejected = await executeActionRequest(h.db, request.id, {
+			now: h.clock.now,
+			mailSender: async () => {
+				throw new Error("mail must not be sent");
+			},
+		});
+		expect(rejected.status).toBe("failed");
+		expect(rejected.executionError).toContain("1-5 recipients");
+	});
+
 	test("email.send fails clearly without a mail bridge and treats spawn errors as unknown", async () => {
 		const h = harness();
 		const request = createActionRequest(
@@ -326,7 +360,7 @@ describe("action execution", () => {
 		expect(unknown.status).toBe("unknown");
 	});
 
-test("pending, unsupported and escaping actions never run", async () => {
+	test("pending, unsupported and escaping actions never run", async () => {
 		const h = harness();
 		const dir = tempDir("ctxmoor-actions-deny-");
 		const pending = createActionRequest(

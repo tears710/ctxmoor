@@ -1,32 +1,22 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { memoryClaims, ontologyEntities } from "../src/db/schema";
 import { AnswerabilityService, tokenize } from "../src/services/answerability";
 import { SourceService } from "../src/services/source-service";
-import { createHarness, type Harness, START } from "./fixtures/ctx5";
+import { type Harness, START } from "./fixtures/ctx5";
+import { tempLifecycle } from "./fixtures/lifecycle";
 
-const harnesses: Harness[] = [];
-const dirs: string[] = [];
-
-afterEach(() => {
-	for (const harness of harnesses.splice(0)) {
-		harness.close();
-	}
-	for (const dir of dirs.splice(0)) {
-		rmSync(dir, { recursive: true, force: true });
-	}
-});
+const lifecycle = tempLifecycle();
+let sourceSeq = 0;
 
 async function ingestedSource(h: Harness, content: string): Promise<string> {
-	const dir = mkdtempSync(join(tmpdir(), "ctxmoor-answerable-"));
-	dirs.push(dir);
+	const dir = lifecycle.tempDir("ctxmoor-answerable-");
 	writeFileSync(join(dir, "brief.md"), content);
 	const sources = new SourceService({ db: h.db, now: h.clock.now });
 	const source = sources.create({
 		kind: "local_file",
-		name: `answerability-${dirs.length}`,
+		name: `answerability-${++sourceSeq}`,
 		config: { path: dir },
 		scopes: ["source:local:notes"],
 	});
@@ -108,8 +98,7 @@ describe("answerability tokenizer", () => {
 
 describe("answerability assess", () => {
 	test("marks a covered question answerable", async () => {
-		const h = createHarness();
-		harnesses.push(h);
+		const h = lifecycle.harness();
 		const sourceId = await ingestedSource(
 			h,
 			"GitHub issues are tracked in the GitHub repository. Revenue is recognized monthly.",
@@ -121,8 +110,7 @@ describe("answerability assess", () => {
 	});
 
 	test("reports uncovered concepts instead of guessing", async () => {
-		const h = createHarness();
-		harnesses.push(h);
+		const h = lifecycle.harness();
 		const sourceId = await ingestedSource(
 			h,
 			"GitHub issues live in the repository.",
@@ -135,8 +123,7 @@ describe("answerability assess", () => {
 	});
 
 	test("reports zero sources when nothing is authorized", async () => {
-		const h = createHarness();
-		harnesses.push(h);
+		const h = lifecycle.harness();
 		const result = assess(h, "github issues", []);
 		expect(result.coverage).toBe(0);
 		expect(result.sourcesScanned).toBe(0);
@@ -144,8 +131,7 @@ describe("answerability assess", () => {
 	});
 
 	test("links ontology entities mentioned in the question", async () => {
-		const h = createHarness();
-		harnesses.push(h);
+		const h = lifecycle.harness();
 		const sourceId = await ingestedSource(h, "Apollo is the launch codename.");
 		addEntity(h, {
 			type: "project",

@@ -1,37 +1,20 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-	memoryPackVersions,
 	memoryPacks,
+	memoryPackVersions,
 	packEvaluations,
 } from "../src/db/schema";
+import { blockedDerivedSourceIds } from "../src/services/pack-evaluation";
 import { SourceService } from "../src/services/source-service";
-import { createHarness, type Harness, START } from "./fixtures/ctx5";
+import { type Harness, START } from "./fixtures/ctx5";
+import { tempLifecycle } from "./fixtures/lifecycle";
 
-const harnesses: Harness[] = [];
-const dirs: string[] = [];
-
-function harness(): Harness {
-	const created = createHarness();
-	harnesses.push(created);
-	return created;
-}
-
-function tempDir(prefix: string): string {
-	const dir = mkdtempSync(join(tmpdir(), prefix));
-	dirs.push(dir);
-	return dir;
-}
-
-afterEach(() => {
-	for (const current of harnesses.splice(0)) current.close();
-	for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
+const lifecycle = tempLifecycle();
 
 async function seedPack(h: Harness) {
-	const dir = tempDir("ctxmoor-pack-gate-");
+	const dir = lifecycle.tempDir("ctxmoor-pack-gate-");
 	writeFileSync(join(dir, "note.md"), "# memory\n\nfact");
 	const sources = new SourceService({
 		db: h.db,
@@ -88,7 +71,7 @@ async function seedPack(h: Harness) {
 
 describe("pack distribution gate", () => {
 	test("blocked evaluations prevent enabling follow until a later pass", async () => {
-		const h = harness();
+		const h = lifecycle.harness();
 		const seeded = await seedPack(h);
 		h.db
 			.insert(packEvaluations)
@@ -104,9 +87,9 @@ describe("pack distribution gate", () => {
 				createdAt: START + 10,
 			})
 			.run();
-		expect(() =>
-			h.services.memoryPacks.enableFollow(seeded.packId),
-		).toThrow("blocked");
+		expect(() => h.services.memoryPacks.enableFollow(seeded.packId)).toThrow(
+			"blocked",
+		);
 
 		h.db
 			.insert(packEvaluations)
@@ -125,5 +108,60 @@ describe("pack distribution gate", () => {
 		const followed = h.services.memoryPacks.enableFollow(seeded.packId);
 		expect(followed.packId).toBe(seeded.packId);
 		expect(followed.versionId).toBe(seeded.versionId);
+	});
+
+	test("the follow channel is gated by the current version's latest run", async () => {
+		const h = lifecycle.harness();
+		const seeded = await seedPack(h);
+		h.db
+			.insert(packEvaluations)
+			.values({
+				id: "eval_channel_pass",
+				packId: seeded.packId,
+				versionId: seeded.versionId,
+				baselineVersionId: null,
+				verdict: "pass",
+				metricsJson: "{}",
+				comparisonJson: null,
+				createdBy: "owner",
+				createdAt: START + 10,
+			})
+			.run();
+		const followed = h.services.memoryPacks.enableFollow(seeded.packId);
+		expect(blockedDerivedSourceIds(h.db, [followed.sourceId]).size).toBe(0);
+
+		h.db
+			.insert(packEvaluations)
+			.values({
+				id: "eval_channel_blocked",
+				packId: seeded.packId,
+				versionId: seeded.versionId,
+				baselineVersionId: null,
+				verdict: "blocked",
+				metricsJson: "{}",
+				comparisonJson: null,
+				createdBy: "owner",
+				createdAt: START + 20,
+			})
+			.run();
+		expect(
+			blockedDerivedSourceIds(h.db, [followed.sourceId]).has(followed.sourceId),
+		).toBe(true);
+
+		h.db
+			.insert(packEvaluations)
+			.values({
+				id: "eval_channel_repass",
+				packId: seeded.packId,
+				versionId: seeded.versionId,
+				baselineVersionId: null,
+				verdict: "pass",
+				metricsJson: "{}",
+				comparisonJson: null,
+				createdBy: "owner",
+				createdAt: START + 30,
+			})
+			.run();
+		expect(blockedDerivedSourceIds(h.db, [followed.sourceId]).size).toBe(0);
 	});
 });

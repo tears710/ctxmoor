@@ -56,16 +56,24 @@ function requireTwin(
 	return twin;
 }
 
+function newest(rows: Row[]): Row | undefined {
+	return rows.reduce<Row | undefined>(
+		(top, row) => (!top || row.version > top.version ? row : top),
+		undefined,
+	);
+}
+
 function latest(
 	db: DaemonDatabase | Transaction,
 	twinId: string,
 ): Row | undefined {
-	return db
-		.select()
-		.from(personaVersions)
-		.where(eq(personaVersions.twinId, twinId))
-		.all()
-		.sort((left, right) => right.version - left.version)[0];
+	return newest(
+		db
+			.select()
+			.from(personaVersions)
+			.where(eq(personaVersions.twinId, twinId))
+			.all(),
+	);
 }
 
 function baseline(tx: Transaction, twinId: string, at: number): void {
@@ -143,7 +151,7 @@ export function proposePersonaVersion(
 				"one persona proposal is already in flight",
 			);
 		}
-		const current = rows.sort((left, right) => right.version - left.version)[0];
+		const current = newest(rows);
 		const version = (current?.version ?? 0) + 1;
 		const row = {
 			id: newId("pver", at),
@@ -191,12 +199,14 @@ function applyPersona(
 
 function activeContent(tx: Transaction, twinId: string): string {
 	return (
-		tx
-			.select()
-			.from(personaVersions)
-			.where(eq(personaVersions.twinId, twinId))
-			.all()
-			.find((row) => row.status === "active")?.content ?? ""
+		newest(
+			tx
+				.select()
+				.from(personaVersions)
+				.where(eq(personaVersions.twinId, twinId))
+				.all()
+				.filter((row) => row.status === "active"),
+		)?.content ?? ""
 	);
 }
 
@@ -333,9 +343,7 @@ export function rollbackPersonaVersion(
 			.from(personaVersions)
 			.where(eq(personaVersions.twinId, twinId))
 			.all();
-		const current = rows
-			.filter((row) => row.status === "active")
-			.sort((left, right) => right.version - left.version)[0];
+		const current = newest(rows.filter((row) => row.status === "active"));
 		if (!current?.parentVersionId) {
 			throw new ContextError(
 				"INVALID_STATE",
@@ -343,9 +351,7 @@ export function rollbackPersonaVersion(
 			);
 		}
 		const target = requireVersion(tx, current.parentVersionId);
-		const version =
-			(rows.sort((left, right) => right.version - left.version)[0]?.version ??
-				0) + 1;
+		const version = (newest(rows)?.version ?? 0) + 1;
 		for (const row of rows.filter((entry) => entry.status === "active")) {
 			tx.update(personaVersions)
 				.set({ status: "archived", updatedAt: at })

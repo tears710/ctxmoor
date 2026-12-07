@@ -146,7 +146,8 @@ interface AdapterDeps {
 
 function privateIPv4(address: string): boolean {
 	const parts = address.split(".").map(Number);
-	if (parts.length !== 4 || parts.some((part) => Number.isNaN(part))) return true;
+	if (parts.length !== 4 || parts.some((part) => Number.isNaN(part)))
+		return true;
 	const [a, b] = parts as [number, number, number, number];
 	return (
 		a === 0 ||
@@ -181,10 +182,7 @@ function privateAddress(address: string): boolean {
 	return true;
 }
 
-async function webhookTarget(
-	raw: string,
-	deps: AdapterDeps,
-): Promise<URL> {
+async function webhookTarget(raw: string, deps: AdapterDeps): Promise<URL> {
 	const allowPrivate = deps.env[ALLOW_PRIVATE_ENV] === "1";
 	let url: URL;
 	try {
@@ -195,7 +193,10 @@ async function webhookTarget(
 	if (url.username || url.password) {
 		throw new ActionExecutionError("webhook url must not embed credentials");
 	}
-	if (url.protocol !== "https:" && !(allowPrivate && url.protocol === "http:")) {
+	if (
+		url.protocol !== "https:" &&
+		!(allowPrivate && url.protocol === "http:")
+	) {
 		throw new ActionExecutionError("webhook url must use https");
 	}
 	if (!allowPrivate) {
@@ -210,7 +211,9 @@ async function webhookTarget(
 			throw new ActionExecutionError("webhook host cannot be resolved");
 		}
 		if (addresses.some((entry) => privateAddress(entry.address))) {
-			throw new ActionExecutionError("webhook host resolves to a private address");
+			throw new ActionExecutionError(
+				"webhook host resolves to a private address",
+			);
 		}
 	}
 	return url;
@@ -299,7 +302,9 @@ function mailRecipients(value: unknown): string[] {
 	return recipients;
 }
 
-function defaultMailSender(env: Record<string, string | undefined>): MailSender {
+function defaultMailSender(
+	env: Record<string, string | undefined>,
+): MailSender {
 	return async (message) => {
 		const configured = env.CTXMOOR_MAIL_COMMAND?.trim();
 		if (!configured) {
@@ -345,7 +350,7 @@ async function emailSend(
 	deps: AdapterDeps,
 ): Promise<Record<string, unknown>> {
 	// Payload strings pass through redaction, so recipients ride on `target`.
-	const recipients = mailRecipients(context.target ?? context.payload.to);
+	const recipients = mailRecipients(context.target);
 	const subject = headerValue(context.payload.subject, "subject");
 	const body =
 		typeof context.payload.body === "string" ? context.payload.body : "";
@@ -397,6 +402,21 @@ function defaultAdapters(deps: AdapterDeps): ActionAdapterRegistry {
 	};
 }
 
+function adapterDeps(
+	env: Record<string, string | undefined>,
+	overrides: Pick<
+		ExecuteActionOptions,
+		"fetchImpl" | "lookupImpl" | "mailSender"
+	> = {},
+): AdapterDeps {
+	return {
+		env,
+		fetchImpl: overrides.fetchImpl ?? fetch,
+		lookupImpl: overrides.lookupImpl ?? dnsLookup,
+		mailSender: overrides.mailSender ?? defaultMailSender(env),
+	};
+}
+
 export interface ExecuteActionOptions {
 	adapters?: ActionAdapterRegistry;
 	env?: Record<string, string | undefined>;
@@ -421,12 +441,13 @@ export async function executeActionRequest(
 	const env = options.env ?? process.env;
 	const adapters =
 		options.adapters ??
-		defaultAdapters({
-			env,
-			fetchImpl: options.fetchImpl ?? fetch,
-			lookupImpl: options.lookupImpl ?? dnsLookup,
-			mailSender: options.mailSender ?? defaultMailSender(env),
-		});
+		defaultAdapters(
+			adapterDeps(env, {
+				fetchImpl: options.fetchImpl,
+				lookupImpl: options.lookupImpl,
+				mailSender: options.mailSender,
+			}),
+		);
 	const row = db
 		.select()
 		.from(actionRequests)
@@ -547,12 +568,7 @@ export async function executeActionRequest(
 export function executionAdapters(
 	env: Record<string, string | undefined> = process.env,
 ): ActionAdapterRegistry {
-	return defaultAdapters({
-		env,
-		fetchImpl: fetch,
-		lookupImpl: dnsLookup,
-		mailSender: defaultMailSender(env),
-	});
+	return defaultAdapters(adapterDeps(env));
 }
 
 /** Auto-admit only actions this daemon can actually execute. */
@@ -560,15 +576,7 @@ export function supportsActionType(
 	actionType: string,
 	env: Record<string, string | undefined> = process.env,
 ): boolean {
-	return (
-		actionType in
-		defaultAdapters({
-			env,
-			fetchImpl: fetch,
-			lookupImpl: dnsLookup,
-			mailSender: defaultMailSender(env),
-		})
-	);
+	return actionType in defaultAdapters(adapterDeps(env));
 }
 
 /** Kept for callers that already hold an agent id; the owner path uses the db. */

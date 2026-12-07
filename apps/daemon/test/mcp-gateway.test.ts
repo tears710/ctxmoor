@@ -12,8 +12,14 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { eq } from "drizzle-orm";
 import { createApp } from "../src/app";
-import { activationEvidence, runtimeLeases } from "../src/db/schema";
-import { createMcpGateway } from "../src/mcp/gateway";
+import {
+	activationEvidence,
+	memoryPacks,
+	memoryPackVersions,
+	packEvaluations,
+	runtimeLeases,
+} from "../src/db/schema";
+import { createMcpGateway, GATEWAY_TOOL_NAMES } from "../src/mcp/index";
 import { AgentRateLimiter } from "../src/mcp/rate-limit";
 import { issueAgentKey, setAgentStatus } from "../src/services/agent-service";
 import { revokeGrant, upsertGrant } from "../src/services/grant-service";
@@ -134,28 +140,11 @@ async function issueLease(
 }
 
 describe("MCP gateway tools", () => {
-	test("exposes the spec tools plus ontology reads", async () => {
+	test("registers exactly the public tool contract", async () => {
 		const fx = createFixture();
 		const client = await connect(fx, fx.qoderKey);
 		const tools = (await client.listTools()).tools.map((tool) => tool.name);
-		expect(tools.sort()).toEqual(
-			[
-				"action.request",
-				"action.status",
-				"capability.request",
-				"capability.search",
-				"context.answerable",
-				"context.pack",
-				"context.sources",
-				"context.memory",
-				"context.search",
-				"context.feedback",
-				"ontology.get",
-				"ontology.neighbors",
-				"ontology.search",
-				"ontology.stats",
-			].sort(),
-		);
+		expect(tools.sort()).toEqual([...GATEWAY_TOOL_NAMES].sort());
 	});
 
 	test("context.pack issues an agent-bound lease and lists authorized capabilities", async () => {
@@ -932,6 +921,118 @@ describe("manifest sources through the gateway", () => {
 			});
 			expect(rest.body.returned).toBe(1);
 			expect(rest.body.hasMore).toBe(false);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	test("context.search denies an explicitly blocked source", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "ctxmoor-mcp-gate-read-"));
+		try {
+			writeFileSync(join(dir, "note.md"), "blocked body");
+			const fx = createFixture();
+			const client = await connect(fx, fx.qoderKey);
+			const sources = new SourceService({ db: fx.h.db });
+			const manifest = sources.createManifest({
+				kind: "agent_memory",
+				name: "qoder:gate-read",
+				config: {
+					root: dir,
+					scope: "user",
+					client: "qoder",
+					entryCount: 1,
+					totalBytes: 20,
+					entries: [
+						{ path: join(dir, "note.md"), bytes: 20, hash: "c".repeat(64) },
+					],
+					contentIngested: false,
+				},
+				scopes: ["memory:read"],
+			});
+			sources.setStatus(manifest.id, "active");
+			const grant = upsertGrant(fx.h.db, {
+				agentId: QODER,
+				capabilityType: "source",
+				capabilityId: manifest.id,
+				mode: "readonly",
+				scopes: ["memory:read"],
+			});
+			const pack = fx.h.services.compiler.create({
+				task: "gate-read",
+				scopes: ["memory:read"],
+				grantIds: [grant.id],
+				sourceRefs: [manifest.id],
+			});
+			fx.h.services.compiler.preview(pack.id);
+			fx.h.services.compiler.activate(pack.id);
+			await sources.sync(manifest.id);
+
+			fx.h.db
+				.insert(memoryPacks)
+				.values({
+					id: "mpack_gate_read",
+					name: "gate-read-pack",
+					description: null,
+					scopeKey: "memory:read",
+					scopesJson: JSON.stringify(["memory:read"]),
+					status: "active",
+					currentVersionId: null,
+					channelSourceId: null,
+					deletedAt: null,
+					createdAt: START,
+					updatedAt: START,
+				})
+				.run();
+			fx.h.db
+				.insert(memoryPackVersions)
+				.values({
+					id: "mpv_gate_read",
+					packId: "mpack_gate_read",
+					version: 1,
+					parentVersionId: null,
+					status: "published",
+					contentHash: "d".repeat(64),
+					claimIdsJson: "[]",
+					claimDigestsJson: "[]",
+					evidenceSnapshotIdsJson: "[]",
+					statsJson: "{}",
+					derivedSourceId: manifest.id,
+					note: null,
+					publishedAt: START,
+					createdAt: START,
+					updatedAt: START,
+				})
+				.run();
+			fx.h.db
+				.insert(packEvaluations)
+				.values({
+					id: "eval_gate_read",
+					packId: "mpack_gate_read",
+					versionId: "mpv_gate_read",
+					baselineVersionId: null,
+					verdict: "blocked",
+					metricsJson: "{}",
+					comparisonJson: null,
+					createdBy: "owner",
+					createdAt: START + 10,
+				})
+				.run();
+
+			const lease = await issueLease(client, pack.id);
+			const denied = await call(client, "context.search", {
+				leaseToken: lease.leaseToken,
+				query: "body",
+				sourceId: manifest.id,
+			});
+			expect(denied.isError).toBe(true);
+			expect(denied.body.error?.code).toBe("DENIED");
+
+			const filtered = await call(client, "context.search", {
+				leaseToken: lease.leaseToken,
+				query: "body",
+			});
+			expect(filtered.isError).toBe(false);
+			expect(filtered.body.total).toBe(0);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}

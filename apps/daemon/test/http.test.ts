@@ -32,6 +32,8 @@ describe("daemon http surface", () => {
 			nodeEnv: "test",
 			mcpRateLimitPerMinute: 60,
 			authTimeoutMs: DEFAULT_AUTH_TIMEOUT_MS,
+			allowedOrigins: [],
+			allowedHosts: [],
 		};
 		daemon = startDaemon(env, {
 			verifier: async (headers) =>

@@ -17,7 +17,7 @@ afterEach(() => {
 	for (const current of harnesses.splice(0)) current.close();
 });
 
-function appFor(h: Harness) {
+function appFor(h: Harness, allowedHosts?: string[]) {
 	const at = h.clock.now();
 	h.db
 		.insert(ownerBindings)
@@ -32,6 +32,7 @@ function appFor(h: Harness) {
 		services: h.services,
 		ownerAuth,
 		trustedOrigins: ["https://console.example.com"],
+		allowedHosts,
 	});
 }
 
@@ -108,5 +109,19 @@ describe("remote console security contract", () => {
 			body: JSON.stringify({ id: "action_missing" }),
 		});
 		expect(response.status).toBe(403);
+	});
+
+	test("tunnel hosts pass only when allow-listed", async () => {
+		const h = harness();
+		const app = appFor(h, ["ctxmoor-test.trycloudflare.com"]);
+		const tunnel = await app.request("/healthz", {
+			headers: { host: "ctxmoor-test.trycloudflare.com" },
+		});
+		expect(tunnel.status).toBe(200);
+
+		const stranger = await app.request("/healthz", {
+			headers: { host: "evil.example.com" },
+		});
+		expect(stranger.status).toBe(403);
 	});
 });

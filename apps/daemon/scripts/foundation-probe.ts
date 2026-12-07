@@ -34,6 +34,8 @@ try {
 		nodeEnv: "test",
 		mcpRateLimitPerMinute: 60,
 		authTimeoutMs: DEFAULT_AUTH_TIMEOUT_MS,
+		allowedOrigins: [],
+		allowedHosts: [],
 	});
 	const health = await fetch(`${daemon.url}/healthz`).then((response) =>
 		response.json(),
