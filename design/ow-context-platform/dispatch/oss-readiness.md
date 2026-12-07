@@ -22,7 +22,7 @@
 | 批次 | 内容 | 状态 | 证据 |
 | --- | --- | --- | --- |
 | 1 | CI + 社区健康文件 + Biome 范围收敛 | ✅ 已提交 | `7e9e32e`；verify 506/0；biome ci 0 error / 381 文件 |
-| 2 | 重写根 README：去掉 Better-T-Stack 样板，补真实产品说明与 quickstart | ⚪ 待做 | |
+| 2 | 重写根 README：去掉 Better-T-Stack 样板，补真实产品说明与 quickstart | ✅ 已提交 | `49eb279`；verify 506/0；biome ci 0 error / 381 文件 |
 | 3 | 文档站去 Starlight 脚手架：安装、daemon、MCP 工具、安全模型、概念 | ⚪ 待做 | |
 | 4 | 本地一键起栈：compose 补 postgres/auth/daemon/web（保留现有 server） | ⚪ 待做 | |
 | 5 | 补未测模块测试：citation-feedback、console-snapshot、im-discovery、claim-extractors | ⚪ 待做 | |
