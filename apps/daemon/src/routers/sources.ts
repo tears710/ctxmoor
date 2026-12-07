@@ -6,6 +6,11 @@ import {
 	detectKnowledgeProviders,
 	type KnowledgeBaseProvider,
 } from "../services/knowledge-adapters";
+import {
+	defaultBailianQueries,
+	discoverKnowledgeTargets,
+	normalizeKnowledgeBaseConfig,
+} from "../services/knowledge-discovery";
 import { discoverLocalTree } from "../services/local-discovery";
 import {
 	assertFetchableUrl,
@@ -131,14 +136,22 @@ export const sourcesRouter = router({
 	/** Readiness of the six knowledge-base adapters; never reads content. */
 	knowledgeProviders: domainProcedure.query(() => detectKnowledgeProviders()),
 
+	/** Auto-discovered vaults, wiki spaces and provider defaults. */
+	knowledgeDiscovery: domainProcedure.query(({ ctx }) =>
+		discoverKnowledgeTargets({ db: ctx.db }),
+	),
+
 	createKnowledgeBase: domainProcedure
 		.input(knowledgeBaseInput)
 		.mutation(({ ctx, input }) => {
 			const { name, scopes, ...config } = input;
+			const normalized = normalizeKnowledgeBaseConfig(config, {
+				queries: defaultBailianQueries(ctx.db),
+			});
 			return service(ctx).create({
 				kind: "knowledge_base",
 				name,
-				config,
+				config: normalized,
 				scopes,
 			});
 		}),

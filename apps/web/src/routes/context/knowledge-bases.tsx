@@ -6,10 +6,13 @@ import { BookOpen, Database, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
+	type CreateKnowledgeBaseInput,
 	createKnowledgeBaseSource,
 	deleteSource,
+	fetchKnowledgeDiscovery,
 	fetchKnowledgeProviders,
 	fetchSources,
+	type KnowledgeDiscovery,
 	type KnowledgeProvider,
 	type KnowledgeProviderStatus,
 	pauseSource,
@@ -56,6 +59,8 @@ const PROVIDER_HINT: Record<KnowledgeProvider, TranslationKey> = {
 	ima: "console.knowledgeBases.hints.ima",
 };
 
+type CreateInput = Omit<CreateKnowledgeBaseInput, "name" | "scopes">;
+
 function slug(value: string): string {
 	const text = value
 		.toLowerCase()
@@ -69,20 +74,14 @@ function KnowledgeBasesScreen() {
 	const [providers, setProviders] = useState<KnowledgeProviderStatus[] | null>(
 		null,
 	);
+	const [discovery, setDiscovery] = useState<KnowledgeDiscovery | null>(null);
 	const [sources, setSources] = useState<SourceDto[]>([]);
 	const [error, setError] = useState<Error | null>(null);
 	const [selected, setSelected] = useState<KnowledgeProvider>("obsidian");
-	const [name, setName] = useState("");
-	const [path, setPath] = useState("");
-	const [workspaceId, setWorkspaceId] = useState("");
-	const [folderId, setFolderId] = useState("");
+	const [targetId, setTargetId] = useState("");
+	const [manual, setManual] = useState(false);
 	const [agentId, setAgentId] = useState("");
-	const [queries, setQueries] = useState("");
 	const [command, setCommand] = useState("");
-	const [notebookId, setNotebookId] = useState("");
-	const [endpoint, setEndpoint] = useState("");
-	const [apiKeyEnv, setApiKeyEnv] = useState("");
-	const [maxDocs, setMaxDocs] = useState("50");
 	const [busy, setBusy] = useState(false);
 	const [rowBusy, setRowBusy] = useState<string | null>(null);
 	const [message, setMessage] = useState<string | null>(null);
@@ -91,11 +90,13 @@ function KnowledgeBasesScreen() {
 	const load = useCallback(async () => {
 		setError(null);
 		try {
-			const [statuses, list] = await Promise.all([
+			const [statuses, list, found] = await Promise.all([
 				fetchKnowledgeProviders(),
 				fetchSources(),
+				fetchKnowledgeDiscovery(),
 			]);
 			setProviders(statuses);
+			setDiscovery(found);
 			setSources(list.filter((source) => source.kind === "knowledge_base"));
 		} catch (cause) {
 			setError(cause instanceof Error ? cause : new Error(String(cause)));
@@ -112,50 +113,95 @@ function KnowledgeBasesScreen() {
 	);
 
 	const needsPath = selected === "obsidian" || selected === "ima";
-	const needsSpace =
-		selected === "dingtalk_doc" ||
-		selected === "feishu_doc" ||
-		selected === "bailian";
+	const needsSpace = selected === "dingtalk_doc" || selected === "feishu_doc";
 	const isBailian = selected === "bailian";
 	const isQmind = selected === "qmind";
+
+	const targetOptions = useMemo(() => {
+		if (!discovery) return [];
+		if (selected === "obsidian") return discovery.obsidian;
+		if (selected === "ima") return discovery.ima;
+		if (selected === "dingtalk_doc") return discovery.dingtalk;
+		if (selected === "feishu_doc") return discovery.feishu;
+		return [];
+	}, [discovery, selected]);
+
+	const qmindCommand = discovery?.qmind.command ?? null;
+	const bailianWorkspace = discovery?.bailian.workspaceId ?? null;
+	const displayName = `${status?.label ?? selected} · ${new Date().toLocaleDateString("zh-CN")}`;
+
+	const quickConfig = (): { label: string; config: CreateInput } | null => {
+		if (needsPath && targetOptions[0]) {
+			return {
+				label: targetOptions[0].name,
+				config: { provider: selected, path: targetOptions[0].id },
+			};
+		}
+		if (needsSpace && targetOptions[0]) {
+			return {
+				label: targetOptions[0].name,
+				config: { provider: selected, workspaceId: targetOptions[0].id },
+			};
+		}
+		if (isQmind && qmindCommand) {
+			return {
+				label: "全部 QMind 知识库",
+				config: { provider: selected, command: qmindCommand },
+			};
+		}
+		return null;
+	};
+
+	const createWith = async (config: CreateInput) => {
+		const created = await createKnowledgeBaseSource({
+			...config,
+			name: displayName,
+			scopes: [`source:kb:${selected}:${slug(displayName)}`.slice(0, 80)],
+		});
+		const report = await syncSource(created.id);
+		setMessage(
+			t("console.knowledgeBases.created", {
+				name: created.name,
+				docs: report.documents,
+				removed: report.removed,
+			}),
+		);
+		await load();
+	};
+
+	const quickCreate = async () => {
+		const quick = quickConfig();
+		if (!quick) return;
+		setBusy(true);
+		setActionError(null);
+		setMessage(null);
+		try {
+			await createWith(quick.config);
+		} catch (cause) {
+			setActionError(cause instanceof Error ? cause.message : String(cause));
+		} finally {
+			setBusy(false);
+		}
+	};
 
 	const create = async () => {
 		setBusy(true);
 		setActionError(null);
 		setMessage(null);
 		try {
-			const displayName =
-				name.trim() ||
-				`${status?.label ?? selected} · ${new Date().toLocaleDateString("zh-CN")}`;
-			const created = await createKnowledgeBaseSource({
-				name: displayName,
-				provider: selected,
-				path: needsPath ? path.trim() : undefined,
-				workspaceId: needsSpace ? workspaceId.trim() : undefined,
-				folderId: folderId.trim() || undefined,
-				agentId: isBailian ? agentId.trim() : undefined,
-				queries: isBailian
-					? queries
-							.split(/\n|,/)
-							.map((entry) => entry.trim())
-							.filter(Boolean)
-					: undefined,
-				command: isQmind ? command.trim() || undefined : undefined,
-				notebookId: isQmind ? notebookId.trim() || undefined : undefined,
-				endpoint: isBailian ? endpoint.trim() || undefined : undefined,
-				apiKeyEnv: isBailian ? apiKeyEnv.trim() || undefined : undefined,
-				maxDocs: Number(maxDocs) > 0 ? Number(maxDocs) : undefined,
-				scopes: [`source:kb:${selected}:${slug(displayName)}`.slice(0, 80)],
-			});
-			const report = await syncSource(created.id);
-			setMessage(
-				t("console.knowledgeBases.created", {
-					name: created.name,
-					docs: report.documents,
-					removed: report.removed,
-				}),
-			);
-			await load();
+			const config: CreateInput = { provider: selected };
+			if (needsPath) config.path = targetId.trim();
+			if (needsSpace) config.workspaceId = targetId.trim();
+			if (isBailian) {
+				const workspace = bailianWorkspace ?? targetId.trim();
+				if (workspace) config.workspaceId = workspace;
+				config.agentId = agentId.trim();
+			}
+			if (isQmind) {
+				const cmd = qmindCommand ?? command.trim();
+				if (cmd) config.command = cmd;
+			}
+			await createWith(config);
 		} catch (cause) {
 			setActionError(cause instanceof Error ? cause.message : String(cause));
 		} finally {
@@ -182,6 +228,15 @@ function KnowledgeBasesScreen() {
 	if (!providers) {
 		return <ScreenSkeleton stats={3} rows={2} />;
 	}
+
+	const quick = quickConfig();
+	const missingTarget = needsPath || needsSpace ? !targetId.trim() : false;
+	const manualDisabled =
+		busy ||
+		missingTarget ||
+		(isBailian &&
+			(!agentId.trim() || !(bailianWorkspace ?? targetId.trim()))) ||
+		(isQmind && !(qmindCommand ?? command.trim()));
 
 	return (
 		<div className="space-y-5">
@@ -219,6 +274,8 @@ function KnowledgeBasesScreen() {
 								type="button"
 								onClick={() => {
 									setSelected(provider);
+									setTargetId("");
+									setManual(false);
 									setMessage(null);
 									setActionError(null);
 								}}
@@ -258,7 +315,9 @@ function KnowledgeBasesScreen() {
 				})}
 				description={
 					status?.ready
-						? t("console.knowledgeBases.configureReady")
+						? quick
+							? `已自动发现「${quick.label}」，可直接接入，或手动改选。`
+							: t("console.knowledgeBases.configureReady")
 						: t("console.knowledgeBases.configureBlocked", {
 								detail: status?.detail ?? "",
 							})
@@ -271,70 +330,83 @@ function KnowledgeBasesScreen() {
 					</StatusPill>
 				}
 			>
+				{quick ? (
+					<div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-[12px]">
+						<span>自动发现：{quick.label}</span>
+						<Button
+							size="sm"
+							disabled={busy}
+							onClick={() => void quickCreate()}
+						>
+							<Database className="size-3.5" />
+							一键接入
+						</Button>
+					</div>
+				) : null}
+
 				<div className="grid gap-3 sm:grid-cols-2">
-					<div className="space-y-1 text-[12px]">
-						<span className="text-muted-foreground">
-							{t("console.knowledgeBases.name")}
-						</span>
-						<Input
-							value={name}
-							onChange={(event) => setName(event.target.value)}
-							placeholder={t("console.knowledgeBases.namePlaceholder")}
-						/>
-					</div>
-					<div className="space-y-1 text-[12px]">
-						<span className="text-muted-foreground">
-							{t("console.knowledgeBases.maxDocs")}
-						</span>
-						<Input
-							value={maxDocs}
-							onChange={(event) => setMaxDocs(event.target.value)}
-							inputMode="numeric"
-							placeholder="50"
-						/>
-					</div>
-					{needsPath ? (
+					{needsPath || (needsSpace && !isBailian) ? (
 						<div className="space-y-1 text-[12px] sm:col-span-2">
 							<span className="text-muted-foreground">
-								{selected === "obsidian"
-									? t("console.knowledgeBases.vaultPath")
-									: t("console.knowledgeBases.imaPath")}
-							</span>
-							<Input
-								value={path}
-								onChange={(event) => setPath(event.target.value)}
-								placeholder="/Users/you/Documents/vault"
-							/>
-						</div>
-					) : null}
-					{needsSpace ? (
-						<div className="space-y-1 text-[12px]">
-							<span className="text-muted-foreground">
-								{isBailian
-									? t("console.knowledgeBases.bailianWorkspace")
+								{needsPath
+									? selected === "obsidian"
+										? t("console.knowledgeBases.vaultPath")
+										: t("console.knowledgeBases.imaPath")
 									: t("console.knowledgeBases.workspaceId")}
 							</span>
-							<Input
-								value={workspaceId}
-								onChange={(event) => setWorkspaceId(event.target.value)}
-								placeholder={t("console.knowledgeBases.workspaceIdHint")}
-							/>
+							{targetOptions.length > 0 && !manual ? (
+								<select
+									className="border-input bg-background w-full rounded-md border px-3 py-2 text-[12px]"
+									value={targetId}
+									onChange={(event) => {
+										if (event.target.value === "__manual__") {
+											setManual(true);
+											setTargetId("");
+										} else {
+											setTargetId(event.target.value);
+										}
+									}}
+								>
+									<option value="">选择…</option>
+									{targetOptions.map((option) => (
+										<option key={option.id} value={option.id}>
+											{option.name}
+										</option>
+									))}
+									<option value="__manual__">手动填写…</option>
+								</select>
+							) : (
+								<Input
+									value={targetId}
+									onChange={(event) => setTargetId(event.target.value)}
+									placeholder={
+										needsPath
+											? "/Users/you/Documents/vault"
+											: t("console.knowledgeBases.workspaceIdHint")
+									}
+								/>
+							)}
 						</div>
 					) : null}
-					{needsSpace ? (
-						<div className="space-y-1 text-[12px]">
-							<span className="text-muted-foreground">
-								{t("console.knowledgeBases.folder")}
-							</span>
-							<Input
-								value={folderId}
-								onChange={(event) => setFolderId(event.target.value)}
-								placeholder="folder id"
-							/>
-						</div>
-					) : null}
+
 					{isBailian ? (
 						<>
+							<div className="space-y-1 text-[12px]">
+								<span className="text-muted-foreground">
+									{t("console.knowledgeBases.bailianWorkspace")}
+								</span>
+								{bailianWorkspace ? (
+									<p className="text-muted-foreground rounded-md border border-dashed px-3 py-2">
+										{bailianWorkspace}（已自动识别）
+									</p>
+								) : (
+									<Input
+										value={targetId}
+										onChange={(event) => setTargetId(event.target.value)}
+										placeholder="workspace id"
+									/>
+								)}
+							</div>
 							<div className="space-y-1 text-[12px]">
 								<span className="text-muted-foreground">
 									{t("console.knowledgeBases.agentId")}
@@ -345,45 +417,19 @@ function KnowledgeBasesScreen() {
 									placeholder="agent id"
 								/>
 							</div>
-							<div className="space-y-1 text-[12px]">
-								<span className="text-muted-foreground">
-									{t("console.knowledgeBases.apiKeyEnv")}
-								</span>
-								<Input
-									value={apiKeyEnv}
-									onChange={(event) => setApiKeyEnv(event.target.value)}
-									placeholder="DASHSCOPE_API_KEY"
-								/>
-							</div>
-							<div className="space-y-1 text-[12px] sm:col-span-2">
-								<span className="text-muted-foreground">
-									{t("console.knowledgeBases.queries")}
-								</span>
-								<textarea
-									value={queries}
-									onChange={(event) => setQueries(event.target.value)}
-									className="border-input bg-background min-h-20 w-full rounded-md border px-3 py-2 text-[12px]"
-									placeholder={t("console.knowledgeBases.queriesPlaceholder")}
-								/>
-							</div>
-							<div className="space-y-1 text-[12px] sm:col-span-2">
-								<span className="text-muted-foreground">
-									{t("console.knowledgeBases.endpoint")}
-								</span>
-								<Input
-									value={endpoint}
-									onChange={(event) => setEndpoint(event.target.value)}
-									placeholder="https://{workspaceId}.cn-beijing.maas.aliyuncs.com"
-								/>
-							</div>
 						</>
 					) : null}
+
 					{isQmind ? (
-						<>
-							<div className="space-y-1 text-[12px]">
-								<span className="text-muted-foreground">
-									{t("console.knowledgeBases.mcpCommand")}
-								</span>
+						<div className="space-y-1 text-[12px] sm:col-span-2">
+							<span className="text-muted-foreground">
+								{t("console.knowledgeBases.mcpCommand")}
+							</span>
+							{qmindCommand ? (
+								<p className="text-muted-foreground rounded-md border border-dashed px-3 py-2">
+									已从 CTXMOOR_QMIND_MCP 识别；默认读取全部笔记本
+								</p>
+							) : (
 								<Input
 									value={command}
 									onChange={(event) => setCommand(event.target.value)}
@@ -391,30 +437,21 @@ function KnowledgeBasesScreen() {
 										"console.knowledgeBases.mcpCommandPlaceholder",
 									)}
 								/>
-							</div>
-							<div className="space-y-1 text-[12px]">
-								<span className="text-muted-foreground">
-									{t("console.knowledgeBases.notebookId")}
-								</span>
-								<Input
-									value={notebookId}
-									onChange={(event) => setNotebookId(event.target.value)}
-									placeholder="notebook id"
-								/>
-							</div>
-						</>
+							)}
+						</div>
 					) : null}
 				</div>
+
+				{discovery && discovery.errors.length > 0 ? (
+					<p className="text-muted-foreground mt-2 text-[11px]">
+						{discovery.errors.join("；")}
+					</p>
+				) : null}
 
 				<div className="mt-4 flex flex-wrap items-center gap-2">
 					<Button
 						size="sm"
-						disabled={
-							busy ||
-							(needsPath ? !path.trim() : false) ||
-							(needsSpace ? !workspaceId.trim() : false) ||
-							(isBailian && (!agentId.trim() || !queries.trim()))
-						}
+						disabled={manualDisabled}
 						onClick={() => void create()}
 					>
 						<Database className="size-3.5" />

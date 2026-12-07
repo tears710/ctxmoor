@@ -735,8 +735,31 @@ export interface CreateKnowledgeBaseInput {
 	scopes: string[];
 }
 
+export interface KnowledgeTargetOption {
+	id: string;
+	name: string;
+}
+
+export interface KnowledgeDiscovery {
+	obsidian: KnowledgeTargetOption[];
+	ima: KnowledgeTargetOption[];
+	dingtalk: KnowledgeTargetOption[];
+	feishu: KnowledgeTargetOption[];
+	qmind: { command: string | null };
+	bailian: {
+		workspaceId: string | null;
+		apiKeyEnv: string;
+		queries: string[];
+	};
+	errors: string[];
+}
+
 export function fetchKnowledgeProviders(): Promise<KnowledgeProviderStatus[]> {
 	return trpcRequest("sources.knowledgeProviders", { method: "GET" });
+}
+
+export function fetchKnowledgeDiscovery(): Promise<KnowledgeDiscovery> {
+	return trpcRequest("sources.knowledgeDiscovery", { method: "GET" });
 }
 
 export function createKnowledgeBaseSource(
