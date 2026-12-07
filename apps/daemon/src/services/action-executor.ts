@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
+import { lookup as dnsLookup } from "node:dns/promises";
 import { mkdir, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { isIP } from "node:net";
 import { homedir } from "node:os";
 import {
 	basename,
@@ -118,12 +120,146 @@ async function localFileWrite(
 	}
 }
 
-function defaultAdapters(
-	env: Record<string, string | undefined>,
-): ActionAdapterRegistry {
+const WEBHOOK_TIMEOUT_MS = 10_000;
+const WEBHOOK_BODY_LIMIT = 1_000_000;
+const ALLOW_PRIVATE_ENV = "CTXMOOR_ACTION_ALLOW_PRIVATE";
+
+type LookupFn = typeof dnsLookup;
+
+interface AdapterDeps {
+	env: Record<string, string | undefined>;
+	fetchImpl: typeof fetch;
+	lookupImpl: LookupFn;
+}
+
+function privateIPv4(address: string): boolean {
+	const parts = address.split(".").map(Number);
+	if (parts.length !== 4 || parts.some((part) => Number.isNaN(part))) return true;
+	const [a, b] = parts as [number, number, number, number];
+	return (
+		a === 0 ||
+		a === 10 ||
+		a === 127 ||
+		(a === 169 && b === 254) ||
+		(a === 172 && b >= 16 && b <= 31) ||
+		(a === 192 && b === 168) ||
+		(a === 100 && b >= 64 && b <= 127)
+	);
+}
+
+function privateAddress(address: string): boolean {
+	const version = isIP(address);
+	if (version === 4) return privateIPv4(address);
+	if (version === 6) {
+		const lower = address.toLowerCase();
+		return (
+			lower === "::1" ||
+			lower === "::" ||
+			lower.startsWith("fc") ||
+			lower.startsWith("fd") ||
+			lower.startsWith("fe8") ||
+			lower.startsWith("fe9") ||
+			lower.startsWith("fea") ||
+			lower.startsWith("feb") ||
+			lower.startsWith("::ffff:127.") ||
+			lower.startsWith("::ffff:10.") ||
+			lower.startsWith("::ffff:192.168.")
+		);
+	}
+	return true;
+}
+
+async function webhookTarget(
+	raw: string,
+	deps: AdapterDeps,
+): Promise<URL> {
+	const allowPrivate = deps.env[ALLOW_PRIVATE_ENV] === "1";
+	let url: URL;
+	try {
+		url = new URL(raw);
+	} catch {
+		throw new ActionExecutionError("webhook url is invalid");
+	}
+	if (url.username || url.password) {
+		throw new ActionExecutionError("webhook url must not embed credentials");
+	}
+	if (url.protocol !== "https:" && !(allowPrivate && url.protocol === "http:")) {
+		throw new ActionExecutionError("webhook url must use https");
+	}
+	if (!allowPrivate) {
+		const literal = url.hostname.replace(/^\[|\]$/g, "");
+		if (isIP(literal) && privateAddress(literal)) {
+			throw new ActionExecutionError("webhook url points to a private address");
+		}
+		let addresses: Array<{ address: string }>;
+		try {
+			addresses = await deps.lookupImpl(url.hostname, { all: true });
+		} catch {
+			throw new ActionExecutionError("webhook host cannot be resolved");
+		}
+		if (addresses.some((entry) => privateAddress(entry.address))) {
+			throw new ActionExecutionError("webhook host resolves to a private address");
+		}
+	}
+	return url;
+}
+
+async function webhookPost(
+	context: ActionAdapterContext,
+	deps: AdapterDeps,
+): Promise<Record<string, unknown>> {
+	const raw =
+		typeof context.payload.url === "string"
+			? context.payload.url
+			: context.target;
+	if (!raw?.trim()) {
+		throw new ActionExecutionError("webhook.post needs a url");
+	}
+	const payload = context.payload.body ?? {};
+	const body = JSON.stringify(payload);
+	if (Buffer.byteLength(body, "utf8") > WEBHOOK_BODY_LIMIT) {
+		throw new ActionExecutionError("webhook body exceeds 1 MB");
+	}
+	const url = await webhookTarget(raw, deps);
+	let response: Response;
+	try {
+		response = await deps.fetchImpl(url, {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body,
+			redirect: "manual",
+			signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
+		});
+	} catch (cause) {
+		throw new ActionExecutionError(
+			`webhook delivery unknown: ${cause instanceof Error ? cause.message : String(cause)}`,
+			true,
+		);
+	}
+	const text = await response.text().catch(() => "");
+	const bytes = Buffer.byteLength(text, "utf8");
+	const sha256 = createHash("sha256").update(text).digest("hex");
+	if (response.status < 200 || response.status >= 300) {
+		throw new ActionExecutionError(
+			`webhook returned HTTP ${response.status} (response sha256 ${sha256.slice(0, 12)})`,
+		);
+	}
+	return {
+		kind: "webhook.post",
+		status: response.status,
+		ok: true,
+		responseBytes: bytes,
+		responseSha256: sha256,
+	};
+}
+
+function defaultAdapters(deps: AdapterDeps): ActionAdapterRegistry {
 	return {
 		"file.write": {
-			execute: (context) => localFileWrite(context, env),
+			execute: (context) => localFileWrite(context, deps.env),
+		},
+		"webhook.post": {
+			execute: (context) => webhookPost(context, deps),
 		},
 	};
 }
@@ -132,6 +268,8 @@ export interface ExecuteActionOptions {
 	adapters?: ActionAdapterRegistry;
 	env?: Record<string, string | undefined>;
 	now?: () => number;
+	fetchImpl?: typeof fetch;
+	lookupImpl?: LookupFn;
 }
 
 const inFlight = new Set<string>();
@@ -146,8 +284,14 @@ export async function executeActionRequest(
 	options: ExecuteActionOptions = {},
 ): Promise<ActionRequestDto> {
 	const now = options.now ?? Date.now;
+	const env = options.env ?? process.env;
 	const adapters =
-		options.adapters ?? defaultAdapters(options.env ?? process.env);
+		options.adapters ??
+		defaultAdapters({
+			env,
+			fetchImpl: options.fetchImpl ?? fetch,
+			lookupImpl: options.lookupImpl ?? dnsLookup,
+		});
 	const row = db
 		.select()
 		.from(actionRequests)
@@ -268,7 +412,7 @@ export async function executeActionRequest(
 export function executionAdapters(
 	env: Record<string, string | undefined> = process.env,
 ): ActionAdapterRegistry {
-	return defaultAdapters(env);
+	return defaultAdapters({ env, fetchImpl: fetch, lookupImpl: dnsLookup });
 }
 
 /** Auto-admit only actions this daemon can actually execute. */
@@ -276,7 +420,10 @@ export function supportsActionType(
 	actionType: string,
 	env: Record<string, string | undefined> = process.env,
 ): boolean {
-	return actionType in defaultAdapters(env);
+	return (
+		actionType in
+		defaultAdapters({ env, fetchImpl: fetch, lookupImpl: dnsLookup })
+	);
 }
 
 /** Kept for callers that already hold an agent id; the owner path uses the db. */

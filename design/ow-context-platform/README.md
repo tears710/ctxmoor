@@ -18,14 +18,14 @@
 | 总判断 | [`product-judgement.md`](./product-judgement.md) | 竞争扫描、四层上下文、产品边界、AI 原生采集、商业化与验证命题 | ✅ 已完成 |
 | 目标架构 | [`architecture.md`](./architecture.md) · [`architecture.html`](./architecture.html) | v3.0：九个逻辑域、四条闭环、版本化对象与授权、请求/裁决/回执、撤销与留存、分期、11 项验收；保留原 20 节点系统域图 | 🟡 新增契约待评审 |
 | 闭环交互总览 | [`architecture-closure.html`](./architecture-closure.html) | 15 个聚合节点，显式连接授权、运行时校验、凭据边界、裁决、结果与人工反馈；目标设计，不表示已实现 | ✅ 图形校验通过 |
-| 能力闭环待办 | [`m1-dispatch.md`](./m1-dispatch.md) · [`product-backlog.json`](./product-backlog.json) | 22 项能力、45 个执行故事、分期/依赖、H0–H3 门禁、A1–A11 验收覆盖；M1 与 M2 隐私/来源/Claim/记忆包/六类知识库/动作执行已实施，全仓 459 测试通过；外部动作适配与 M3 待实施 | 部分 UI 已实测，H1 验收待关闭 |
+| 能力闭环待办 | [`m1-dispatch.md`](./m1-dispatch.md) · [`product-backlog.json`](./product-backlog.json) | 22 项能力、45 个执行故事、分期/依赖、H0–H3 门禁、A1–A11 验收覆盖；M1 与 M2 隐私/来源/Claim/记忆包/六类知识库/动作执行已实施，全仓 462 测试通过；外部邮件/发布适配与 M3 待实施 | 部分 UI 已实测，H1 验收待关闭 |
 | 需求 Brief | [`requirements-brief.md`](./requirements-brief.md) | 背景、调研证据等级、定位、部署边界、8 条旅程、11 个业务域 FR + 系统非功能、数据模型、接口、治理、指标、里程碑、风险 | ✅ 已完成 |
 | 设计规范 | [`design-spec.md`](./design-spec.md) | 玻璃层级、色彩、字体、间距、布局、组件、动效、无障碍、实现映射 | ✅ 已完成 |
 | 设计 Token | [`tokens.css`](./tokens.css) | 与 `packages/ui/src/styles/globals.css` 对齐的变量与玻璃类 | ✅ 已完成 |
 | 本体标准对齐 | [`ontology-standards.md`](./ontology-standards.md) | OWL / SHACL / SKOS / PROV / ISO 系列调研、差距、决策、目标模型与分期 | ✅ 已增补 |
 | S24A 隐私快照设计 | [`s24a-privacy-snapshot-design.md`](./s24a-privacy-snapshot-design.md) | 加密、密钥定位符、留存策略、不可变 RawSnapshot、指针迁移与删除协调设计 | ✅ 已实施：AEAD 落库、source_snapshots 版本、delete/purge（2026-12-07） |
 | 知识库适配器 | [`knowledge-base-adapters.md`](./knowledge-base-adapters.md) | Obsidian / ima / 钉钉 / 飞书 / QMind / 百炼六类 provider 的统一接入、就绪检测与加密落库 | ✅ 已实现；Obsidian 端到端实测，其余待登录或凭据 |
-| 动作执行闭环 | [`action-execution.md`](./action-execution.md) | 审批→执行→回执状态机、幂等、unknown 终态、本地 file.write 沙箱、MCP/UI 接线 | ✅ 已实现；G3 批准执行实测 |
+| 动作执行闭环 | [`action-execution.md`](./action-execution.md) | 审批→执行→回执状态机、幂等、unknown 终态、file.write 沙箱、webhook SSRF 防护、MCP/UI 接线 | ✅ 已实现；G3 批准执行实测 |
 | 脱敏导出与分享 | [`export-sharing.md`](./export-sharing.md) | 来源/记忆包 preview-only 导出、SHA-256 完整性、分享脱敏与审计 | ✅ 已实现；浏览器实测 |
 | 可交互原型 | [`prototype/index.html`](./prototype/index.html) | 单文件 12 主屏原型，深色 / 浅色、移动端降级、命令面板与交互脚本 | ✅ 已完成 |
 | 视觉截图 | [`prototype/screens/`](./prototype/screens/) · [`architecture-screens/`](./architecture-screens/) | 原型 14 张截图保留；architecture-screens 为旧版架构参考，不作为 v3.0 新图验收依据 | 历史参考 |

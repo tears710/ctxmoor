@@ -5,7 +5,7 @@
 | 状态 | 已实现（2026-12-07）：审批后执行、幂等回执、unknown 终态、MCP 接线与审批页回执 |
 | 目标 | AI 提议 → 人放行 → 只执行一次 → 有回执 → 可审计；未知结果不盲目重发 |
 | 代码 | `services/action-executor.ts`、`routers/actions.ts`、`mcp/tools.ts`、`governance.tsx` |
-| 边界 | 当前只提供本地 `file.write` 适配器；外部动作（邮件/发布/支付）需另接并逐项授权 |
+| 边界 | 已提供本地 `file.write` 与外部 `webhook.post`；邮件/发布/支付需另接并逐项授权 |
 
 ## 1. 状态机
 
@@ -39,7 +39,19 @@
 | 落盘 | 同目录临时文件 + rename，文件 0600、目录 0700 |
 | 回执 | `{ kind, path(相对沙箱), bytes, sha256 }` |
 
-## 4. 调用面
+## 4. 外部适配器：webhook.post
+
+| 项 | 规则 |
+| --- | --- |
+| actionType | `webhook.post`，命中外部可见规则，固定 G3 待人工批准 |
+| payload | `{ url?, body? }`，缺失时用 target 作为 URL；body 序列化为 JSON，上限 1 MB |
+| 协议 | 默认必须 https；`CTXMOOR_ACTION_ALLOW_PRIVATE=1` 才允许 http（仅供本地联调） |
+| SSRF | URL 不得内嵌凭据；解析出的 IPv4/IPv6 必须全部为公网地址；拒绝 loopback/私网/链路本地/CGNAT |
+| 跳转 | `redirect: manual`，3xx 视为失败，不跟随 |
+| 超时 | 10 秒；超时或网络错误记为 `unknown` |
+| 回执 | `{ kind, status, ok, responseBytes, responseSha256 }`，不保存响应正文 |
+
+## 5. 调用面
 
 - MCP `action.request`：自动放行且可执行时直接返回 `executed` 与回执；G3 返回 `pending`。
 - MCP `action.status`：返回状态、回执、执行时间与错误。
@@ -56,9 +68,11 @@
 | 幂等 | 重复执行只调用一次适配器 |
 | unknown 终态 | 适配器抛 unknown 后再次调用不重试 |
 | 越界与不支持 | `../` 与未知类型分别 `failed` |
+| Webhook 真实投递 | 本地接收端收到 `{"hello":"live"}`，HTTP 202，回执含响应哈希 |
+| Webhook SSRF | 私网解析、明文 http 均 `failed`；网络错误 `unknown` |
 
 ## 6. 后续
 
-- 接外部适配器（邮件、Webhook、发布）时复用同一适配器接口，并纳入 G3 与逐项授权。
+- 邮件/发布/支付适配器复用同一接口，并纳入 G3 与逐项授权。
 - unknown 对账目前靠人工；后续补按 actionType 的查询/核对工具。
 - 回执字段需要按适配器做脱敏评审，避免把外部响应中的敏感内容入库。

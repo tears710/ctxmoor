@@ -7,7 +7,10 @@ import {
 	ActionExecutionError,
 	executeActionRequest,
 } from "../src/services/action-executor";
-import { createActionRequest } from "../src/services/action-service";
+import {
+	createActionRequest,
+	decideActionRequest,
+} from "../src/services/action-service";
 import { createHarness, type Harness, QODER } from "./fixtures/ctx5";
 
 const harnesses: Harness[] = [];
@@ -125,6 +128,106 @@ describe("action execution", () => {
 		expect(first.status).toBe("executed");
 		expect(second.receipt).toEqual({ value: 1 });
 		expect(calls).toBe(1);
+	});
+
+	test("webhook.post delivers once after approval and stores a receipt", async () => {
+		const h = harness();
+		const request = createActionRequest(
+			h.db,
+			{
+				agentId: QODER,
+				actionType: "webhook.post",
+				target: "http://127.0.0.1:9/hook",
+				payload: { body: { hello: "world" } },
+				approval: "auto",
+			},
+			h.clock.now,
+		);
+		expect(request.status).toBe("pending");
+		decideActionRequest(h.db, request.id, "approved", "owner", h.clock.now);
+		let calls = 0;
+		const executed = await executeActionRequest(h.db, request.id, {
+			env: { CTXMOOR_ACTION_ALLOW_PRIVATE: "1" },
+			now: h.clock.now,
+			fetchImpl: (async (_url: string, init?: RequestInit) => {
+				calls += 1;
+				expect(String(init?.body)).toContain('"hello":"world"');
+				return new Response("accepted", { status: 202 });
+			}) as unknown as typeof fetch,
+		});
+		expect(executed.status).toBe("executed");
+		expect(executed.receipt).toMatchObject({
+			kind: "webhook.post",
+			status: 202,
+			ok: true,
+		});
+		expect(calls).toBe(1);
+	});
+
+	test("webhook rejects private resolution and plain http without the dev flag", async () => {
+		const h = harness();
+		const privateTarget = createActionRequest(
+			h.db,
+			{
+				agentId: QODER,
+				actionType: "webhook.post",
+				target: "https://hooks.example.com/x",
+				payload: { body: {} },
+				approval: "auto",
+			},
+			h.clock.now,
+		);
+		decideActionRequest(h.db, privateTarget.id, "approved", "owner", h.clock.now);
+		const blocked = await executeActionRequest(h.db, privateTarget.id, {
+			now: h.clock.now,
+			lookupImpl: (async () => [{ address: "10.0.0.8", family: 4 }]) as never,
+			fetchImpl: (async () => new Response()) as unknown as typeof fetch,
+		});
+		expect(blocked.status).toBe("failed");
+		expect(blocked.executionError).toContain("private");
+
+		const httpTarget = createActionRequest(
+			h.db,
+			{
+				agentId: QODER,
+				actionType: "webhook.post",
+				target: "http://example.com/hook",
+				payload: { body: {} },
+				approval: "auto",
+			},
+			h.clock.now,
+		);
+		decideActionRequest(h.db, httpTarget.id, "approved", "owner", h.clock.now);
+		const insecure = await executeActionRequest(h.db, httpTarget.id, {
+			now: h.clock.now,
+			fetchImpl: (async () => new Response()) as unknown as typeof fetch,
+		});
+		expect(insecure.status).toBe("failed");
+		expect(insecure.executionError).toContain("https");
+	});
+
+	test("webhook network failure is unknown, not failed", async () => {
+		const h = harness();
+		const request = createActionRequest(
+			h.db,
+			{
+				agentId: QODER,
+				actionType: "webhook.post",
+				target: "http://127.0.0.1:9/hook",
+				payload: { body: {} },
+				approval: "auto",
+			},
+			h.clock.now,
+		);
+		decideActionRequest(h.db, request.id, "approved", "owner", h.clock.now);
+		const result = await executeActionRequest(h.db, request.id, {
+			env: { CTXMOOR_ACTION_ALLOW_PRIVATE: "1" },
+			now: h.clock.now,
+			fetchImpl: (async () => {
+				throw new Error("connection reset");
+			}) as unknown as typeof fetch,
+		});
+		expect(result.status).toBe("unknown");
 	});
 
 	test("pending, unsupported and escaping actions never run", async () => {
