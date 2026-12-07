@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { Scope } from "@ctxmoor/core";
 import { eq } from "drizzle-orm";
 import {
+	agentGrants,
 	memoryClaims,
 	ontologyEntities,
 	sourceConnections,
@@ -153,6 +154,8 @@ describe("claims, memory pack versions and distribution", () => {
 				"an approved claim already exists",
 			);
 			h.services.claims.reject(detailed!.id, { note: "outdated" });
+			expect(h.services.claims.reopen(detailed!.id).status).toBe("candidate");
+			h.services.claims.reject(detailed!.id, { note: "outdated again" });
 
 			const pack = h.services.memoryPacks.create({
 				name: "工作偏好",
@@ -251,7 +254,7 @@ describe("claims, memory pack versions and distribution", () => {
 
 			h.services.memoryPacks.archive(pack.id);
 			expect(() => h.services.memoryPacks.publish(pack.id)).toThrow(
-				"archived pack",
+				"active pack",
 			);
 		} finally {
 			rmSync(dirA, { recursive: true, force: true });
@@ -436,6 +439,168 @@ describe("claims, memory pack versions and distribution", () => {
 		} finally {
 			rmSync(dirA, { recursive: true, force: true });
 			rmSync(dirB, { recursive: true, force: true });
+		}
+	});
+
+	test("follow channel tracks the current version and delete/purge coordinate", async () => {
+		const h = harness();
+		const dir = mkdtempSync(join(tmpdir(), "ctxmoor-claims-follow-"));
+		try {
+			const file = memoryFile(dir, "memory.json", [
+				{
+					subject: "李哲",
+					predicate: "prefers",
+					statement: "喜欢先看结论",
+				},
+				{
+					subject: "李哲",
+					predicate: "timezone",
+					statement: "常驻北京时间",
+				},
+			]);
+			const sources = new SourceService({ db: h.db, now: h.clock.now });
+			const source = register(sources, "qoder:follow", dir, file, [
+				"memory:follow",
+			] as Scope[]);
+			await sources.sync(source.id);
+			h.services.claims.derive();
+			const candidates = h.services.claims.list({ status: "candidate" });
+			const prefers = candidates.find(
+				(claim) => claim.predicate === "prefers",
+			)!;
+			const timezone = candidates.find(
+				(claim) => claim.predicate === "timezone",
+			)!;
+			h.services.claims.approve(prefers.id);
+			h.services.claims.approve(timezone.id);
+
+			const pack = h.services.memoryPacks.create({
+				name: "跟随验证",
+				scopes: ["memory:follow"] as Scope[],
+			});
+			const v1 = h.services.memoryPacks.publish(pack.id, {
+				claimIds: [timezone.id],
+			});
+			const follow = h.services.memoryPacks.enableFollow(pack.id);
+			expect(
+				h.db
+					.select()
+					.from(sourceConnections)
+					.where(eq(sourceConnections.id, follow.sourceId))
+					.get()?.kind,
+			).toBe("derived");
+			const channelDocs = () => sources.documents(follow.sourceId);
+			expect(
+				channelDocs().find((doc) => doc.path === "memory-pack.md")?.content,
+			).toContain("常驻北京时间");
+			expect(
+				channelDocs().find((doc) => doc.path === "memory-pack.md")?.content,
+			).not.toContain("喜欢先看结论");
+
+			const grant = upsertGrant(h.db, {
+				agentId: QODER,
+				capabilityType: "source",
+				capabilityId: follow.sourceId,
+				mode: "readonly",
+				scopes: ["memory:follow"],
+			});
+			const contextPack = h.services.compiler.create({
+				task: "follow-lease",
+				scopes: ["memory:follow"],
+				grantIds: [grant.id],
+				sourceRefs: [follow.sourceId],
+			});
+			expect(h.services.compiler.preview(contextPack.id).allowed).toBe(true);
+
+			h.clock.advance(1000);
+			const v2 = h.services.memoryPacks.publish(pack.id);
+			expect(v2.version).toBe(2);
+			expect(
+				channelDocs().find((doc) => doc.path === "memory-pack.md")?.content,
+			).toContain("喜欢先看结论");
+			expect(
+				sources
+					.documents(v2.derivedSourceId!)
+					.find((doc) => doc.path === "memory-pack.md")?.content,
+			).toContain("喜欢先看结论");
+
+			const cleaned = h.services.memoryPacks.cleanupVersion(pack.id, v1.id);
+			expect(cleaned.status).toBe("archived");
+			expect(cleaned.derivedSourceId).toBeNull();
+			expect(
+				h.db
+					.select()
+					.from(sourceConnections)
+					.where(eq(sourceConnections.id, v1.derivedSourceId!))
+					.get(),
+			).toBeUndefined();
+			const diff = h.services.memoryPacks.diff(pack.id, {
+				fromVersionId: v1.id,
+				toVersionId: v2.id,
+			});
+			expect(diff.added).toContain(prefers.id);
+
+			const deleted = h.services.memoryPacks.deletePack(pack.id);
+			expect(deleted.status).toBe("deleted");
+			expect(
+				h.db
+					.select()
+					.from(sourceConnections)
+					.where(eq(sourceConnections.id, follow.sourceId))
+					.get()?.status,
+			).toBe("deleted");
+			expect(
+				h.db
+					.select()
+					.from(agentGrants)
+					.where(eq(agentGrants.id, grant.id))
+					.get()?.status,
+			).toBe("revoked");
+			expect(h.services.memoryPacks.list()).toEqual([]);
+			expect(h.services.memoryPacks.list(true)).toHaveLength(1);
+
+			const purged = h.services.memoryPacks.purgePack(pack.id);
+			expect(purged.versions).toBe(2);
+			expect(purged.sources).toBe(2);
+			expect(h.services.memoryPacks.list(true)).toEqual([]);
+			expect(
+				h.db
+					.select()
+					.from(sourceConnections)
+					.where(eq(sourceConnections.id, follow.sourceId))
+					.get(),
+			).toBeUndefined();
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	test("knowledge_base sources are derivable", async () => {
+		const h = harness();
+		const dir = mkdtempSync(join(tmpdir(), "ctxmoor-claims-kb-"));
+		try {
+			const file = memoryFile(dir, "memory.json", [
+				{
+					subject: "李哲",
+					predicate: "prefers",
+					statement: "喜欢先看结论",
+				},
+			]);
+			const sources = new SourceService({ db: h.db, now: h.clock.now });
+			const source = register(sources, "qmind:notes", dir, file, [
+				"memory:kb",
+			] as Scope[]);
+			await sources.sync(source.id);
+			h.db
+				.update(sourceConnections)
+				.set({ kind: "knowledge_base" })
+				.where(eq(sourceConnections.id, source.id))
+				.run();
+			const report = h.services.claims.derive({ sourceId: source.id });
+			expect(report.created).toBe(1);
+			expect(h.services.claims.list({ scopeKey: "memory:kb" })).toHaveLength(1);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
 		}
 	});
 });

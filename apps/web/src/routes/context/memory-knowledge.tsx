@@ -19,9 +19,12 @@ import {
 	archiveMemoryPack,
 	type ClaimConflictGroupDto,
 	type ClaimDto,
+	cleanupMemoryPackVersion,
 	createMemoryPack,
+	deleteMemoryPack,
 	deleteSource,
 	deriveClaims,
+	enableMemoryPackFollow,
 	fetchAgents,
 	fetchClaimConflicts,
 	fetchClaims,
@@ -36,8 +39,10 @@ import {
 	mergeClaims,
 	pauseSource,
 	publishMemoryPack,
+	purgeMemoryPack,
 	purgeSource,
 	rejectClaim,
+	reopenClaim,
 	republishMemoryPackVersion,
 	restoreSourceVersion,
 	resumeSource,
@@ -104,12 +109,13 @@ function MemoryKnowledgeScreen() {
 		[],
 	);
 	const [packs, setPacks] = useState<MemoryPackDto[]>([]);
+	const [deletedPacks, setDeletedPacks] = useState<MemoryPackDto[]>([]);
 	const [packVersions, setPackVersions] = useState<
 		Record<string, MemoryPackVersionDto[]>
 	>({});
-	const [claimView, setClaimView] = useState<"candidate" | "approved">(
-		"candidate",
-	);
+	const [claimView, setClaimView] = useState<
+		"candidate" | "approved" | "rejected"
+	>("candidate");
 	const [supersede, setSupersede] = useState<Record<string, string>>({});
 	const [newPackName, setNewPackName] = useState("");
 	const [newPackScopeKey, setNewPackScopeKey] = useState("");
@@ -136,10 +142,12 @@ function MemoryKnowledgeScreen() {
 	}, []);
 
 	const refreshPacks = useCallback(async () => {
-		const list = await fetchMemoryPacks().catch(() => [] as MemoryPackDto[]);
-		setPacks(list);
+		const all = await fetchMemoryPacks(true).catch(() => [] as MemoryPackDto[]);
+		const visible = all.filter((pack) => pack.status !== "deleted");
+		setPacks(visible);
+		setDeletedPacks(all.filter((pack) => pack.status === "deleted"));
 		const entries = await Promise.all(
-			list.map(async (pack) => {
+			visible.map(async (pack) => {
 				const versions = await fetchMemoryPackVersions(pack.id).catch(
 					() => [] as MemoryPackVersionDto[],
 				);
@@ -440,7 +448,7 @@ function MemoryKnowledgeScreen() {
 
 	const decideClaim = async (
 		claim: ClaimDto,
-		action: "approve" | "reject" | "retract",
+		action: "approve" | "reject" | "retract" | "reopen",
 	) => {
 		setBusy(true);
 		setActionError(null);
@@ -453,6 +461,9 @@ function MemoryKnowledgeScreen() {
 			} else if (action === "reject") {
 				await rejectClaim(claim.id, "owner rejected");
 				setActionMessage("已标记为不用，重新整理时不会自动恢复。");
+			} else if (action === "reopen") {
+				await reopenClaim(claim.id);
+				setActionMessage("已恢复为待批准。");
 			} else {
 				await retractClaim(claim.id, "owner retracted");
 				setActionMessage(
@@ -594,6 +605,104 @@ function MemoryKnowledgeScreen() {
 			setActionMessage(
 				`已授权当前版本 v${current.version}。到任务包勾选这条授权与对应来源即可分发。`,
 			);
+		} catch (cause) {
+			fail(cause);
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	const grantFollowPack = async (pack: MemoryPackDto) => {
+		const agentId = packAgent[pack.id];
+		if (!agentId) {
+			fail(new Error("先选择要授权的 Agent。"));
+			return;
+		}
+		setBusy(true);
+		setActionError(null);
+		try {
+			const sourceId =
+				pack.channelSourceId ??
+				(await enableMemoryPackFollow(pack.id)).sourceId;
+			await upsertGrant({
+				agentId,
+				capabilityType: "source",
+				capabilityId: sourceId,
+				mode: "readonly",
+				scopes: pack.scopes,
+			});
+			setActionMessage(
+				"已授权自动跟随版：以后发布新版本，这个 Agent 会自动读到最新内容。",
+			);
+			await refreshPacks();
+		} catch (cause) {
+			fail(cause);
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	const removePack = async (pack: MemoryPackDto) => {
+		if (
+			!window.confirm(
+				`把「${pack.name}」移入隔离区？会撤销所有授权；加密内容暂留，可再做彻底删除。`,
+			)
+		) {
+			return;
+		}
+		setBusy(true);
+		setActionError(null);
+		try {
+			await deleteMemoryPack(pack.id);
+			setActionMessage("已移入隔离区并撤销授权；可在隔离区彻底删除。");
+			await refreshPacks();
+		} catch (cause) {
+			fail(cause);
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	const purgePackFully = async (pack: MemoryPackDto) => {
+		if (
+			!window.confirm(
+				`彻底删除「${pack.name}」的全部版本与加密内容？删后无法恢复。`,
+			)
+		) {
+			return;
+		}
+		setBusy(true);
+		setActionError(null);
+		try {
+			const report = await purgeMemoryPack(pack.id);
+			setActionMessage(
+				`已清除 ${report.versions} 个版本、${report.sources} 个来源。`,
+			);
+			await refreshPacks();
+		} catch (cause) {
+			fail(cause);
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	const cleanupVersion = async (
+		pack: MemoryPackDto,
+		version: MemoryPackVersionDto,
+	) => {
+		if (
+			!window.confirm(
+				`清理 v${version.version} 的正文？版本记录会保留，但内容与来源会删除。`,
+			)
+		) {
+			return;
+		}
+		setBusy(true);
+		setActionError(null);
+		try {
+			await cleanupMemoryPackVersion(pack.id, version.id);
+			setActionMessage(`已清理 v${version.version} 的内容。`);
+			await refreshPacks();
 		} catch (cause) {
 			fail(cause);
 		} finally {
@@ -916,6 +1025,13 @@ function MemoryKnowledgeScreen() {
 						>
 							已批准
 						</Button>
+						<Button
+							variant={claimView === "rejected" ? "default" : "outline"}
+							size="sm"
+							onClick={() => setClaimView("rejected")}
+						>
+							已驳回
+						</Button>
 						<Button size="sm" disabled={busy} onClick={organize}>
 							<Sparkles className="size-3.5" />
 							整理候选
@@ -992,7 +1108,9 @@ function MemoryKnowledgeScreen() {
 					<p className="text-muted-foreground text-[12px]">
 						{claimView === "candidate"
 							? "没有待批准的条目。先给来源「收录内容」，再点「整理候选」。"
-							: "还没有批准过的条目。"}
+							: claimView === "approved"
+								? "还没有批准过的条目。"
+								: "没有驳回过的条目。"}
 					</p>
 				) : (
 					<div className="space-y-2">
@@ -1015,10 +1133,18 @@ function MemoryKnowledgeScreen() {
 											</span>
 											<StatusPill
 												tone={
-													claim.status === "approved" ? "healthy" : "attention"
+													claim.status === "approved"
+														? "healthy"
+														: claim.status === "candidate"
+															? "attention"
+															: "neutral"
 												}
 											>
-												{claim.status === "approved" ? "已批准" : "待批准"}
+												{claim.status === "approved"
+													? "已批准"
+													: claim.status === "candidate"
+														? "待批准"
+														: "已驳回"}
 											</StatusPill>
 										</div>
 										<div className="text-muted-foreground text-[11px]">
@@ -1064,7 +1190,7 @@ function MemoryKnowledgeScreen() {
 												不用
 											</Button>
 										</div>
-									) : (
+									) : claim.status === "approved" ? (
 										<Button
 											variant="outline"
 											size="sm"
@@ -1072,6 +1198,15 @@ function MemoryKnowledgeScreen() {
 											onClick={() => decideClaim(claim, "retract")}
 										>
 											撤回
+										</Button>
+									) : (
+										<Button
+											variant="outline"
+											size="sm"
+											disabled={busy}
+											onClick={() => decideClaim(claim, "reopen")}
+										>
+											恢复为待批准
 										</Button>
 									)}
 								</div>
@@ -1152,6 +1287,9 @@ function MemoryKnowledgeScreen() {
 												<span className="text-muted-foreground text-[11px]">
 													{current ? `当前 v${current.version}` : "还没有发布"}
 												</span>
+												{pack.channelSourceId ? (
+													<StatusPill tone="healthy">自动跟随已启用</StatusPill>
+												) : null}
 											</div>
 											<div className="text-muted-foreground text-[11px]">
 												范围：{pack.scopes.join(", ")}
@@ -1191,7 +1329,15 @@ function MemoryKnowledgeScreen() {
 											}
 											onClick={() => grantPack(pack)}
 										>
-											授权当前版本
+											授权固定版
+										</Button>
+										<Button
+											variant="outline"
+											size="sm"
+											disabled={busy || !packAgent[pack.id] || !current}
+											onClick={() => grantFollowPack(pack)}
+										>
+											授权自动跟随
 										</Button>
 										<Button
 											variant="outline"
@@ -1200,6 +1346,15 @@ function MemoryKnowledgeScreen() {
 											onClick={() => archivePack(pack)}
 										>
 											归档
+										</Button>
+										<Button
+											variant="outline"
+											size="sm"
+											disabled={busy}
+											onClick={() => removePack(pack)}
+										>
+											<Trash2 className="size-3.5" />
+											移除
 										</Button>
 									</div>
 									<div className="border-border/70 bg-muted/20 ml-3 space-y-1.5 rounded-lg border px-3 py-2">
@@ -1216,14 +1371,18 @@ function MemoryKnowledgeScreen() {
 													<span className="font-mono">v{version.version}</span>
 													<StatusPill
 														tone={
-															version.id === pack.currentVersionId
-																? "healthy"
-																: "neutral"
+															version.status === "archived"
+																? "neutral"
+																: version.id === pack.currentVersionId
+																	? "healthy"
+																	: "neutral"
 														}
 													>
-														{version.id === pack.currentVersionId
-															? "当前"
-															: "历史"}
+														{version.status === "archived"
+															? "内容已清理"
+															: version.id === pack.currentVersionId
+																? "当前"
+																: "历史"}
 													</StatusPill>
 													<span className="text-muted-foreground">
 														{version.claimCount} 条 · 约 {version.tokenEstimate}{" "}
@@ -1234,7 +1393,9 @@ function MemoryKnowledgeScreen() {
 															{version.note}
 														</span>
 													) : null}
-													{version.id !== pack.currentVersionId ? (
+													{version.id !== pack.currentVersionId &&
+													version.derivedSourceId &&
+													version.status !== "archived" ? (
 														<Button
 															variant="outline"
 															size="sm"
@@ -1242,6 +1403,17 @@ function MemoryKnowledgeScreen() {
 															onClick={() => rollbackPack(pack, version)}
 														>
 															回滚为新版本
+														</Button>
+													) : null}
+													{version.id !== pack.currentVersionId &&
+													version.status !== "archived" ? (
+														<Button
+															variant="outline"
+															size="sm"
+															disabled={busy || pack.status === "deleted"}
+															onClick={() => cleanupVersion(pack, version)}
+														>
+															清理内容
 														</Button>
 													) : null}
 												</div>
@@ -1254,6 +1426,46 @@ function MemoryKnowledgeScreen() {
 					</div>
 				)}
 			</Panel>
+
+			{deletedPacks.length > 0 ? (
+				<Panel
+					title="隔离区 · 记忆包"
+					badge={
+						<span className="text-muted-foreground text-[11px]">
+							{deletedPacks.length} 个已移除记忆包
+						</span>
+					}
+					description="已移入隔离区并撤销授权；加密内容暂留，确认后可彻底删除。"
+				>
+					<div className="space-y-2">
+						{deletedPacks.map((pack) => (
+							<div
+								key={pack.id}
+								className="cv-row border-border/70 flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2"
+							>
+								<div className="min-w-0 flex-1 space-y-0.5">
+									<div className="flex flex-wrap items-center gap-2">
+										<span className="text-[13px] font-medium">{pack.name}</span>
+										<StatusPill tone="risk">已移除</StatusPill>
+									</div>
+									<div className="text-muted-foreground truncate text-[11px]">
+										范围：{pack.scopes.join(", ")} · 密文保留中
+									</div>
+								</div>
+								<Button
+									variant="outline"
+									size="sm"
+									disabled={busy}
+									onClick={() => purgePackFully(pack)}
+								>
+									<Trash2 className="size-3.5" />
+									彻底删除
+								</Button>
+							</div>
+						))}
+					</div>
+				</Panel>
+			) : null}
 
 			{deletedManifests.length > 0 ? (
 				<Panel

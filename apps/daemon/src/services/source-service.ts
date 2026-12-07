@@ -13,6 +13,7 @@ import {
 	contextPacks,
 	memoryClaimEvidence,
 	memoryClaims,
+	memoryPacks,
 	memoryPackVersions,
 	ontologyEntities,
 	ontologyRelations,
@@ -1279,6 +1280,10 @@ export class SourceService {
 			tx.update(memoryPackVersions)
 				.set({ derivedSourceId: null, updatedAt: at })
 				.where(eq(memoryPackVersions.derivedSourceId, sourceId))
+				.run();
+			tx.update(memoryPacks)
+				.set({ channelSourceId: null, updatedAt: at })
+				.where(eq(memoryPacks.channelSourceId, sourceId))
 				.run();
 
 			versions = tx

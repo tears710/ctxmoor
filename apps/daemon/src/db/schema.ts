@@ -401,7 +401,7 @@ export type ClaimStatus =
 	| "superseded"
 	| "stale";
 export type ClaimOrigin = "document" | "manual";
-export type MemoryPackStatus = "active" | "archived";
+export type MemoryPackStatus = "active" | "archived" | "deleted";
 export type MemoryPackVersionStatus = "published" | "superseded" | "archived";
 
 /**
@@ -481,6 +481,11 @@ export const memoryPacks = sqliteTable(
 		scopesJson: text("scopes_json").notNull(),
 		status: text("status").$type<MemoryPackStatus>().notNull(),
 		currentVersionId: text("current_version_id"),
+		/** Stable distribution alias that follows the current version when enabled. */
+		channelSourceId: text("channel_source_id").references(
+			() => sourceConnections.id,
+		),
+		deletedAt: integer("deleted_at"),
 		...timestamps,
 	},
 	(table) => [

@@ -8,6 +8,7 @@ import {
 	type MemoryPackVersionStatus,
 	memoryPacks,
 	memoryPackVersions,
+	sourceConnections,
 } from "../db/schema";
 import { createId } from "../ids";
 import type { AuditWriter } from "./audit";
@@ -27,8 +28,23 @@ export interface MemoryPackDto {
 	scopeKey: string;
 	status: MemoryPackStatus;
 	currentVersionId: string | null;
+	/** Set when the pack exposes a stable source that follows the current version. */
+	channelSourceId: string | null;
+	deletedAt: number | null;
 	createdAt: number;
 	updatedAt: number;
+}
+
+export interface MemoryPackPurgeReport {
+	packId: string;
+	versions: number;
+	sources: number;
+}
+
+export interface MemoryPackFollowDto {
+	packId: string;
+	sourceId: string;
+	versionId: string;
 }
 
 export interface MemoryPackVersionDto {
@@ -179,6 +195,8 @@ export class MemoryPackService {
 			scopesJson: JSON.stringify(scopes),
 			status: "active",
 			currentVersionId: null,
+			channelSourceId: null,
+			deletedAt: null,
 			createdAt: at,
 			updatedAt: at,
 		};
@@ -186,11 +204,12 @@ export class MemoryPackService {
 		return this.toPackDto(row);
 	}
 
-	list(): MemoryPackDto[] {
+	list(includeDeleted = false): MemoryPackDto[] {
 		return this.db
 			.select()
 			.from(memoryPacks)
 			.all()
+			.filter((row) => includeDeleted || row.status !== "deleted")
 			.sort((left, right) => right.updatedAt - left.updatedAt)
 			.map((row) => this.toPackDto(row));
 	}
@@ -218,7 +237,7 @@ export class MemoryPackService {
 		if (pack.status !== "active") {
 			throw new ContextError(
 				"INVALID_STATE",
-				"an archived pack cannot publish new versions",
+				"only an active pack can publish new versions",
 			);
 		}
 		const requested = input.claimIds ? new Set(input.claimIds) : null;
@@ -400,6 +419,7 @@ export class MemoryPackService {
 			derivedSourceId: materialized.sourceId,
 			scopeKey: pack.scopeKey,
 		});
+		this.syncChannel(pack, nextVersion, docs);
 		return this.toVersionDto(row);
 	}
 
@@ -417,7 +437,7 @@ export class MemoryPackService {
 		if (pack.status !== "active") {
 			throw new ContextError(
 				"INVALID_STATE",
-				"an archived pack cannot publish new versions",
+				"only an active pack can publish new versions",
 			);
 		}
 		const source = this.versionRow(packId, versionId);
@@ -514,6 +534,7 @@ export class MemoryPackService {
 			versionId: newVersionId,
 			republishedFrom: versionId,
 		});
+		this.syncChannel(pack, nextVersion, docs);
 		return this.toVersionDto(row);
 	}
 
@@ -562,6 +583,12 @@ export class MemoryPackService {
 
 	archive(packId: string): MemoryPackDto {
 		const pack = this.packRow(packId);
+		if (pack.status === "deleted") {
+			throw new ContextError(
+				"INVALID_STATE",
+				"a deleted pack cannot be archived",
+			);
+		}
 		if (pack.status === "archived") {
 			return this.toPackDto(pack);
 		}
@@ -573,6 +600,268 @@ export class MemoryPackService {
 			.run();
 		this.record("memorypack.archive", pack.id, {});
 		return this.toPackDto({ ...pack, status: "archived", updatedAt: at });
+	}
+
+	/** Soft delete: hides the pack, revokes distribution, keeps ciphertext. */
+	deletePack(packId: string): MemoryPackDto {
+		const pack = this.packRow(packId);
+		if (pack.status === "deleted") {
+			return this.toPackDto(pack);
+		}
+		const at = this.now();
+		for (const sourceId of this.sourceIdsOf(pack)) {
+			try {
+				this.sources.delete(sourceId);
+			} catch {
+				// Already missing; quarantine still records the pack.
+			}
+		}
+		this.db
+			.update(memoryPacks)
+			.set({ status: "deleted", deletedAt: at, updatedAt: at })
+			.where(eq(memoryPacks.id, pack.id))
+			.run();
+		this.record("memorypack.delete", pack.id, {
+			versions: this.versions(pack.id).length,
+		});
+		return this.toPackDto({
+			...pack,
+			status: "deleted",
+			deletedAt: at,
+			updatedAt: at,
+		});
+	}
+
+	/** Physical purge after soft delete: sources, versions and the pack row go. */
+	purgePack(packId: string): MemoryPackPurgeReport {
+		const pack = this.packRow(packId);
+		if (pack.status !== "deleted") {
+			throw new ContextError(
+				"INVALID_STATE",
+				"only a quarantined pack can be purged",
+			);
+		}
+		const sourceIds = this.sourceIdsOf(pack);
+		const versions = this.db
+			.select()
+			.from(memoryPackVersions)
+			.where(eq(memoryPackVersions.packId, pack.id))
+			.all();
+		// Clear the FK before purging the channel source row.
+		this.db
+			.update(memoryPacks)
+			.set({ channelSourceId: null, updatedAt: this.now() })
+			.where(eq(memoryPacks.id, pack.id))
+			.run();
+		let sources = 0;
+		for (const sourceId of sourceIds) {
+			const row = this.db
+				.select()
+				.from(sourceConnections)
+				.where(eq(sourceConnections.id, sourceId))
+				.get();
+			if (!row) {
+				continue;
+			}
+			try {
+				if (row.status !== "deleted") {
+					this.sources.delete(sourceId);
+				}
+				this.sources.purge(sourceId);
+				sources += 1;
+			} catch {
+				// Best effort: an unreachable source must not block the purge.
+			}
+		}
+		this.db.transaction((tx) => {
+			tx.delete(memoryPackVersions)
+				.where(eq(memoryPackVersions.packId, pack.id))
+				.run();
+			tx.delete(memoryPacks).where(eq(memoryPacks.id, pack.id)).run();
+		});
+		this.record("memorypack.purge", pack.id, {
+			versions: versions.length,
+			sources,
+		});
+		return { packId: pack.id, versions: versions.length, sources };
+	}
+
+	/**
+	 * Manual cleanup of one non-current version: ciphertext and rows go, while
+	 * version metadata and claim digests stay for history and diffs.
+	 */
+	cleanupVersion(packId: string, versionId: string): MemoryPackVersionDto {
+		const pack = this.packRow(packId);
+		if (pack.status === "deleted") {
+			throw new ContextError(
+				"INVALID_STATE",
+				"a deleted pack cannot be cleaned",
+			);
+		}
+		const version = this.versionRow(packId, versionId);
+		if (version.id === pack.currentVersionId) {
+			throw new ContextError(
+				"INVALID_STATE",
+				"the current version cannot be cleaned",
+			);
+		}
+		if (version.status === "archived") {
+			return this.toVersionDto(version);
+		}
+		const at = this.now();
+		if (version.derivedSourceId) {
+			try {
+				this.sources.delete(version.derivedSourceId);
+				this.sources.purge(version.derivedSourceId);
+			} catch {
+				// The source may already be gone.
+			}
+		}
+		this.db
+			.update(memoryPackVersions)
+			.set({ status: "archived", derivedSourceId: null, updatedAt: at })
+			.where(eq(memoryPackVersions.id, version.id))
+			.run();
+		this.record("memorypack.version.cleanup", pack.id, {
+			versionId: version.id,
+			version: version.version,
+		});
+		return this.toVersionDto({
+			...version,
+			status: "archived",
+			derivedSourceId: null,
+			updatedAt: at,
+		});
+	}
+
+	/**
+	 * Creates or refreshes a stable distribution source that follows the current
+	 * version. Grants on this source keep working across future publishes.
+	 */
+	enableFollow(packId: string): MemoryPackFollowDto {
+		const pack = this.packRow(packId);
+		if (pack.status !== "active") {
+			throw new ContextError(
+				"INVALID_STATE",
+				"only an active pack can enable following",
+			);
+		}
+		const current = this.currentVersion(pack);
+		if (!current?.derivedSourceId) {
+			throw new ContextError(
+				"INVALID_STATE",
+				"publish a version before enabling follow",
+			);
+		}
+		let docs: GeneratedDocument[];
+		try {
+			docs = this.sources
+				.documents(current.derivedSourceId)
+				.map((document) => ({
+					path: document.path,
+					mime: document.mime,
+					content: document.content,
+				}));
+		} catch {
+			throw new ContextError(
+				"INVALID_STATE",
+				"the current version source is unreadable",
+			);
+		}
+		let sourceId: string;
+		try {
+			sourceId = this.sources.materializeGenerated({
+				name: this.channelName(pack.name),
+				scopes: parseStringArray(pack.scopesJson) as Scope[],
+				config: {
+					origin: "memory_pack_channel",
+					memoryPackId: pack.id,
+					channel: true,
+					version: current.version,
+				},
+				docs,
+			}).sourceId;
+		} catch (error) {
+			throw new ContextError(
+				"INVALID_STATE",
+				error instanceof Error ? error.message : "follow channel failed",
+			);
+		}
+		const at = this.now();
+		this.db
+			.update(memoryPacks)
+			.set({ channelSourceId: sourceId, updatedAt: at })
+			.where(eq(memoryPacks.id, pack.id))
+			.run();
+		this.record("memorypack.follow", pack.id, {
+			sourceId,
+			versionId: current.id,
+		});
+		return { packId: pack.id, sourceId, versionId: current.id };
+	}
+
+	private syncChannel(
+		pack: PackRow,
+		version: number,
+		docs: GeneratedDocument[],
+	): void {
+		if (!pack.channelSourceId) {
+			return;
+		}
+		const channel = this.db
+			.select()
+			.from(sourceConnections)
+			.where(eq(sourceConnections.id, pack.channelSourceId))
+			.get();
+		if (!channel || channel.status === "deleted") {
+			this.db
+				.update(memoryPacks)
+				.set({ channelSourceId: null, updatedAt: this.now() })
+				.where(eq(memoryPacks.id, pack.id))
+				.run();
+			return;
+		}
+		try {
+			this.sources.materializeGenerated({
+				name: channel.name,
+				scopes: parseStringArray(pack.scopesJson) as Scope[],
+				config: {
+					origin: "memory_pack_channel",
+					memoryPackId: pack.id,
+					channel: true,
+					version,
+				},
+				docs,
+			});
+		} catch {
+			this.audit?.record({
+				traceId: createId("trace"),
+				actor: "owner",
+				kind: "writeback",
+				result: "error",
+				ref: `memorypack.channel:${pack.id}`,
+				policy: { version, failed: true },
+			});
+		}
+	}
+
+	private sourceIdsOf(pack: PackRow): string[] {
+		const ids = this.db
+			.select()
+			.from(memoryPackVersions)
+			.where(eq(memoryPackVersions.packId, pack.id))
+			.all()
+			.map((row) => row.derivedSourceId)
+			.filter((id): id is string => typeof id === "string");
+		if (pack.channelSourceId) {
+			ids.push(pack.channelSourceId);
+		}
+		return unique(ids);
+	}
+
+	private channelName(packName: string): string {
+		const base = `记忆包·${packName}`.slice(0, 96);
+		return `${base}·自动跟随`;
 	}
 
 	private materialize(
@@ -693,6 +982,8 @@ export class MemoryPackService {
 			scopeKey: row.scopeKey,
 			status: row.status,
 			currentVersionId: row.currentVersionId,
+			channelSourceId: row.channelSourceId,
+			deletedAt: row.deletedAt,
 			createdAt: row.createdAt,
 			updatedAt: row.updatedAt,
 		};

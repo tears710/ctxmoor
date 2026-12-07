@@ -985,10 +985,24 @@ export interface MemoryPackDto {
 	description: string | null;
 	scopes: string[];
 	scopeKey: string;
-	status: "active" | "archived";
+	status: "active" | "archived" | "deleted";
 	currentVersionId: string | null;
+	channelSourceId: string | null;
+	deletedAt: number | null;
 	createdAt: number;
 	updatedAt: number;
+}
+
+export interface MemoryPackFollowDto {
+	packId: string;
+	sourceId: string;
+	versionId: string;
+}
+
+export interface MemoryPackPurgeReport {
+	packId: string;
+	versions: number;
+	sources: number;
 }
 
 export interface MemoryPackVersionDto {
@@ -1016,8 +1030,13 @@ export interface MemoryPackVersionDiff {
 	unchanged: number;
 }
 
-export function fetchMemoryPacks(): Promise<MemoryPackDto[]> {
-	return trpcRequest("memoryPacks.list", { method: "GET" });
+export function fetchMemoryPacks(
+	includeDeleted = false,
+): Promise<MemoryPackDto[]> {
+	return trpcRequest("memoryPacks.list", {
+		method: "GET",
+		input: includeDeleted ? { includeDeleted: true } : {},
+	});
 }
 
 export function createMemoryPack(input: {
@@ -1072,6 +1091,41 @@ export function archiveMemoryPack(packId: string): Promise<MemoryPackDto> {
 	return trpcRequest("memoryPacks.archive", {
 		method: "POST",
 		input: { id: packId },
+	});
+}
+
+export function enableMemoryPackFollow(
+	packId: string,
+): Promise<MemoryPackFollowDto> {
+	return trpcRequest("memoryPacks.follow", {
+		method: "POST",
+		input: { id: packId },
+	});
+}
+
+export function deleteMemoryPack(packId: string): Promise<MemoryPackDto> {
+	return trpcRequest("memoryPacks.delete", {
+		method: "POST",
+		input: { id: packId },
+	});
+}
+
+export function purgeMemoryPack(
+	packId: string,
+): Promise<MemoryPackPurgeReport> {
+	return trpcRequest("memoryPacks.purge", {
+		method: "POST",
+		input: { id: packId },
+	});
+}
+
+export function cleanupMemoryPackVersion(
+	packId: string,
+	versionId: string,
+): Promise<MemoryPackVersionDto> {
+	return trpcRequest("memoryPacks.cleanupVersion", {
+		method: "POST",
+		input: { id: packId, versionId },
 	});
 }
 

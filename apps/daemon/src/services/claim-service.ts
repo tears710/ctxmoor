@@ -112,6 +112,7 @@ const PREVIEW_CHARS = 120;
 const DERIVABLE_KINDS = new Set([
 	"agent_memory",
 	"agent_knowledge",
+	"knowledge_base",
 	"local_file",
 ]);
 

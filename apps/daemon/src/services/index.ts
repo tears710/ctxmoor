@@ -104,6 +104,8 @@ export type {
 export { LeaseIssuer, toLeaseDto } from "./lease-issuer";
 export type {
 	MemoryPackDto,
+	MemoryPackFollowDto,
+	MemoryPackPurgeReport,
 	MemoryPackVersionDiff,
 	MemoryPackVersionDto,
 } from "./memory-pack-service";

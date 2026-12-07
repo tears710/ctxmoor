@@ -30,9 +30,13 @@ export const memoryPacksRouter = router({
 			),
 		),
 
-	list: domainProcedure.query(({ ctx }) =>
-		guard(() => services(ctx).memoryPacks.list()),
-	),
+	list: domainProcedure
+		.input(z.object({ includeDeleted: z.boolean().optional() }).optional())
+		.query(({ ctx, input }) =>
+			guard(() =>
+				services(ctx).memoryPacks.list(input?.includeDeleted === true),
+			),
+		),
 
 	get: domainProcedure
 		.input(packIdInput)
@@ -99,5 +103,36 @@ export const memoryPacksRouter = router({
 		.input(packIdInput)
 		.mutation(({ ctx, input }) =>
 			guard(() => services(ctx).memoryPacks.archive(input.id)),
+		),
+
+	/** Stable source that follows the current version for opted-in agents. */
+	follow: domainProcedure
+		.input(packIdInput)
+		.mutation(({ ctx, input }) =>
+			guard(() => services(ctx).memoryPacks.enableFollow(input.id)),
+		),
+
+	delete: domainProcedure
+		.input(packIdInput)
+		.mutation(({ ctx, input }) =>
+			guard(() => services(ctx).memoryPacks.deletePack(input.id)),
+		),
+
+	purge: domainProcedure
+		.input(packIdInput)
+		.mutation(({ ctx, input }) =>
+			guard(() => services(ctx).memoryPacks.purgePack(input.id)),
+		),
+
+	cleanupVersion: domainProcedure
+		.input(
+			packIdInput.extend({
+				versionId: z.string().min(1),
+			}),
+		)
+		.mutation(({ ctx, input }) =>
+			guard(() =>
+				services(ctx).memoryPacks.cleanupVersion(input.id, input.versionId),
+			),
 		),
 });
