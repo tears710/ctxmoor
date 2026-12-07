@@ -1,7 +1,122 @@
 name: ctxmoor
 
+# Local stack: Postgres, the cloud schema, the auth service and the console.
+# The daemon is deliberately not containerised — it binds host loopback only
+# (DAEMON_HOST in apps/daemon/src/daemon-env.ts) and needs the host Keychain and
+# filesystem. Start it on the host with:
+#   CTXMOOR_DAEMON_ALLOWED_HOSTS=host.docker.internal bun run dev:daemon
+#
+# Every published port is bound to 127.0.0.1. Override the defaults with a
+# gitignored root .env or with shell variables.
+
 services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${CTXMOOR_POSTGRES_USER:-ctxmoor}
+      POSTGRES_PASSWORD: ${CTXMOOR_POSTGRES_PASSWORD:-ctxmoor}
+      POSTGRES_DB: ${CTXMOOR_POSTGRES_DB:-ctxmoor}
+    ports:
+      - "127.0.0.1:${CTXMOOR_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  migrate:
+    image: ctxmoor-auth:local
+    build:
+      context: .
+      dockerfile: apps/auth/Dockerfile
+    command: ["bun", "run", "packages/db/src/migrate.ts"]
+    environment:
+      DATABASE_URL: postgresql://${CTXMOOR_POSTGRES_USER:-ctxmoor}:${CTXMOOR_POSTGRES_PASSWORD:-ctxmoor}@postgres:5432/${CTXMOOR_POSTGRES_DB:-ctxmoor}
+      DATABASE_URL_UNPOOLED: postgresql://${CTXMOOR_POSTGRES_USER:-ctxmoor}:${CTXMOOR_POSTGRES_PASSWORD:-ctxmoor}@postgres:5432/${CTXMOOR_POSTGRES_DB:-ctxmoor}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  auth:
+    image: ctxmoor-auth:local
+    build:
+      context: .
+      dockerfile: apps/auth/Dockerfile
+    init: true
+    environment:
+      NODE_ENV: development
+      PORT: 3003
+      DATABASE_URL: postgresql://${CTXMOOR_POSTGRES_USER:-ctxmoor}:${CTXMOOR_POSTGRES_PASSWORD:-ctxmoor}@postgres:5432/${CTXMOOR_POSTGRES_DB:-ctxmoor}
+      DATABASE_URL_UNPOOLED: postgresql://${CTXMOOR_POSTGRES_USER:-ctxmoor}:${CTXMOOR_POSTGRES_PASSWORD:-ctxmoor}@postgres:5432/${CTXMOOR_POSTGRES_DB:-ctxmoor}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-local-dev-only-secret-not-for-production}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3003}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3001,http://127.0.0.1:3001}
+    ports:
+      - "127.0.0.1:${CTXMOOR_AUTH_PORT:-3003}:3003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "fetch('http://127.0.0.1:3003/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  web:
+    image: ctxmoor-web:local
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    init: true
+    environment:
+      NODE_ENV: development
+      VITE_SERVER_URL: ${VITE_SERVER_URL:-http://localhost:3000}
+      VITE_AUTH_URL: ${VITE_AUTH_URL:-http://localhost:3003}
+      # Browser-facing URL: what the console prints as the MCP endpoint.
+      VITE_CTXMOOR_DAEMON_URL: ${VITE_CTXMOOR_DAEMON_URL:-http://127.0.0.1:8787}
+      # Server-side proxy target: inside the container, host loopback is the host.
+      CTXMOOR_DAEMON_PROXY_URL: ${CTXMOOR_DAEMON_PROXY_URL:-http://host.docker.internal:8787}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${CTXMOOR_WEB_PORT:-3001}:3001"
+    depends_on:
+      auth:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "fetch('http://127.0.0.1:3001/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  # Kept for the cloud API, but opt-in: apps/server/src/index.ts only exports a
+  # Hono app for the Vercel handler and never listens, so this container cannot
+  # serve HTTP or pass its healthcheck as written.
   server:
+    profiles: ["cloud"]
     build:
       context: .
       dockerfile: apps/server/Dockerfile
@@ -27,6 +142,9 @@ services:
       retries: 5
       start_period: 10s
     restart: unless-stopped
+
+volumes:
+  postgres-data:
 
 # BuildKit makes these available only while install/build commands run.
 secrets:

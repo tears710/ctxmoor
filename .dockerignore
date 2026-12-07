@@ -31,3 +31,11 @@ docker-compose.yml
 local.db
 local.db-*
 .data
+
+# Agent/session scratch space and design material are not runtime inputs.
+.qoder
+.archify
+.codex
+.agents
+.qwen
+design

@@ -126,7 +126,75 @@ bind this machine.
 | daemon                | 8787 | `CTXMOOR_DAEMON_PORT`     |
 | web console           | 3001 | `apps/web/vite.config.ts` |
 | auth service          | 3003 | `PORT`                    |
+| Postgres (container)  | 5432 | `CTXMOOR_POSTGRES_PORT`   |
 | cloud API (container) | 3000 | `docker-compose.yml`      |
+
+## Docker Compose stack
+
+`docker-compose.yml` starts Postgres, applies the cloud schema, and runs the
+auth service and the console. Every published port is bound to `127.0.0.1`.
+
+```bash
+docker compose up -d --build   # postgres, migrate, auth, web
+CTXMOOR_DAEMON_ALLOWED_HOSTS=host.docker.internal bun run dev:daemon
+```
+
+| Service    | What it does                                                                           |
+| ---------- | -------------------------------------------------------------------------------------- |
+| `postgres` | `postgres:17-alpine`, data in the `postgres-data` volume                               |
+| `migrate`  | one-shot `packages/db/src/migrate.ts`; `auth` waits for it to exit 0                   |
+| `auth`     | `apps/auth` on port 3003, healthchecked against `GET /api/health`                      |
+| `web`      | the Vite dev server on port 3001, including its `/context-api` and `/api/auth` proxies |
+
+The daemon is not containerised. `DAEMON_HOST` is a `127.0.0.1` constant in
+`apps/daemon/src/daemon-env.ts`, so a bridge-network container would bind its own
+loopback and be unreachable from the host; the credential broker also needs the
+host Keychain, and local discovery needs the host filesystem. Run it natively.
+
+The console container reaches the host daemon through `host.docker.internal`.
+Two variables keep the browser and the proxy separate:
+
+- `VITE_CTXMOOR_DAEMON_URL` (default `http://127.0.0.1:8787`) is compiled into the
+  client and is what the console prints as the MCP endpoint.
+- `CTXMOOR_DAEMON_PROXY_URL` (default `http://host.docker.internal:8787`) is the
+  dev-server proxy target, read in `apps/web/vite.config.ts`. It is server-side
+  only and is not part of `apps/web/.env.schema`.
+
+The proxy sets `changeOrigin`, so the daemon receives `Host: host.docker.internal`
+and its loopback Host guard answers `403 Untrusted host`. Admit that name with
+`CTXMOOR_DAEMON_ALLOWED_HOSTS=host.docker.internal` when starting the daemon. The
+daemon still binds loopback only; this widens the accepted Host header, not the
+listening interface.
+
+Override any default from a gitignored root `.env` or from your shell, for
+example when port 8787 is already taken:
+
+```bash
+CTXMOOR_DAEMON_PORT=8797 CTXMOOR_DAEMON_ALLOWED_HOSTS=host.docker.internal \
+  bun run dev:daemon
+CTXMOOR_DAEMON_PROXY_URL=http://host.docker.internal:8797 docker compose up -d web
+```
+
+`CTXMOOR_POSTGRES_PORT`, `CTXMOOR_AUTH_PORT` and `CTXMOOR_WEB_PORT` move the
+published ports; `CTXMOOR_POSTGRES_USER`, `CTXMOOR_POSTGRES_PASSWORD` and
+`CTXMOOR_POSTGRES_DB` set the database credentials.
+
+:::caution[Dev defaults are not secrets]
+`BETTER_AUTH_SECRET` falls back to a published placeholder and Postgres to
+`ctxmoor`/`ctxmoor`. That is only acceptable because everything is bound to
+loopback. Set real values before exposing any of it.
+:::
+
+:::note[Cold-cache builds currently fail]
+Every image runs `bun install --frozen-lockfile`, and `bun.lock` pins
+`https://registry.npmmirror.com/@polar-sh/adapter-utils/-/adapter-utils-1.1.1.tgz`,
+which the mirror now answers with 404. A build only succeeds when that tarball is
+already in the Bun install cache. This blocks the `server` image too; it is a
+lockfile problem, not a Compose problem.
+:::
+
+The `web` image is a snapshot of the checkout taken at build time — rebuild to
+pick up edits, or run `bun run dev:web` on the host for live reload.
 
 ## Cloud surfaces (optional)
 
@@ -134,8 +202,11 @@ bind this machine.
 on a local port. Running the root `bun run dev` includes it and will log env
 errors locally — use the filtered command above instead.
 
-`docker-compose.yml` currently defines only the `server` service, published on
-port 3000. The daemon, console and auth service are not containerised.
+The `server` compose service is kept behind the `cloud` profile
+(`docker compose --profile cloud up`). It cannot serve HTTP as written: the
+image runs `apps/server/dist/index.mjs`, which only exports the app, so the
+container exits and its port-3000 healthcheck never passes. It also needs
+`apps/web/.env` and `apps/server/.env` to exist as BuildKit secrets.
 
 Billing and product analytics are optional and switch themselves off when their
 credentials are absent. See [Billing and analytics](/guides/billing-analytics/).

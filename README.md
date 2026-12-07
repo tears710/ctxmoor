@@ -100,7 +100,7 @@ Defaults: binds `127.0.0.1:8787`, database at `$CTXMOOR_DATA_DIR/ctxmoor.db`
 ### Full local stack
 
 The console requires a signed-in owner, so you also need `apps/auth` running
-against a Postgres database:
+against a Postgres database. Either run everything on the host:
 
 ```bash
 bunx turbo run dev --filter=auth-server --filter=daemon --filter=web
@@ -110,12 +110,27 @@ bunx turbo run dev --filter=auth-server --filter=daemon --filter=web
 `CORS_ORIGIN`. `apps/web` requires `VITE_SERVER_URL`. The daemon needs
 `CTXMOOR_DAEMON_AUTH_URL` pointing at your auth instance.
 
+…or let Compose bring up Postgres, the cloud schema, auth and the console, and
+run only the daemon on the host:
+
+```bash
+docker compose up -d --build   # postgres, migrate, auth, web — all on 127.0.0.1
+CTXMOOR_DAEMON_ALLOWED_HOSTS=host.docker.internal bun run dev:daemon
+```
+
+The daemon stays on the host: it binds `127.0.0.1` only, and needs the host
+Keychain and filesystem. The console container reaches it through
+`host.docker.internal`, which is why the daemon has to admit that Host header.
+See the [installation guide](./apps/docs/src/content/docs/guides/installation.md)
+for the port and credential overrides.
+
 On first run the daemon prints a one-time owner confirmation code to stdout
 (valid 5 minutes). Paste it into the console to bind this machine.
 
 `apps/server` is a Vercel entry point: it exports a Hono app and does not listen
 on a local port. Running the root `bun run dev` includes it and will log env
-errors locally — use the filtered command above instead.
+errors locally — use the filtered command above instead. Its Compose service is
+kept behind the `cloud` profile for the same reason.
 
 ## Connecting an agent
 
@@ -190,18 +205,18 @@ Report vulnerabilities privately — see [SECURITY.md](./SECURITY.md).
 
 ## Known limitations
 
-| Area              | Limitation                                                                                              |
-| ----------------- | ------------------------------------------------------------------------------------------------------- |
-| Platform          | Credential broker and cookie bridge are macOS-only; the `file` secret backend is test-only              |
-| Desktop           | Tauri builds are unsigned and un-notarized; macOS `app`/`dmg` targets only                              |
-| Cloud             | No daemon↔cloud sync. The cloud provides auth, billing and an AI proxy only                             |
-| Knowledge sources | Obsidian and ima are self-contained; DingTalk, Feishu, QMind and Bailian need their own CLI or API key  |
-| Actions           | Three adapters (`file.write`, `webhook.post`, `email.send`); `email.send` needs an external mail bridge |
-| Sharing           | Export packages are preview-only; `exports.share` records an audit entry but does not deliver           |
-| Personal tokens   | MCP write/govern scopes are not served yet                                                              |
-| Tests             | No browser or end-to-end tests; the console UI has no component tests                                   |
-| Distribution      | The daemon is not published as a package; `docker-compose.yml` covers only the cloud server             |
-| Dependencies      | `bun.lock` resolves from a China npm mirror; re-locking against the public registry is an open task     |
+| Area              | Limitation                                                                                                                                               |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Platform          | Credential broker and cookie bridge are macOS-only; the `file` secret backend is test-only                                                               |
+| Desktop           | Tauri builds are unsigned and un-notarized; macOS `app`/`dmg` targets only                                                                               |
+| Cloud             | No daemon↔cloud sync. The cloud provides auth, billing and an AI proxy only                                                                              |
+| Knowledge sources | Obsidian and ima are self-contained; DingTalk, Feishu, QMind and Bailian need their own CLI or API key                                                   |
+| Actions           | Three adapters (`file.write`, `webhook.post`, `email.send`); `email.send` needs an external mail bridge                                                  |
+| Sharing           | Export packages are preview-only; `exports.share` records an audit entry but does not deliver                                                            |
+| Personal tokens   | MCP write/govern scopes are not served yet                                                                                                               |
+| Tests             | No browser or end-to-end tests; the console UI has no component tests                                                                                    |
+| Distribution      | The daemon is not published as a package and is not containerised; Compose covers Postgres, auth and the console                                         |
+| Dependencies      | `bun.lock` pins a China-mirror tarball that now 404s (`@polar-sh/adapter-utils@1.1.1`); cold-cache installs and Docker builds fail until it is re-locked |
 
 ## Contributing
 

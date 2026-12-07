@@ -9,8 +9,14 @@ export default defineConfig(({ mode }) => {
 		"VITE_AUTH_URL",
 		"VITE_CTXMOOR_DAEMON_URL",
 		"CTXMOOR_DAEMON_AUTH_URL",
+		"CTXMOOR_DAEMON_PROXY_URL",
 	]);
-	const daemon = env.VITE_CTXMOOR_DAEMON_URL || "http://127.0.0.1:8787";
+	// The proxy runs server-side, so a containerised console needs a different
+	// target than the loopback URL the browser is handed.
+	const daemon =
+		env.CTXMOOR_DAEMON_PROXY_URL ||
+		env.VITE_CTXMOOR_DAEMON_URL ||
+		"http://127.0.0.1:8787";
 	const reactPath = new URL("../../node_modules/react", import.meta.url)
 		.pathname;
 	const reactDomPath = new URL("../../node_modules/react-dom", import.meta.url)
