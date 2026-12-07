@@ -27,6 +27,7 @@
 | 4 | 本地一键起栈：compose 补 postgres/auth/web（server 保留转 cloud profile；daemon 容器化受阻，见遗留项） | ✅ 已提交 | `92c4a9b`；verify 506 pass / 0 fail（5111 expect，50 文件）；biome ci 0 error / 384 文件（58 warning、8 info）；compose 端到端已验证；docs build 8 页 |
 | 5 | 补未测模块测试：citation-feedback、console-snapshot、im-discovery、claim-extractors | ✅ 已提交 | `5532ef4`；verify 566 pass / 0 fail（5296 expect，54 文件）；biome ci 0 error / 388 文件（58 warning、8 info） |
 | 6 | backlog 补 status/evidence 字段；修正 design/README.md §6 过期状态 | ✅ 已提交 | `cb37ba3`；verify 566 pass / 0 fail（5296 expect，54 文件）；biome ci 0 error / 388 文件（58 warning、8 info） |
+| 7 | 批次全部完成后的兜底项：给 `TwinService` 补单元测试（此前仅 v2.test.ts 一个用例） | ✅ 已提交 | `19abc9e`；verify 589 pass / 0 fail（5368 expect，55 文件）；biome ci 0 error / 389 文件（58 warning、8 info） |
 
 ## 批次遗留项
 
@@ -80,6 +81,14 @@
 - **未做（属待裁决）**：`product-backlog.json` 的 `codebase` 字段仍是 `.`——既过期又含公司用户名，改动属身份脱敏，留给「git 历史与公司邮箱」裁决项一并处理。
 - 未验证项：`dispatch/m1-acceptance.json` 是 2026-12-06 快照（`testsPassed: 406`），本批未重写历史证据，只在 S23 的 evidence 里注明数字未随后续批次更新；H1 真机项、键盘焦点与对比度验证仍未执行。
 - 批次 3 遗留的 env 漂移（`.env.schema` 声明 `CTXMOOR_DAEMON_HOST`/`CTXMOOR_DAEMON_DATABASE_PATH` 但 `loadEnv()` 只读 `CTXMOOR_DAEMON_DB_PATH`、host 是常量；`CTXMOOR_CONSOLE_TOKEN` 被解析但无路由消费）**本批未修**：改 env schema 会触发 varlock codegen 并影响他会话，超出本批「文档状态」范围，仍开放。
+
+### 批次 7（TwinService 补测）
+
+- 变更文件：新增 `apps/daemon/test/twin-service.test.ts`（23 个用例），台账本身。无源码、接口、Schema 变化，无新依赖；复用既有 `test/fixtures/ctx5.ts` harness，额外的 skill grant / source connection 直接插表，不碰他会话在改的 `source-service.ts`、`knowledge-*.ts`。
+- 选它的理由：`apps/daemon/src/services/twin-service.ts` 全仓只有 `v2.test.ts:419-448` 一个用例（4 条断言）覆盖，是剩余 service 里覆盖最薄的一个。同 describe 下的第二个用例只走 `leases.issue`，不经过 TwinService。
+- 覆盖要点：create 的 name trim / 空名 / 重名（含仅空白差异）/ grant 必须属于 pack / scope 天花板不得放宽 / 去重 / 允许 draft pack / 缺 pack 透传 NOT_FOUND；list 与 get 的 id/name 双键查找、`toTwinDto` 投影；setStatus 暂停后 resolve 拒绝、恢复后放行、updatedAt 跟随注入时钟；resolve 的 capability 投影（只留 allowed、scopes 收窄、tools 只列 allowed）、空天花板继承 live effective scopes、非 grant 拥有者 DENIED、grant 子集绑定、pack 非 active / revoked / 过期的三种错误码、grant 过期时 `details.reasons` 带 `grant_expired`、packId 为 null 的行、纯 source pack 因无 capability 被拒、token 估算与预算透传。
+- **本批查实的既有行为差异（只固化，未改代码）**：`resolve()` 的 `capabilities` 会按 twin scope 天花板二次收窄（`twin-service.ts:196`），但 `grantIds` 只按 `capability.allowed` 过滤（`twin-service.ts:228`），不看天花板。故 twin 只授 `mcp:github:read` 时，`capabilities` 只剩 MCP，`grantIds` 仍含被排除的 skill grant。下游不因此扩权：`leases.issue` 用 `intersectScopes([capabilityScopes, input.scopes])` 重新收窄（`lease-issuer.ts:189-192`），天花板仍成立；但 lease 的 `grantIdsJson` / `toolGrantIdsJson` / `credentialRefsJson` 会带上天花板外的 grant。是否让两处口径一致属行为变更，留给后续批次决定。
+- 未验证项：无新增未执行验证；本批未跑 `apps/docs` build（未改文档站页面）。
 
 ## 待用户裁决（不自动执行）
 
