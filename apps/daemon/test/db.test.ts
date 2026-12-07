@@ -37,6 +37,7 @@ describe("sqlite schema and migration", () => {
 			"audit_events",
 			"context_packs",
 			"credential_bindings",
+			"export_shares",
 			"im_channels",
 			"mcp_servers",
 			"memory_claim_evidence",

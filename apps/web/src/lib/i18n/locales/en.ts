@@ -95,6 +95,7 @@ export const en: Dictionary = {
 			twins: "Digital twins",
 			ontology: "Relations & provenance",
 			audit: "Audit log",
+			exports: "Exports & sharing",
 			governance: "Pending approvals",
 			agents: "Assistants & keys",
 			capabilities: "Allowed scopes",

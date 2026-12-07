@@ -100,6 +100,7 @@ export const zhCN = {
 			twins: "数字分身",
 			ontology: "关系与出处",
 			audit: "操作记录",
+			exports: "导出与分享",
 			governance: "待我审批",
 			agents: "助手与密钥",
 			capabilities: "允许使用的范围",

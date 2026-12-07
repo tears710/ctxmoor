@@ -262,6 +262,28 @@ export const actionRequests = sqliteTable(
 	(table) => [index("action_requests_status_idx").on(table.status)],
 );
 
+export type ExportKind = "source" | "pack";
+
+/** Share receipts for redacted exports; the export body itself is never stored. */
+export const exportShares = sqliteTable(
+	"export_shares",
+	{
+		id: text("id").primaryKey(),
+		kind: text("kind").$type<ExportKind>().notNull(),
+		targetId: text("target_id").notNull(),
+		exportHash: text("export_hash").notNull(),
+		actor: text("actor").notNull(),
+		channel: text("channel"),
+		recipient: text("recipient"),
+		note: text("note"),
+		createdAt: integer("created_at").notNull(),
+	},
+	(table) => [
+		index("export_shares_target_idx").on(table.kind, table.targetId),
+		index("export_shares_created_idx").on(table.createdAt),
+	],
+);
+
 /** Append-only: the service layer must never UPDATE or DELETE rows here. */
 export const auditEvents = sqliteTable(
 	"audit_events",

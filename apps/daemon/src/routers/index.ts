@@ -7,6 +7,7 @@ import { capabilitiesRouter } from "./capabilities";
 import { claimsRouter } from "./claims";
 import { consoleRouter } from "./console";
 import { credentialsRouter } from "./credentials";
+import { exportsRouter } from "./exports";
 import { grantsRouter } from "./grants";
 import { imRouter } from "./im";
 import { leasesRouter } from "./leases";
@@ -41,6 +42,7 @@ export const appRouter = router({
 	sources: sourcesRouter,
 	claims: claimsRouter,
 	memoryPacks: memoryPacksRouter,
+	exports: exportsRouter,
 	im: imRouter,
 	ontology: ontologyRouter,
 	twins: twinsRouter,

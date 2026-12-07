@@ -49,6 +49,7 @@ export const ID_PREFIXES = {
 	claimEvidence: "cev",
 	memoryPack: "mpack",
 	memoryPackVersion: "mpv",
+	exportShare: "share",
 } as const;
 
 export type IdPrefix = (typeof ID_PREFIXES)[keyof typeof ID_PREFIXES];

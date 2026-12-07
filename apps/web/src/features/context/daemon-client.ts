@@ -550,6 +550,57 @@ export function executeAction(id: string): Promise<ActionDto> {
 	});
 }
 
+export type ExportKind = "source" | "pack";
+
+export interface ExportPackage {
+	schemaVersion: 1;
+	kind: ExportKind;
+	targetId: string;
+	exportedAt: number;
+	redaction: "preview-only";
+	content: Record<string, unknown>;
+	integrity: { algorithm: "sha256"; hash: string; bytes: number };
+}
+
+export interface ExportShareDto {
+	id: string;
+	kind: ExportKind;
+	targetId: string;
+	exportHash: string;
+	actor: string;
+	channel: string | null;
+	recipient: string | null;
+	note: string | null;
+	createdAt: number;
+}
+
+export function createExport(
+	kind: ExportKind,
+	id: string,
+): Promise<ExportPackage> {
+	return trpcRequest("exports.create", {
+		method: "GET",
+		input: { kind, id },
+	});
+}
+
+export function shareExport(input: {
+	kind: ExportKind;
+	targetId: string;
+	exportHash: string;
+	channel?: string;
+	recipient?: string;
+	note?: string;
+}): Promise<ExportShareDto> {
+	return trpcRequest("exports.share", { method: "POST", input });
+}
+
+export function fetchExportShares(
+	filter: { kind?: ExportKind; targetId?: string; limit?: number } = {},
+): Promise<ExportShareDto[]> {
+	return trpcRequest("exports.listShares", { method: "GET", input: filter });
+}
+
 /* ------------------------------------------------------------------ */
 /* Sources: local files and cookie-bridged external systems.           */
 /* ------------------------------------------------------------------ */
