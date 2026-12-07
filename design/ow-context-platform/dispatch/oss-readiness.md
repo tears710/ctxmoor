@@ -29,7 +29,7 @@
 | 6 | backlog 补 status/evidence 字段；修正 design/README.md §6 过期状态 | ✅ 已提交 | `cb37ba3`；verify 566 pass / 0 fail（5296 expect，54 文件）；biome ci 0 error / 388 文件（58 warning、8 info） |
 | 7 | 批次全部完成后的兜底项：给 `TwinService` 补单元测试（此前仅 v2.test.ts 一个用例） | ✅ 已提交 | `19abc9e`；verify 589 pass / 0 fail（5368 expect，55 文件）；biome ci 0 error / 389 文件（58 warning、8 info） |
 | 8 | 兜底项：给 `content-cipher` 补单元测试（落库加密实现，此前只被当 helper 用） | ✅ 已提交 | `6917a2e`；verify 616 pass / 0 fail（5458 expect，56 文件）；biome ci 0 error / 390 文件（58 warning、8 info） |
-| 9 | 兜底项：给 `agent-service` 补单元测试（Agent Key 生成/哈希/Bearer 解析/连接片段，此前零直接断言） | ✅ 已提交 | `<hash>`；verify 659 pass / 0 fail（5593 expect，57 文件）；biome ci 0 error / 391 文件（58 warning、8 info） |
+| 9 | 兜底项：给 `agent-service` 补单元测试（Agent Key 生成/哈希/Bearer 解析/连接片段，此前零直接断言） | ✅ 已提交 | `cdaed73`；verify 659 pass / 0 fail（5593 expect，57 文件）；biome ci 0 error / 391 文件（58 warning、8 info） |
 
 ## 批次遗留项
 
