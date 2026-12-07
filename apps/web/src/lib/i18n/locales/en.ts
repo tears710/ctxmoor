@@ -100,6 +100,7 @@ export const en: Dictionary = {
 			agents: "Assistants & keys",
 			capabilities: "Allowed scopes",
 			persona: "Persona & trials",
+			quality: "Quality checks",
 			profile: "Profile",
 			security: "Account security",
 			tokens: "Access tokens",

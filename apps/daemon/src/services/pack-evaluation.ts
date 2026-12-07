@@ -1,0 +1,347 @@
+import type { Scope } from "@ctxmoor/core";
+import { desc, eq, inArray } from "drizzle-orm";
+import type { DaemonDatabase } from "../db/client";
+import { parseObject, parseStringArray } from "../db/json";
+import {
+	type EvaluationVerdict,
+	memoryClaimEvidence,
+	memoryClaims,
+	memoryPacks,
+	memoryPackVersions,
+	packEvaluations,
+	sourceConnections,
+	sourceSnapshots,
+} from "../db/schema";
+import { ContextError } from "./errors";
+import { newId } from "./ids";
+
+export interface EvaluationIssue {
+	kind:
+		| "stale_claim"
+		| "conflict"
+		| "deleted_source"
+		| "stale_evidence"
+		| "scope_escape";
+	claimId?: string;
+	sourceId?: string;
+	ref?: string;
+}
+
+export interface EvaluationMetrics {
+	versionId: string;
+	version: number;
+	claimCount: number;
+	approvedCount: number;
+	evidenceCovered: number;
+	evidenceCoverage: number;
+	staleClaims: number;
+	conflictGroups: number;
+	deletedSources: number;
+	staleEvidence: number;
+	scopeEscapes: number;
+	tokenEstimate: number;
+	issues: EvaluationIssue[];
+}
+
+export interface EvaluationDto {
+	id: string;
+	packId: string;
+	versionId: string;
+	baselineVersionId: string | null;
+	verdict: EvaluationVerdict;
+	metrics: EvaluationMetrics;
+	comparison: {
+		baselineVersionId: string;
+		deltas: Record<string, number>;
+		regressions: string[];
+	} | null;
+	createdBy: string;
+	createdAt: number;
+}
+
+const DEFAULT_MIN_CLAIMS = 3;
+const ISSUE_LIMIT = 20;
+
+function scopeCovered(packScopes: Scope[], claimScopes: Scope[]): boolean {
+	return claimScopes.every((claimScope) =>
+		packScopes.some(
+			(packScope) =>
+				claimScope === packScope || claimScope.startsWith(`${packScope}:`),
+		),
+	);
+}
+
+function computeMetrics(
+	db: DaemonDatabase,
+	versionId: string,
+): EvaluationMetrics {
+	const version = db
+		.select()
+		.from(memoryPackVersions)
+		.where(eq(memoryPackVersions.id, versionId))
+		.get();
+	if (!version) {
+		throw new ContextError("NOT_FOUND", `version not found: ${versionId}`);
+	}
+	const pack = db
+		.select()
+		.from(memoryPacks)
+		.where(eq(memoryPacks.id, version.packId))
+		.get();
+	if (!pack) {
+		throw new ContextError("NOT_FOUND", `pack not found: ${version.packId}`);
+	}
+	const claimIds = parseStringArray(version.claimIdsJson);
+	const claims = claimIds.length
+		? db
+				.select()
+				.from(memoryClaims)
+				.where(inArray(memoryClaims.id, claimIds))
+				.all()
+		: [];
+	const evidence = claimIds.length
+		? db
+				.select()
+				.from(memoryClaimEvidence)
+				.where(inArray(memoryClaimEvidence.claimId, claimIds))
+				.all()
+		: [];
+	const covered = new Set(evidence.map((row) => row.claimId));
+	const sourceIds = [...new Set(evidence.map((row) => row.sourceId))];
+	const sources = sourceIds.length
+		? db
+				.select()
+				.from(sourceConnections)
+				.where(inArray(sourceConnections.id, sourceIds))
+				.all()
+		: [];
+	const snapshotIds = [...new Set(evidence.map((row) => row.snapshotId))];
+	const snapshots = snapshotIds.length
+		? db
+				.select()
+				.from(sourceSnapshots)
+				.where(inArray(sourceSnapshots.id, snapshotIds))
+				.all()
+		: [];
+	const packScopes = parseStringArray(pack.scopesJson) as Scope[];
+	const issues: EvaluationIssue[] = [];
+	const staleClaims = claims.filter((claim) => claim.status === "stale");
+	for (const claim of staleClaims.slice(0, ISSUE_LIMIT)) {
+		issues.push({ kind: "stale_claim", claimId: claim.id });
+	}
+	const conflictKeys = new Map<string, Set<string>>();
+	for (const claim of claims) {
+		const key = `${claim.subject}\n${claim.predicate}\n${claim.scopeKey}`;
+		const hashes = conflictKeys.get(key) ?? new Set<string>();
+		hashes.add(claim.normalizedHash);
+		conflictKeys.set(key, hashes);
+	}
+	const conflicts = [...conflictKeys.entries()].filter(
+		([, hashes]) => hashes.size > 1,
+	);
+	for (const [key] of conflicts.slice(0, ISSUE_LIMIT)) {
+		issues.push({ kind: "conflict", ref: key.replace(/\n/g, " · ") });
+	}
+	const deleted = sources.filter(
+		(source) => source.status === "deleted" || source.deletedAt !== null,
+	);
+	for (const source of deleted.slice(0, ISSUE_LIMIT)) {
+		issues.push({ kind: "deleted_source", sourceId: source.id });
+	}
+	const staleEvidence = snapshots.filter(
+		(snapshot) => snapshot.status !== "active",
+	);
+	for (const snapshot of staleEvidence.slice(0, ISSUE_LIMIT)) {
+		issues.push({ kind: "stale_evidence", ref: snapshot.id });
+	}
+	const scopeEscapeClaims = claims.filter(
+		(claim) =>
+			!scopeCovered(packScopes, parseStringArray(claim.scopesJson) as Scope[]),
+	);
+	for (const claim of scopeEscapeClaims.slice(0, ISSUE_LIMIT)) {
+		issues.push({ kind: "scope_escape", claimId: claim.id });
+	}
+	const stats = parseObject(version.statsJson);
+	const tokenEstimate =
+		typeof stats.tokenEstimate === "number"
+			? stats.tokenEstimate
+			: Math.ceil(
+					claims.reduce(
+						(sum, claim) => sum + claim.statementPreview.length / 4,
+						0,
+					),
+				);
+	const evidenceCovered = claims.filter((claim) =>
+		covered.has(claim.id),
+	).length;
+	return {
+		versionId,
+		version: version.version,
+		claimCount: claims.length,
+		approvedCount: claims.filter((claim) => claim.status === "approved").length,
+		evidenceCovered,
+		evidenceCoverage: claims.length === 0 ? 0 : evidenceCovered / claims.length,
+		staleClaims: staleClaims.length,
+		conflictGroups: conflicts.length,
+		deletedSources: deleted.length,
+		staleEvidence: staleEvidence.length,
+		scopeEscapes: scopeEscapeClaims.length,
+		tokenEstimate,
+		issues,
+	};
+}
+
+function verdictFor(
+	metrics: EvaluationMetrics,
+	minClaims: number,
+): EvaluationVerdict {
+	if (metrics.claimCount < minClaims) return "insufficient";
+	if (
+		metrics.staleClaims > 0 ||
+		metrics.deletedSources > 0 ||
+		metrics.staleEvidence > 0 ||
+		metrics.scopeEscapes > 0
+	) {
+		return "blocked";
+	}
+	if (metrics.evidenceCoverage < 0.8 || metrics.conflictGroups > 0) {
+		return "warn";
+	}
+	return "pass";
+}
+
+function compare(
+	baseline: EvaluationMetrics,
+	candidate: EvaluationMetrics,
+): { deltas: Record<string, number>; regressions: string[] } {
+	const deltas = {
+		claimCount: candidate.claimCount - baseline.claimCount,
+		evidenceCoverage:
+			Math.round(
+				(candidate.evidenceCoverage - baseline.evidenceCoverage) * 1000,
+			) / 1000,
+		conflictGroups: candidate.conflictGroups - baseline.conflictGroups,
+		staleClaims: candidate.staleClaims - baseline.staleClaims,
+		deletedSources: candidate.deletedSources - baseline.deletedSources,
+		tokenEstimate: candidate.tokenEstimate - baseline.tokenEstimate,
+	};
+	const regressions: string[] = [];
+	if (deltas.evidenceCoverage < -0.05)
+		regressions.push("evidence_coverage_down");
+	if (deltas.conflictGroups > 0) regressions.push("conflicts_up");
+	if (deltas.staleClaims > 0) regressions.push("stale_claims_up");
+	if (deltas.deletedSources > 0) regressions.push("deleted_sources_up");
+	if (
+		baseline.tokenEstimate > 0 &&
+		deltas.tokenEstimate / baseline.tokenEstimate > 0.2
+	) {
+		regressions.push("token_cost_up");
+	}
+	return { deltas, regressions };
+}
+
+export function evaluatePackVersion(
+	db: DaemonDatabase,
+	input: {
+		versionId: string;
+		baselineVersionId?: string;
+		minClaims?: number;
+		createdBy: string;
+	},
+	now: () => number = Date.now,
+): EvaluationDto {
+	const version = db
+		.select()
+		.from(memoryPackVersions)
+		.where(eq(memoryPackVersions.id, input.versionId))
+		.get();
+	if (!version) {
+		throw new ContextError(
+			"NOT_FOUND",
+			`version not found: ${input.versionId}`,
+		);
+	}
+	const minClaims = Math.min(
+		100,
+		Math.max(1, Math.trunc(input.minClaims ?? DEFAULT_MIN_CLAIMS)),
+	);
+	const metrics = computeMetrics(db, input.versionId);
+	const verdict = verdictFor(metrics, minClaims);
+	let comparison: EvaluationDto["comparison"] = null;
+	if (input.baselineVersionId) {
+		const baselineVersion = db
+			.select()
+			.from(memoryPackVersions)
+			.where(eq(memoryPackVersions.id, input.baselineVersionId))
+			.get();
+		if (!baselineVersion || baselineVersion.packId !== version.packId) {
+			throw new ContextError(
+				"INVALID_INPUT",
+				"baseline must be a version of the same pack",
+			);
+		}
+		const baselineMetrics = computeMetrics(db, input.baselineVersionId);
+		comparison = {
+			baselineVersionId: input.baselineVersionId,
+			...compare(baselineMetrics, metrics),
+		};
+	}
+	const at = now();
+	const id = newId("eval", at);
+	db.insert(packEvaluations)
+		.values({
+			id,
+			packId: version.packId,
+			versionId: version.id,
+			baselineVersionId: input.baselineVersionId ?? null,
+			verdict,
+			metricsJson: JSON.stringify(metrics),
+			comparisonJson: comparison ? JSON.stringify(comparison) : null,
+			createdBy: input.createdBy,
+			createdAt: at,
+		})
+		.run();
+	return {
+		id,
+		packId: version.packId,
+		versionId: version.id,
+		baselineVersionId: input.baselineVersionId ?? null,
+		verdict,
+		metrics,
+		comparison,
+		createdBy: input.createdBy,
+		createdAt: at,
+	};
+}
+
+export function listPackEvaluations(
+	db: DaemonDatabase,
+	filter: { packId?: string; versionId?: string; limit?: number } = {},
+): EvaluationDto[] {
+	const rows = db
+		.select()
+		.from(packEvaluations)
+		.orderBy(desc(packEvaluations.createdAt))
+		.all()
+		.filter(
+			(row) =>
+				(filter.packId === undefined || row.packId === filter.packId) &&
+				(filter.versionId === undefined || row.versionId === filter.versionId),
+		)
+		.slice(0, filter.limit ?? 50);
+	return rows.map((row) => ({
+		id: row.id,
+		packId: row.packId,
+		versionId: row.versionId,
+		baselineVersionId: row.baselineVersionId,
+		verdict: row.verdict,
+		metrics: parseObject(row.metricsJson) as unknown as EvaluationMetrics,
+		comparison: row.comparisonJson
+			? (parseObject(row.comparisonJson) as unknown as NonNullable<
+					EvaluationDto["comparison"]
+				>)
+			: null,
+		createdBy: row.createdBy,
+		createdAt: row.createdAt,
+	}));
+}

@@ -284,6 +284,32 @@ export const exportShares = sqliteTable(
 	],
 );
 
+export type EvaluationVerdict = "pass" | "warn" | "blocked" | "insufficient";
+
+/** Immutable evaluation runs for a frozen memory-pack version. */
+export const packEvaluations = sqliteTable(
+	"pack_evaluations",
+	{
+		id: text("id").primaryKey(),
+		packId: text("pack_id")
+			.notNull()
+			.references(() => memoryPacks.id),
+		versionId: text("version_id")
+			.notNull()
+			.references(() => memoryPackVersions.id),
+		baselineVersionId: text("baseline_version_id"),
+		verdict: text("verdict").$type<EvaluationVerdict>().notNull(),
+		metricsJson: text("metrics_json").notNull(),
+		comparisonJson: text("comparison_json"),
+		createdBy: text("created_by").notNull(),
+		createdAt: integer("created_at").notNull(),
+	},
+	(table) => [
+		index("pack_evaluations_version_idx").on(table.versionId),
+		index("pack_evaluations_pack_idx").on(table.packId),
+	],
+);
+
 /** Append-only: the service layer must never UPDATE or DELETE rows here. */
 export const auditEvents = sqliteTable(
 	"audit_events",

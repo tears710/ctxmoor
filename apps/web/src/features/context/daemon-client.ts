@@ -663,6 +663,66 @@ export function fetchExportShares(
 	return trpcRequest("exports.listShares", { method: "GET", input: filter });
 }
 
+export type EvaluationVerdict = "pass" | "warn" | "blocked" | "insufficient";
+
+export interface EvaluationIssue {
+	kind:
+		| "stale_claim"
+		| "conflict"
+		| "deleted_source"
+		| "stale_evidence"
+		| "scope_escape";
+	claimId?: string;
+	sourceId?: string;
+	ref?: string;
+}
+
+export interface EvaluationMetrics {
+	versionId: string;
+	version: number;
+	claimCount: number;
+	approvedCount: number;
+	evidenceCovered: number;
+	evidenceCoverage: number;
+	staleClaims: number;
+	conflictGroups: number;
+	deletedSources: number;
+	staleEvidence: number;
+	scopeEscapes: number;
+	tokenEstimate: number;
+	issues: EvaluationIssue[];
+}
+
+export interface EvaluationDto {
+	id: string;
+	packId: string;
+	versionId: string;
+	baselineVersionId: string | null;
+	verdict: EvaluationVerdict;
+	metrics: EvaluationMetrics;
+	comparison: {
+		baselineVersionId: string;
+		deltas: Record<string, number>;
+		regressions: string[];
+	} | null;
+	createdBy: string;
+	createdAt: number;
+}
+
+export function runPackEvaluation(input: {
+	versionId: string;
+	baselineVersionId?: string;
+	minClaims?: number;
+}): Promise<EvaluationDto> {
+	return trpcRequest("evaluations.run", { method: "POST", input });
+}
+
+export function fetchEvaluations(
+	filter: { packId?: string; versionId?: string; limit?: number } = {},
+): Promise<EvaluationDto[]> {
+	return trpcRequest("evaluations.list", { method: "GET", input: filter });
+}
+
 /* ------------------------------------------------------------------ */
 /* Sources: local files and cookie-bridged external systems.           */
 /* ------------------------------------------------------------------ */
@@ -1381,11 +1441,19 @@ export interface OntologyStats {
 	lastBuiltAt: number;
 }
 
+export type AliasMatchType = "exact" | "close" | "broad" | "narrow";
+
+export interface AliasMatch {
+	name: string;
+	matchType: AliasMatchType;
+}
+
 export interface OntologyEntity {
 	id: string;
 	type: string;
 	name: string;
 	aliases: string[];
+	aliasMatches: AliasMatch[];
 	attributes: Record<string, unknown>;
 	scopes: string[];
 	evidenceRef: string | null;
@@ -1519,6 +1587,7 @@ export function createBusinessEntity(input: {
 	type: string;
 	name: string;
 	aliases?: string[];
+	aliasMatches?: AliasMatch[];
 	attributes?: Record<string, unknown>;
 	scopes?: string[];
 }): Promise<OntologyEntity> {

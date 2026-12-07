@@ -105,6 +105,7 @@ export const zhCN = {
 			agents: "助手与密钥",
 			capabilities: "允许使用的范围",
 			persona: "性格与试用检查",
+			quality: "质量检查",
 			profile: "个人资料",
 			security: "账号安全",
 			tokens: "令牌管理",
