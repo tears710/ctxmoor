@@ -5,7 +5,7 @@
 | 状态 | 已实现（2026-12-07）：审批后执行、幂等回执、unknown 终态、MCP 接线与审批页回执 |
 | 目标 | AI 提议 → 人放行 → 只执行一次 → 有回执 → 可审计；未知结果不盲目重发 |
 | 代码 | `services/action-executor.ts`、`routers/actions.ts`、`mcp/tools.ts`、`governance.tsx` |
-| 边界 | 已提供本地 `file.write` 与外部 `webhook.post`；邮件/发布/支付需另接并逐项授权 |
+| 边界 | 已提供本地 `file.write`、外部 `webhook.post` 与 `email.send`；发布/支付需另接并逐项授权 |
 
 ## 1. 状态机
 
@@ -51,7 +51,18 @@
 | 超时 | 10 秒；超时或网络错误记为 `unknown` |
 | 回执 | `{ kind, status, ok, responseBytes, responseSha256 }`，不保存响应正文 |
 
-## 5. 调用面
+## 5. 邮件适配器：email.send
+
+| 项 | 规则 |
+| --- | --- |
+| actionType | `email.send`，外部可见，固定 G3 |
+| 收件人 | 放在 `target`（1–5 个，逗号分隔）；载荷字符串会被统一脱敏，不能用 payload.to |
+| 其余字段 | `payload.subject` 必填、`payload.body` 可选、`payload.from` 可选；subject/from 拒绝换行 |
+| 邮件桥 | `CTXMOOR_MAIL_COMMAND` 指定可执行文件（默认未配置即失败），以 `-t` 读取 RFC822 消息 |
+| 回执 | `{ kind, recipients, subjectSha256, bytes }`；不保存正文与收件人明文 |
+| 语义 | 桥未配置/非零退出 → failed；启动或进程异常 → unknown |
+
+## 6. 调用面
 
 - MCP `action.request`：自动放行且可执行时直接返回 `executed` 与回执；G3 返回 `pending`。
 - MCP `action.status`：返回状态、回执、执行时间与错误。
@@ -59,7 +70,7 @@
 - tRPC `actions.execute`：对遗留 `approved` 请求手动执行，幂等。
 - 审批页：显示 pending / executed / failed / unknown，详情展示执行回执与错误，`approved` 可手动执行。
 
-## 5. 验证
+## 6. 验证
 
 | 用例 | 证据 |
 | --- | --- |
@@ -70,9 +81,10 @@
 | 越界与不支持 | `../` 与未知类型分别 `failed` |
 | Webhook 真实投递 | 本地接收端收到 `{"hello":"live"}`，HTTP 202，回执含响应哈希 |
 | Webhook SSRF | 私网解析、明文 http 均 `failed`；网络错误 `unknown` |
+| 邮件发送 | 注入式 mailSender 收到收件人/主题/正文；头注入被拒绝；未配置桥明确 failed |
 
-## 6. 后续
+## 7. 后续
 
-- 邮件/发布/支付适配器复用同一接口，并纳入 G3 与逐项授权。
+- 发布/支付适配器复用同一接口，并纳入 G3 与逐项授权；邮件真实投递需配置 CTXMOOR_MAIL_COMMAND 后另行验证。
 - unknown 对账目前靠人工；后续补按 actionType 的查询/核对工具。
 - 回执字段需要按适配器做脱敏评审，避免把外部响应中的敏感内容入库。

@@ -230,7 +230,103 @@ describe("action execution", () => {
 		expect(result.status).toBe("unknown");
 	});
 
-	test("pending, unsupported and escaping actions never run", async () => {
+	test("email.send delivers after approval and rejects header injection", async () => {
+		const h = harness();
+		const request = createActionRequest(
+			h.db,
+			{
+				agentId: QODER,
+				actionType: "email.send",
+				target: "owner@example.com",
+				payload: { subject: "ctxmoor report", body: "hello" },
+				approval: "auto",
+			},
+			h.clock.now,
+		);
+		expect(request.status).toBe("pending");
+		decideActionRequest(h.db, request.id, "approved", "owner", h.clock.now);
+		let sent: { to: string[]; subject: string; body: string } | null = null;
+		const executed = await executeActionRequest(h.db, request.id, {
+			now: h.clock.now,
+			mailSender: async (message) => {
+				sent = message;
+				return { code: 0 };
+			},
+		});
+		expect(executed.status).toBe("executed");
+		expect(executed.receipt).toMatchObject({
+			kind: "email.send",
+			recipients: 1,
+		});
+		expect(sent).toMatchObject({
+			to: ["owner@example.com"],
+			subject: "ctxmoor report",
+			body: "hello",
+		});
+
+		const injected = createActionRequest(
+			h.db,
+			{
+				agentId: QODER,
+				actionType: "email.send",
+				target: "owner@example.com",
+				payload: { subject: "hello\nBcc: evil@example.com", body: "x" },
+				approval: "auto",
+			},
+			h.clock.now,
+		);
+		decideActionRequest(h.db, injected.id, "approved", "owner", h.clock.now);
+		const blocked = await executeActionRequest(h.db, injected.id, {
+			now: h.clock.now,
+			mailSender: async () => ({ code: 0 }),
+		});
+		expect(blocked.status).toBe("failed");
+		expect(blocked.executionError).toContain("newline");
+	});
+
+	test("email.send fails clearly without a mail bridge and treats spawn errors as unknown", async () => {
+		const h = harness();
+		const request = createActionRequest(
+			h.db,
+			{
+				agentId: QODER,
+				actionType: "email.send",
+				target: "owner@example.com",
+				payload: { subject: "x", body: "" },
+				approval: "auto",
+			},
+			h.clock.now,
+		);
+		decideActionRequest(h.db, request.id, "approved", "owner", h.clock.now);
+		const unconfigured = await executeActionRequest(h.db, request.id, {
+			now: h.clock.now,
+			env: {},
+		});
+		expect(unconfigured.status).toBe("failed");
+		expect(unconfigured.executionError).toContain("not configured");
+
+		const second = createActionRequest(
+			h.db,
+			{
+				agentId: QODER,
+				actionType: "email.send",
+				target: "owner@example.com",
+				payload: { subject: "y", body: "" },
+				approval: "auto",
+			},
+			h.clock.now,
+		);
+		decideActionRequest(h.db, second.id, "approved", "owner", h.clock.now);
+		const unknown = await executeActionRequest(h.db, second.id, {
+			now: h.clock.now,
+			mailSender: async () => {
+				throw new Error("spawn failed");
+			},
+		});
+		expect(unknown.status).toBe("unknown");
+	});
+
+test("pending, unsupported and escaping actions never run", async () => {
 		const h = harness();
 		const dir = tempDir("ctxmoor-actions-deny-");
 		const pending = createActionRequest(

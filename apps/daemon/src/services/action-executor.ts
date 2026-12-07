@@ -126,10 +126,22 @@ const ALLOW_PRIVATE_ENV = "CTXMOOR_ACTION_ALLOW_PRIVATE";
 
 type LookupFn = typeof dnsLookup;
 
+export interface MailMessage {
+	to: string[];
+	subject: string;
+	body: string;
+	from?: string;
+}
+
+export type MailSender = (
+	message: MailMessage,
+) => Promise<{ code: number; stderr?: string }>;
+
 interface AdapterDeps {
 	env: Record<string, string | undefined>;
 	fetchImpl: typeof fetch;
 	lookupImpl: LookupFn;
+	mailSender: MailSender;
 }
 
 function privateIPv4(address: string): boolean {
@@ -253,6 +265,124 @@ async function webhookPost(
 	};
 }
 
+const MAIL_TIMEOUT_MS = 15_000;
+const MAIL_BODY_LIMIT = 100_000;
+const EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
+
+function headerValue(value: unknown, field: string): string {
+	if (typeof value !== "string" || !value.trim()) {
+		throw new ActionExecutionError(`email.send needs ${field}`);
+	}
+	if (/[\r\n]/.test(value)) {
+		throw new ActionExecutionError(`email.send ${field} contains a newline`);
+	}
+	return value.trim().slice(0, 200);
+}
+
+function mailRecipients(value: unknown): string[] {
+	const raw = Array.isArray(value)
+		? value.filter((entry): entry is string => typeof entry === "string")
+		: typeof value === "string"
+			? value.split(/[,;]/)
+			: [];
+	const recipients = [...new Set(raw.map((entry) => entry.trim()))].filter(
+		Boolean,
+	);
+	if (recipients.length === 0 || recipients.length > 5) {
+		throw new ActionExecutionError("email.send needs 1-5 recipients");
+	}
+	for (const recipient of recipients) {
+		if (!EMAIL_RE.test(recipient)) {
+			throw new ActionExecutionError("email.send recipient is invalid");
+		}
+	}
+	return recipients;
+}
+
+function defaultMailSender(env: Record<string, string | undefined>): MailSender {
+	return async (message) => {
+		const configured = env.CTXMOOR_MAIL_COMMAND?.trim();
+		if (!configured) {
+			return { code: 127, stderr: "CTXMOOR_MAIL_COMMAND is not configured" };
+		}
+		const parts = configured.split(/\s+/);
+		const file = parts[0];
+		if (!file) {
+			return { code: 127, stderr: "CTXMOOR_MAIL_COMMAND is empty" };
+		}
+		const args = parts.slice(1);
+		const rfc822 = [
+			`To: ${message.to.join(", ")}`,
+			`Subject: ${message.subject}`,
+			message.from ? `From: ${message.from}` : null,
+			"Content-Type: text/plain; charset=utf-8",
+			"",
+			message.body,
+		]
+			.filter((line): line is string => line !== null)
+			.join("\r\n");
+		const proc = Bun.spawn({
+			cmd: [file, ...args, "-t"],
+			stdin: "pipe",
+			stdout: "pipe",
+			stderr: "pipe",
+		});
+		proc.stdin.write(rfc822);
+		proc.stdin.end();
+		const timer = setTimeout(() => proc.kill(), MAIL_TIMEOUT_MS);
+		try {
+			const code = await proc.exited;
+			const stderr = await new Response(proc.stderr).text();
+			return { code, stderr };
+		} finally {
+			clearTimeout(timer);
+		}
+	};
+}
+
+async function emailSend(
+	context: ActionAdapterContext,
+	deps: AdapterDeps,
+): Promise<Record<string, unknown>> {
+	// Payload strings pass through redaction, so recipients ride on `target`.
+	const recipients = mailRecipients(context.target ?? context.payload.to);
+	const subject = headerValue(context.payload.subject, "subject");
+	const body =
+		typeof context.payload.body === "string" ? context.payload.body : "";
+	if (Buffer.byteLength(body, "utf8") > MAIL_BODY_LIMIT) {
+		throw new ActionExecutionError("email.send body exceeds 100 KB");
+	}
+	const from =
+		typeof context.payload.from === "string" && context.payload.from.trim()
+			? headerValue(context.payload.from, "from")
+			: undefined;
+	let result: { code: number; stderr?: string };
+	try {
+		result = await deps.mailSender({ to: recipients, subject, body, from });
+	} catch (cause) {
+		throw new ActionExecutionError(
+			`email delivery unknown: ${cause instanceof Error ? cause.message : String(cause)}`,
+			true,
+		);
+	}
+	if (result.code === 127) {
+		throw new ActionExecutionError(
+			"email.send mail bridge is not configured (CTXMOOR_MAIL_COMMAND)",
+		);
+	}
+	if (result.code !== 0) {
+		throw new ActionExecutionError(
+			`email bridge exited ${result.code}: ${(result.stderr ?? "").slice(0, 200)}`,
+		);
+	}
+	return {
+		kind: "email.send",
+		recipients: recipients.length,
+		subjectSha256: createHash("sha256").update(subject).digest("hex"),
+		bytes: Buffer.byteLength(body, "utf8"),
+	};
+}
+
 function defaultAdapters(deps: AdapterDeps): ActionAdapterRegistry {
 	return {
 		"file.write": {
@@ -260,6 +390,9 @@ function defaultAdapters(deps: AdapterDeps): ActionAdapterRegistry {
 		},
 		"webhook.post": {
 			execute: (context) => webhookPost(context, deps),
+		},
+		"email.send": {
+			execute: (context) => emailSend(context, deps),
 		},
 	};
 }
@@ -270,6 +403,7 @@ export interface ExecuteActionOptions {
 	now?: () => number;
 	fetchImpl?: typeof fetch;
 	lookupImpl?: LookupFn;
+	mailSender?: MailSender;
 }
 
 const inFlight = new Set<string>();
@@ -291,6 +425,7 @@ export async function executeActionRequest(
 			env,
 			fetchImpl: options.fetchImpl ?? fetch,
 			lookupImpl: options.lookupImpl ?? dnsLookup,
+			mailSender: options.mailSender ?? defaultMailSender(env),
 		});
 	const row = db
 		.select()
@@ -412,7 +547,12 @@ export async function executeActionRequest(
 export function executionAdapters(
 	env: Record<string, string | undefined> = process.env,
 ): ActionAdapterRegistry {
-	return defaultAdapters({ env, fetchImpl: fetch, lookupImpl: dnsLookup });
+	return defaultAdapters({
+		env,
+		fetchImpl: fetch,
+		lookupImpl: dnsLookup,
+		mailSender: defaultMailSender(env),
+	});
 }
 
 /** Auto-admit only actions this daemon can actually execute. */
@@ -422,7 +562,12 @@ export function supportsActionType(
 ): boolean {
 	return (
 		actionType in
-		defaultAdapters({ env, fetchImpl: fetch, lookupImpl: dnsLookup })
+		defaultAdapters({
+			env,
+			fetchImpl: fetch,
+			lookupImpl: dnsLookup,
+			mailSender: defaultMailSender(env),
+		})
 	);
 }
 

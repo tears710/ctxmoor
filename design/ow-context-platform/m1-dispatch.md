@@ -6,7 +6,7 @@
 | 目标 | 将能力、数据、行动、成长四条闭环落实为可实施、可验证的待办，不把图或 mock 当成完成 |
 | 范围 | 当前 better-auth 工作区；单机个人域优先，不推定其他仓库或线上状态 |
 | 现状 | M1 身份、扫描、注册评测、Grant/凭据、Pack/Lease、裁决、MCP 与审计后端已实现并隔离验证；M2 已落地 S24A 加密/不可变快照/delete·purge、来源纳管、Claim 审核、记忆包版本与回滚、六类知识库适配器、动作审批→执行→回执闭环；控制台已落地六组菜单与部分双语；外部动作适配与 M3 待实施 |
-| 状态 | 2026-12-07：全仓 471 测试通过、0 失败（43 文件），类型检查通过；浏览器实测 Claim 派生→批准、记忆包 v1/v2→回滚 v3、IM 桥接检测与探活、中英文切换、六组 IA、Obsidian 知识库接入、G3 批准→执行→回执；六类知识库适配器（含增量游标）、动作执行闭环（本地 file.write + 外部 webhook.post、幂等/unknown/回执）与脱敏导出/分享留痕已落地；purge VACUUM、`context.memory` 游标、`context.search` L2 检索、隔离区 30 天自动清除、隧道+令牌远程模式已落地；邮件/发布等外部适配、H0/H1 与 S23 待验收 |
+| 状态 | 2026-12-07：全仓 473 测试通过、0 失败（43 文件），类型检查通过；浏览器实测 Claim 派生→批准、记忆包 v1/v2→回滚 v3、IM 桥接检测与探活、中英文切换、六组 IA、Obsidian 知识库接入、G3 批准→执行→回执；六类知识库适配器（含增量游标）、动作执行闭环（本地 file.write + 外部 webhook.post/email.send、幂等/unknown/回执）与脱敏导出/分享留痕已落地；purge VACUUM、`context.memory` 游标、`context.search` L2 检索、隔离区 30 天自动清除、隧道+令牌远程模式已落地；发布/支付等外部适配、H0/H1 与 S23 待验收 |
 | 机器清单 | [`product-backlog.json`](./product-backlog.json)，M1 25 个（含 S41 IM 桥接追加）、M2 18 个、M3 2 个故事 |
 | 需求依据 | [`architecture.md`](./architecture.md) §2–§11；[`m1-tech-spec.md`](./m1-tech-spec.md) |
 | 原编号 | 沿用 CTX-1–CTX-9 底稿编号；不表示已核验远程票状态。S01–S40 及拆分故事 S12A/S24A/S32A/S35A、R01–R22 为本地规划编号 |
