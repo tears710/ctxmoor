@@ -30,6 +30,7 @@
 | 7 | 批次全部完成后的兜底项：给 `TwinService` 补单元测试（此前仅 v2.test.ts 一个用例） | ✅ 已提交 | `19abc9e`；verify 589 pass / 0 fail（5368 expect，55 文件）；biome ci 0 error / 389 文件（58 warning、8 info） |
 | 8 | 兜底项：给 `content-cipher` 补单元测试（落库加密实现，此前只被当 helper 用） | ✅ 已提交 | `6917a2e`；verify 616 pass / 0 fail（5458 expect，56 文件）；biome ci 0 error / 390 文件（58 warning、8 info） |
 | 9 | 兜底项：给 `agent-service` 补单元测试（Agent Key 生成/哈希/Bearer 解析/连接片段，此前零直接断言） | ✅ 已提交 | `cdaed73`；verify 659 pass / 0 fail（5593 expect，57 文件）；biome ci 0 error / 391 文件（58 warning、8 info） |
+| 10 | 兜底项：给 `grant-service` 补单元测试（授权门禁：scope 天花板/收窄/工具授权/吊销/矩阵/diff，此前只被当构造 helper 用） | ✅ 已提交 | `bc0e45d`；verify 734 pass / 0 fail（5797 expect，58 文件）；biome ci 0 error / 392 文件（58 warning、8 info） |
 
 ## 批次遗留项
 
@@ -113,6 +114,23 @@
   - `registerAgent` 与 `buildConnectSnippet` 都用 `??` 回落，故空字符串会覆盖原值（`version: ""` 落库、`configPath: ""` 不被 per-kind 默认替换）。`routers/agents.ts` 的 zod `min(1)` 挡住了 API 入口，但服务层直调可达。
   - `touchAgent` 对未知 id 不报错（UPDATE 影响 0 行），与 `getAgent`/`setAgentStatus`/`issueAgentKey` 的 `AGENT_NOT_FOUND` 口径不一致。
 - 未验证项：无新增未执行验证；本批未改文档站页面，未跑 `apps/docs` build。
+
+### 批次 10（grant-service 补测）
+
+- 变更文件：新增 `apps/daemon/test/grant-service.test.ts`（75 个用例），台账本身。无源码、接口、Schema 变化，无新依赖；复用既有 `test/fixtures/ctx5.ts` harness，能力注册走 `capability-registry` 的 `registerMcp`/`registerSkill`，credential/source 行直接插表，不碰他会话在改的 `source-service.ts`、`knowledge-*.ts`、`local-discovery.ts`、`routers/*`。
+- 选它的理由：台账 1–9 全部已提交，按兜底规则挑覆盖最薄的 service。`apps/daemon/src/services/grant-service.ts`（418 行）是授权门禁本身——scope 天花板、只收窄不放宽、工具级授权、吊销与授权矩阵都在这里，但全仓只有 `mcp-gateway.test.ts`、`memory-packs.test.ts`、`ctx5-pack.test.ts`、`source-snapshots.test.ts` 把 `upsertGrant`/`revokeGrant` 当构造 helper 用；`getGrant`、`grantMatrix`、`diffGrant` 三个导出函数零直接断言，`upsertGrant` 的五个拒绝分支也从未被断言。
+- 覆盖要点：注册门禁（未知 agent / 未注册能力 / deprecated skill / untested 与 failed 评估 / unhealthy MCP / health unknown 可授 / 缺失、paused、error 的 source / 缺失与 revoked 的 credential）；scope 规则（三种非 deny 模式空 scope 拒绝、deny 恒存空 scope、去重保序、MCP 工具声明与 skill manifest 两种天花板、父 scope 覆盖子 scope、无声明与空数组声明都视为无上限、对既有 grant 只收窄、deny→allow 可放宽、allow→deny 可收窄、空 scope 的既有 grant 不阻断、revoked/expired 另建新行、pending 原地复活）；工具授权（非 mcp 拒绝、serverId 不符与未声明工具拒绝、工具 scope 宽于 grant 拒绝、窄于放行、deny 工具跳过收窄、整组替换、deny grant 丢弃全部工具但仍校验、expiresAt 默认 null 与透传、投影字段齐全）；落库（新行 active/version 1/id 前缀、更新保 id 与 createdAt 只 bump version、跨 agent 互不影响）；`getGrant`（未知 id 报错、不暴露原始 JSON 列、坏 JSON 降级空数组、工具授权按 grantId 隔离）；`revokeGrant`（未知 id 报错、只翻 status 与 version、可重复吊销、保留工具行）；`grantMatrix`（agent×capability 全叉乘、两种过滤、四态映射、deny/缺失/revoked 归 none、到期当刻即 none、含 credential 不含 source、revoked credential 显示 deprecated）；`diffGrant`（无 grant 时全 added、天花板超限标记、已有 grant 时不再算天花板、added/removed/widened/unchanged 四分类、被覆盖的子 scope 算 added 不算 widened、父 scope 提案算 widened、去重、相同提案空 diff、未知能力与未知 agent 都不抛）。
+- **没有可注入时钟**：`upsertGrant`（`grant-service.ts:240`）与 `revokeGrant`（`:315`）直接调 `Date.now()`，不同于 `twin-service` 的注入式 `now`。故时间戳断言用调用前后的 `Date.now()` 夹逼，不用 harness 的 `START` 时钟；`grantMatrix` 的 `now` 是显式参数，到期用例传 `START+999` / `START+1000` 精确验证 `<=` 边界。
+- **本批查实的既有行为（只固化，未改代码）**：
+  - `agent_grants` 只有 `agent_grants_agent_id_idx` 普通索引（`apps/daemon/src/db/schema.ts:155`），(agentId, capabilityType, capabilityId) 没有唯一约束。重复开放行下两处口径相反：`findOpenGrant` 取**第一条**（`grant-service.ts:138`），`grantMatrix` 的 `openByKey` 后写覆盖取**最后一条**（`:349`）。即矩阵显示的那条 grant 与 upsert 实际改的那条可能不是同一条。用例直接插第二条开放行固化了这个分叉。是否加唯一索引属 Schema 变更，留给后续批次。
+  - `upsertGrant` 更新时无条件用 `input.expiresAt ?? null` 覆盖 `expiresAt`（`:188`、`:249`），**省略该字段会清掉既有到期时间**，不是保留原值。与 `agent-service.registerAgent` 的 `??` 保留语义相反。
+  - `listCapabilities`（`capability-registry.ts:172`）只返回 skill + MCP + credential，**不含 source connection**。故 source 类型的 grant 可以落库并受天花板约束，却永远不出现在 `grantMatrix` 的 cells 里。
+  - `diffGrant` 不调 `ensureAgent`，且 `safeCeiling` 吞掉 `assertGrantable` 的异常（`:408-418`），故未知 agent / 未知能力都返回 `grantId: null`、`exceedsCeiling: false` 而不报错；`exceedsCeiling` 只在**不存在开放 grant** 时才计算。
+  - 服务层不校验 scope 语法，大写 `MCP:GitHub:READ` 在无天花板能力上可原样落库；唯一守卫是 `routers/grants.ts` 的 zod `scopesSchema`。
+  - 空数组天花板与 `null` 天花板等价，都跳过收窄检查（`:194` 的 `length > 0`）。
+  - deny 模式的 grant 仍会校验 toolGrants（可抛 `TOOL_NOT_FOUND` / `TOOL_GRANT_WIDENED`），但一行都不写（`:276`）。
+  - `routers/grants.ts` 只暴露 `matrix`/`upsert`/`revoke`/`diff`，没有 `get` procedure；`getGrant` 仅服务内部使用。
+- 未验证项：无新增未执行验证；本批未改文档站页面，未跑 `apps/docs` build。并发重复开放行的产生路径（应用层 SELECT-then-INSERT 竞态）未做并发实测，只用直接插表构造。
 
 ## 待用户裁决（不自动执行）
 
