@@ -26,6 +26,7 @@
       "!**/.svelte-kit",
       "!**/wrangler.jsonc",
       "!**/.source",
+      "!**/.qoder",
       "!**/convex/_generated",
       "!**/.data",
       "!apps/server/src/env.ts",

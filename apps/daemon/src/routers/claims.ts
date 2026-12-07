@@ -43,6 +43,39 @@ export const claimsRouter = router({
 		.input(claimIdInput)
 		.query(({ ctx, input }) => guard(() => services(ctx).claims.get(input.id))),
 
+	/** Near-duplicate pairs; merges stay owner-confirmed. */
+	similar: domainProcedure
+		.input(
+			z
+				.object({
+					scopeKey: z.string().min(1).optional(),
+					threshold: z.number().min(0.5).max(1).optional(),
+					limit: z.number().int().min(1).max(200).optional(),
+				})
+				.optional(),
+		)
+		.query(({ ctx, input }) =>
+			guard(() => services(ctx).claims.similar(input)),
+		),
+
+	/** Same subject/predicate/scope with different statements. */
+	conflicts: domainProcedure
+		.input(z.object({ scopeKey: z.string().min(1).optional() }).optional())
+		.query(({ ctx, input }) =>
+			guard(() => services(ctx).claims.conflicts(input)),
+		),
+
+	merge: domainProcedure
+		.input(
+			z.object({
+				targetId: z.string().min(1),
+				sourceId: z.string().min(1),
+			}),
+		)
+		.mutation(({ ctx, input }) =>
+			guard(() => services(ctx).claims.merge(input.targetId, input.sourceId)),
+		),
+
 	approve: domainProcedure
 		.input(
 			claimIdInput.extend({

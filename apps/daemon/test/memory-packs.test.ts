@@ -328,4 +328,114 @@ describe("claims, memory pack versions and distribution", () => {
 			rmSync(dirHealth, { recursive: true, force: true });
 		}
 	});
+
+	test("markdown memory yields heading, key-value and table claims", async () => {
+		const h = harness();
+		const dir = mkdtempSync(join(tmpdir(), "ctxmoor-claims-md-"));
+		try {
+			const file = join(dir, "MEMORY.md");
+			writeFileSync(
+				file,
+				[
+					"# Memory",
+					"",
+					"## 李哲",
+					"- prefers：喜欢先看结论",
+					"- 常驻北京时间",
+					"",
+					"## Projects",
+					"| subject | predicate | statement |",
+					"| --- | --- | --- |",
+					"| 李哲 | timezone | 常驻北京时间 |",
+				].join("\n"),
+			);
+			const sources = new SourceService({ db: h.db, now: h.clock.now });
+			const source = register(sources, "qoder:markdown", dir, file, [
+				"memory:markdown",
+			] as Scope[]);
+			await sources.sync(source.id);
+
+			const report = h.services.claims.derive();
+			expect(report.extracted).toBe(3);
+			expect(report.created).toBe(3);
+			const claims = h.services.claims.list({ subject: "李哲" });
+			expect(new Set(claims.map((claim) => claim.predicate))).toEqual(
+				new Set(["prefers", "note", "timezone"]),
+			);
+			expect(
+				claims.find((claim) => claim.predicate === "prefers")?.statementPreview,
+			).toBe("喜欢先看结论");
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	test("near duplicates surface as pairs and merge transfers evidence", async () => {
+		const h = harness();
+		const dirA = mkdtempSync(join(tmpdir(), "ctxmoor-claims-dup-a-"));
+		const dirB = mkdtempSync(join(tmpdir(), "ctxmoor-claims-dup-b-"));
+		try {
+			const fileA = memoryFile(dirA, "memory.json", [
+				{
+					subject: "李哲",
+					predicate: "prefers",
+					statement: "喜欢先看结论再看细节",
+				},
+			]);
+			const fileB = memoryFile(dirB, "memory.json", [
+				{
+					subject: "李哲",
+					predicate: "prefers",
+					statement: "喜欢先看结论再看细节。",
+				},
+			]);
+			const sources = new SourceService({ db: h.db, now: h.clock.now });
+			const sourceA = register(sources, "qoder:dup-a", dirA, fileA, [
+				"memory:dup",
+			] as Scope[]);
+			const sourceB = register(
+				sources,
+				"codex:dup-b",
+				dirB,
+				fileB,
+				["memory:dup"] as Scope[],
+				"codex",
+			);
+			await sources.sync(sourceA.id);
+			await sources.sync(sourceB.id);
+			const report = h.services.claims.derive();
+			expect(report.created).toBe(2);
+
+			const pairs = h.services.claims.similar({ scopeKey: "memory:dup" });
+			expect(pairs).toHaveLength(1);
+			expect(pairs[0]?.score).toBeGreaterThanOrEqual(0.8);
+			const conflicts = h.services.claims.conflicts({
+				scopeKey: "memory:dup",
+			});
+			expect(conflicts).toHaveLength(1);
+			expect(conflicts[0]?.claims).toHaveLength(2);
+
+			const targetId = pairs[0]!.left.id;
+			const sourceId = pairs[0]!.right.id;
+			const merged = h.services.claims.merge(targetId, sourceId);
+			expect(merged.evidenceCount).toBe(2);
+			expect(
+				h.services.claims.list({ status: "superseded", subject: "李哲" }),
+			).toHaveLength(1);
+			expect(h.services.claims.conflicts({ scopeKey: "memory:dup" })).toEqual(
+				[],
+			);
+
+			h.services.claims.approve(targetId);
+			const approved = h.services.claims.list({
+				status: "approved",
+				subject: "李哲",
+			});
+			expect(approved).toHaveLength(1);
+			expect(approved[0]?.evidenceCount).toBe(2);
+		} finally {
+			rmSync(dirA, { recursive: true, force: true });
+			rmSync(dirB, { recursive: true, force: true });
+		}
+	});
 });

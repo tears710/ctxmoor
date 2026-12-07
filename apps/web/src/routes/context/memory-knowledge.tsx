@@ -17,19 +17,23 @@ import {
 	type AgentDto,
 	approveClaim,
 	archiveMemoryPack,
+	type ClaimConflictGroupDto,
 	type ClaimDto,
 	createMemoryPack,
 	deleteSource,
 	deriveClaims,
 	fetchAgents,
+	fetchClaimConflicts,
 	fetchClaims,
 	fetchMemoryPacks,
 	fetchMemoryPackVersions,
+	fetchSimilarClaims,
 	fetchSources,
 	fetchSourceVersions,
 	importScanCandidates,
 	type MemoryPackDto,
 	type MemoryPackVersionDto,
+	mergeClaims,
 	pauseSource,
 	publishMemoryPack,
 	purgeSource,
@@ -38,6 +42,7 @@ import {
 	restoreSourceVersion,
 	resumeSource,
 	retractClaim,
+	type SimilarClaimPairDto,
 	type SourceDto,
 	type SourceVersionDto,
 	startDaemonScan,
@@ -94,6 +99,10 @@ function MemoryKnowledgeScreen() {
 		{},
 	);
 	const [claims, setClaims] = useState<ClaimDto[]>([]);
+	const [similarPairs, setSimilarPairs] = useState<SimilarClaimPairDto[]>([]);
+	const [claimConflicts, setClaimConflicts] = useState<ClaimConflictGroupDto[]>(
+		[],
+	);
 	const [packs, setPacks] = useState<MemoryPackDto[]>([]);
 	const [packVersions, setPackVersions] = useState<
 		Record<string, MemoryPackVersionDto[]>
@@ -118,6 +127,12 @@ function MemoryKnowledgeScreen() {
 		fetchClaims()
 			.then(setClaims)
 			.catch(() => setClaims([]));
+		fetchSimilarClaims({ limit: 20 })
+			.then(setSimilarPairs)
+			.catch(() => setSimilarPairs([]));
+		fetchClaimConflicts()
+			.then(setClaimConflicts)
+			.catch(() => setClaimConflicts([]));
 	}, []);
 
 	const refreshPacks = useCallback(async () => {
@@ -453,6 +468,20 @@ function MemoryKnowledgeScreen() {
 					: message,
 			);
 			setActionMessage(null);
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	const mergePair = async (targetId: string, sourceId: string) => {
+		setBusy(true);
+		setActionError(null);
+		try {
+			await mergeClaims(targetId, sourceId);
+			setActionMessage("已合并：证据归到保留的那条，另一条留作历史。");
+			refreshClaims();
+		} catch (cause) {
+			fail(cause);
 		} finally {
 			setBusy(false);
 		}
@@ -894,6 +923,71 @@ function MemoryKnowledgeScreen() {
 					</>
 				}
 			>
+				{similarPairs.length > 0 ? (
+					<div className="mb-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[12px]">
+						<div className="font-medium">
+							可能重复（本地近似匹配，需你确认）
+						</div>
+						<div className="mt-1 space-y-1.5">
+							{similarPairs.map((pair) => (
+								<div
+									key={`${pair.left.id}:${pair.right.id}`}
+									className="flex flex-wrap items-center gap-2"
+								>
+									<span className="text-muted-foreground font-mono">
+										{Math.round(pair.score * 100)}%
+									</span>
+									<span className="min-w-0 flex-1 truncate">
+										{pair.left.statementPreview}
+									</span>
+									<span className="text-muted-foreground">对比</span>
+									<span className="min-w-0 flex-1 truncate">
+										{pair.right.statementPreview}
+									</span>
+									<Button
+										variant="outline"
+										size="sm"
+										disabled={busy}
+										onClick={() => mergePair(pair.left.id, pair.right.id)}
+									>
+										保留左项
+									</Button>
+									<Button
+										variant="outline"
+										size="sm"
+										disabled={busy}
+										onClick={() => mergePair(pair.right.id, pair.left.id)}
+									>
+										保留右项
+									</Button>
+								</div>
+							))}
+						</div>
+					</div>
+				) : null}
+				{claimConflicts.length > 0 ? (
+					<div className="mb-2 rounded-lg border border-rose-500/30 bg-rose-500/5 px-3 py-2 text-[12px] text-rose-600 dark:text-rose-300">
+						<div className="font-medium">
+							发现 {claimConflicts.length} 组说法不一致，发布前要处理
+						</div>
+						<div className="mt-1 space-y-1">
+							{claimConflicts.map((group) => (
+								<div
+									key={`${group.subject}:${group.predicate}:${group.scopeKey}`}
+								>
+									<span className="font-medium">
+										{group.subject} · {group.predicate}
+									</span>
+									<span className="ml-2">
+										{group.claims
+											.map((claim) => claim.statementPreview)
+											.join(" / ")}
+									</span>
+								</div>
+							))}
+						</div>
+					</div>
+				) : null}
 				{visibleClaims.length === 0 ? (
 					<p className="text-muted-foreground text-[12px]">
 						{claimView === "candidate"

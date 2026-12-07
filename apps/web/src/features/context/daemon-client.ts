@@ -816,6 +816,63 @@ export interface ClaimDeriveReport {
 	errors: string[];
 }
 
+export interface SimilarClaimDto {
+	id: string;
+	subject: string;
+	predicate: string;
+	scopeKey: string;
+	statementPreview: string;
+	status: ClaimStatus;
+	evidenceCount: number;
+}
+
+export interface SimilarClaimPairDto {
+	score: number;
+	left: SimilarClaimDto;
+	right: SimilarClaimDto;
+}
+
+export interface ConflictClaimDto {
+	id: string;
+	statementPreview: string;
+	status: ClaimStatus;
+	evidenceCount: number;
+}
+
+export interface ClaimConflictGroupDto {
+	subject: string;
+	predicate: string;
+	scopeKey: string;
+	claims: ConflictClaimDto[];
+}
+
+export function fetchSimilarClaims(input?: {
+	scopeKey?: string;
+	threshold?: number;
+	limit?: number;
+}): Promise<SimilarClaimPairDto[]> {
+	return trpcRequest("claims.similar", { method: "GET", input: input ?? {} });
+}
+
+export function fetchClaimConflicts(input?: {
+	scopeKey?: string;
+}): Promise<ClaimConflictGroupDto[]> {
+	return trpcRequest("claims.conflicts", {
+		method: "GET",
+		input: input ?? {},
+	});
+}
+
+export function mergeClaims(
+	targetId: string,
+	sourceId: string,
+): Promise<ClaimDto> {
+	return trpcRequest("claims.merge", {
+		method: "POST",
+		input: { targetId, sourceId },
+	});
+}
+
 export function deriveClaims(sourceId?: string): Promise<ClaimDeriveReport> {
 	return trpcRequest("claims.derive", {
 		method: "POST",

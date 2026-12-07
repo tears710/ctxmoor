@@ -80,13 +80,17 @@ export type {
 } from "./audit";
 export { AuditWriter } from "./audit";
 export type {
+	ClaimConflictGroupDto,
 	ClaimDetailDto,
 	ClaimDto,
 	ClaimEvidenceDto,
 	ClaimListFilter,
+	ConflictClaimDto,
 	DeriveReport,
+	SimilarClaimDto,
+	SimilarClaimPairDto,
 } from "./claim-service";
-export { ClaimService, claimScopeKey } from "./claim-service";
+export { ClaimService, claimScopeKey, claimSimilarity } from "./claim-service";
 export type { ContextErrorCode } from "./errors";
 export { ContextError, isContextError } from "./errors";
 export type {

@@ -15,12 +15,16 @@ import {
 } from "../db/schema";
 import { createId } from "../ids";
 import type { AuditWriter } from "./audit";
-import { type ContentCipher, getDefaultCipher } from "./content-cipher";
+import { extractMarkdownClaims, isMarkdownDocument } from "./claim-extractors";
+import type { ContentCipher } from "./content-cipher";
+import { getDefaultCipher } from "./content-cipher";
 import { ContextError } from "./errors";
 
 type ClaimRow = typeof memoryClaims.$inferSelect;
 type EvidenceRow = typeof memoryClaimEvidence.$inferSelect;
 type SourceRow = typeof sourceConnections.$inferSelect;
+type DocumentRow = typeof sourceDocuments.$inferSelect;
+type SnapshotRow = typeof sourceSnapshots.$inferSelect;
 
 export interface ClaimEvidenceDto {
 	id: string;
@@ -63,6 +67,36 @@ export interface DeriveReport {
 	merged: number;
 	skipped: number;
 	errors: string[];
+}
+
+export interface SimilarClaimDto {
+	id: string;
+	subject: string;
+	predicate: string;
+	scopeKey: string;
+	statementPreview: string;
+	status: ClaimStatus;
+	evidenceCount: number;
+}
+
+export interface SimilarClaimPairDto {
+	score: number;
+	left: SimilarClaimDto;
+	right: SimilarClaimDto;
+}
+
+export interface ConflictClaimDto {
+	id: string;
+	statementPreview: string;
+	status: ClaimStatus;
+	evidenceCount: number;
+}
+
+export interface ClaimConflictGroupDto {
+	subject: string;
+	predicate: string;
+	scopeKey: string;
+	claims: ConflictClaimDto[];
 }
 
 export interface ClaimListFilter {
@@ -163,10 +197,9 @@ export class ClaimService {
 				.where(eq(sourceDocuments.sourceId, source.id))
 				.all();
 			for (const document of documents) {
-				if (
-					!document.currentVersionId ||
-					!isJsonDocument(document.path, document.mime)
-				) {
+				const isJson = isJsonDocument(document.path, document.mime);
+				const isMarkdown = isMarkdownDocument(document.path, document.mime);
+				if (!document.currentVersionId || (!isJson && !isMarkdown)) {
 					continue;
 				}
 				const snapshot = this.db
@@ -177,9 +210,32 @@ export class ClaimService {
 				if (snapshot?.status !== "active") {
 					continue;
 				}
+				let content: string;
+				try {
+					content = this.cipher.decrypt(snapshot.cipherText);
+				} catch {
+					report.errors.push(`${document.path}: unreadable body`);
+					continue;
+				}
+				if (isMarkdown) {
+					for (const claim of extractMarkdownClaims(content)) {
+						this.ingestClaim({
+							...claim,
+							scopes,
+							scopeKey,
+							aliases,
+							source,
+							document,
+							snapshot,
+							at,
+							report,
+						});
+					}
+					continue;
+				}
 				let parsed: unknown;
 				try {
-					parsed = JSON.parse(this.cipher.decrypt(snapshot.cipherText));
+					parsed = JSON.parse(content);
 				} catch {
 					report.errors.push(`${document.path}: unreadable JSON body`);
 					continue;
@@ -227,93 +283,329 @@ export class ClaimService {
 						);
 						continue;
 					}
-					report.extracted += 1;
-
-					const canonicalSubject =
-						aliases.get(normalizeText(subject).toLowerCase()) ??
-						normalizeText(subject).toLowerCase();
-					const normalizedPredicate = normalizeText(predicate).toLowerCase();
-					const hash = normalizedHash(
-						canonicalSubject,
-						normalizedPredicate,
-						statement,
-					);
-					const siblings = this.db
-						.select()
-						.from(memoryClaims)
-						.where(
-							and(
-								eq(memoryClaims.normalizedHash, hash),
-								eq(memoryClaims.scopeKey, scopeKey),
-							),
-						)
-						.all();
-					const live = siblings.find(
-						(row) => row.status !== "rejected" && row.status !== "stale",
-					);
-					if (live) {
-						const added = this.addEvidence(live.id, {
-							sourceId: source.id,
-							documentId: document.id,
-							snapshotId: snapshot.id,
-							contentHash: snapshot.contentHash,
-							quotePreview: preview(statement),
-						});
-						if (added) {
-							report.merged += 1;
-						} else {
-							report.skipped += 1;
-						}
-						continue;
-					}
-					if (siblings.some((row) => row.status === "rejected")) {
-						// An explicit owner rejection is not resurrected by re-derivation.
-						report.skipped += 1;
-						continue;
-					}
-
-					const id = createId("clm");
 					const declaredConfidence = Number(
 						(raw as { confidence?: unknown }).confidence ?? 50,
 					);
-					const confidence = Number.isFinite(declaredConfidence)
-						? Math.min(100, Math.max(0, Math.round(declaredConfidence)))
-						: 50;
-					this.db
-						.insert(memoryClaims)
-						.values({
-							id,
-							subject: canonicalSubject,
-							predicate: normalizedPredicate,
-							scopeKey,
-							scopesJson: JSON.stringify(scopes),
-							statementCipher: this.cipher.encrypt(statement.trim()),
-							statementPreview: preview(statement),
-							normalizedHash: hash,
-							confidence,
-							origin: "document",
-							status: "candidate",
-							supersedesId: null,
-							supersededById: null,
-							decidedAt: null,
-							decidedBy: null,
-							decisionNote: null,
-							createdAt: at,
-							updatedAt: at,
-						})
-						.run();
-					this.addEvidence(id, {
-						sourceId: source.id,
-						documentId: document.id,
-						snapshotId: snapshot.id,
-						contentHash: snapshot.contentHash,
-						quotePreview: preview(statement),
+					this.ingestClaim({
+						subject,
+						predicate,
+						statement,
+						confidence: Number.isFinite(declaredConfidence)
+							? Math.min(100, Math.max(0, Math.round(declaredConfidence)))
+							: 50,
+						scopes,
+						scopeKey,
+						aliases,
+						source,
+						document,
+						snapshot,
+						at,
+						report,
 					});
-					report.created += 1;
 				}
 			}
 		}
 		return report;
+	}
+
+	private ingestClaim(input: {
+		subject: string;
+		predicate: string;
+		statement: string;
+		confidence: number;
+		scopes: Scope[];
+		scopeKey: string;
+		aliases: Map<string, string>;
+		source: SourceRow;
+		document: DocumentRow;
+		snapshot: SnapshotRow;
+		at: number;
+		report: DeriveReport;
+	}): void {
+		const { report } = input;
+		report.extracted += 1;
+		const canonicalSubject =
+			input.aliases.get(normalizeText(input.subject).toLowerCase()) ??
+			normalizeText(input.subject).toLowerCase();
+		const normalizedPredicate = normalizeText(input.predicate).toLowerCase();
+		const hash = normalizedHash(
+			canonicalSubject,
+			normalizedPredicate,
+			input.statement,
+		);
+		const siblings = this.db
+			.select()
+			.from(memoryClaims)
+			.where(
+				and(
+					eq(memoryClaims.normalizedHash, hash),
+					eq(memoryClaims.scopeKey, input.scopeKey),
+				),
+			)
+			.all();
+		const live = siblings.find(
+			(row) => row.status !== "rejected" && row.status !== "stale",
+		);
+		if (live) {
+			const added = this.addEvidence(live.id, {
+				sourceId: input.source.id,
+				documentId: input.document.id,
+				snapshotId: input.snapshot.id,
+				contentHash: input.snapshot.contentHash,
+				quotePreview: preview(input.statement),
+			});
+			if (added) {
+				report.merged += 1;
+			} else {
+				report.skipped += 1;
+			}
+			return;
+		}
+		if (siblings.some((row) => row.status === "rejected")) {
+			// An explicit owner rejection is not resurrected by re-derivation.
+			report.skipped += 1;
+			return;
+		}
+		const id = createId("clm");
+		this.db
+			.insert(memoryClaims)
+			.values({
+				id,
+				subject: canonicalSubject,
+				predicate: normalizedPredicate,
+				scopeKey: input.scopeKey,
+				scopesJson: JSON.stringify(input.scopes),
+				statementCipher: this.cipher.encrypt(input.statement.trim()),
+				statementPreview: preview(input.statement),
+				normalizedHash: hash,
+				confidence: input.confidence,
+				origin: "document",
+				status: "candidate",
+				supersedesId: null,
+				supersededById: null,
+				decidedAt: null,
+				decidedBy: null,
+				decisionNote: null,
+				createdAt: input.at,
+				updatedAt: input.at,
+			})
+			.run();
+		this.addEvidence(id, {
+			sourceId: input.source.id,
+			documentId: input.document.id,
+			snapshotId: input.snapshot.id,
+			contentHash: input.snapshot.contentHash,
+			quotePreview: preview(input.statement),
+		});
+		report.created += 1;
+	}
+
+	/**
+	 * Local, explainable near-duplicate candidates: same subject/predicate/scope
+	 * group and trigram similarity above the threshold. Merges always require an
+	 * explicit owner action; nothing is merged automatically.
+	 */
+	similar(
+		input: { scopeKey?: string; threshold?: number; limit?: number } = {},
+	): SimilarClaimPairDto[] {
+		const threshold = Math.min(1, Math.max(0.5, input.threshold ?? 0.8));
+		const limit = Math.min(Math.max(input.limit ?? 50, 1), 200);
+		const rows = this.db
+			.select()
+			.from(memoryClaims)
+			.all()
+			.filter(
+				(row) =>
+					(row.status === "candidate" || row.status === "approved") &&
+					(!input.scopeKey || row.scopeKey === input.scopeKey),
+			);
+		const statements = new Map<string, string>();
+		for (const row of rows) {
+			statements.set(row.id, this.decryptedStatement(row));
+		}
+		const groups = new Map<string, ClaimRow[]>();
+		for (const row of rows) {
+			const key = `${row.subject}\u0000${row.predicate}\u0000${row.scopeKey}`;
+			const group = groups.get(key) ?? [];
+			group.push(row);
+			groups.set(key, group);
+		}
+		const pairs: SimilarClaimPairDto[] = [];
+		for (const group of groups.values()) {
+			for (let left = 0; left < group.length; left += 1) {
+				for (let right = left + 1; right < group.length; right += 1) {
+					const a = group[left];
+					const b = group[right];
+					if (!a || !b || a.normalizedHash === b.normalizedHash) {
+						continue;
+					}
+					const score = claimSimilarity(
+						statements.get(a.id) ?? "",
+						statements.get(b.id) ?? "",
+					);
+					if (score >= threshold) {
+						pairs.push({
+							score,
+							left: this.toSimilarDto(a),
+							right: this.toSimilarDto(b),
+						});
+					}
+				}
+			}
+		}
+		return pairs.sort((a, b) => b.score - a.score).slice(0, limit);
+	}
+
+	/** Same subject/predicate/scope with different statements: owner must choose. */
+	conflicts(input: { scopeKey?: string } = {}): ClaimConflictGroupDto[] {
+		const rows = this.db
+			.select()
+			.from(memoryClaims)
+			.all()
+			.filter(
+				(row) =>
+					(row.status === "candidate" || row.status === "approved") &&
+					(!input.scopeKey || row.scopeKey === input.scopeKey),
+			);
+		const groups = new Map<string, ClaimRow[]>();
+		for (const row of rows) {
+			const key = `${row.subject}\u0000${row.predicate}\u0000${row.scopeKey}`;
+			const group = groups.get(key) ?? [];
+			group.push(row);
+			groups.set(key, group);
+		}
+		const conflicts: ClaimConflictGroupDto[] = [];
+		for (const group of groups.values()) {
+			const hashes = new Set(group.map((row) => row.normalizedHash));
+			if (hashes.size <= 1) {
+				continue;
+			}
+			const first = group[0];
+			if (!first) {
+				continue;
+			}
+			conflicts.push({
+				subject: first.subject,
+				predicate: first.predicate,
+				scopeKey: first.scopeKey,
+				claims: group.map((row) => ({
+					id: row.id,
+					statementPreview: row.statementPreview,
+					status: row.status,
+					evidenceCount: this.evidenceOf(row.id).length,
+				})),
+			});
+		}
+		return conflicts.sort((a, b) =>
+			a.subject === b.subject
+				? a.predicate.localeCompare(b.predicate)
+				: a.subject.localeCompare(b.subject),
+		);
+	}
+
+	/**
+	 * Owner-confirmed merge of two near-duplicates. Evidence moves to the target,
+	 * the source stays as history (`superseded`, note says merged), and the target
+	 * inherits approval if the source was the approved one.
+	 */
+	merge(targetId: string, sourceId: string): ClaimDto {
+		if (targetId === sourceId) {
+			throw new ContextError(
+				"INVALID_INPUT",
+				"cannot merge a claim into itself",
+			);
+		}
+		const target = this.rowOf(targetId);
+		const source = this.rowOf(sourceId);
+		for (const row of [target, source]) {
+			if (row.status !== "candidate" && row.status !== "approved") {
+				throw new ContextError(
+					"INVALID_STATE",
+					`claim is ${row.status}; only candidate or approved claims can merge`,
+				);
+			}
+		}
+		if (
+			target.subject !== source.subject ||
+			target.predicate !== source.predicate ||
+			target.scopeKey !== source.scopeKey
+		) {
+			throw new ContextError(
+				"INVALID_INPUT",
+				"merged claims must share subject, predicate and scope group",
+			);
+		}
+		const at = this.now();
+		this.db.transaction((tx) => {
+			const existing = tx
+				.select()
+				.from(memoryClaimEvidence)
+				.where(eq(memoryClaimEvidence.claimId, targetId))
+				.all();
+			const seen = new Set(existing.map((row) => row.snapshotId));
+			const sourceEvidence = tx
+				.select()
+				.from(memoryClaimEvidence)
+				.where(eq(memoryClaimEvidence.claimId, sourceId))
+				.all();
+			for (const evidence of sourceEvidence) {
+				if (seen.has(evidence.snapshotId)) {
+					tx.delete(memoryClaimEvidence)
+						.where(eq(memoryClaimEvidence.id, evidence.id))
+						.run();
+					continue;
+				}
+				tx.update(memoryClaimEvidence)
+					.set({ claimId: targetId })
+					.where(eq(memoryClaimEvidence.id, evidence.id))
+					.run();
+				seen.add(evidence.snapshotId);
+			}
+			tx.update(memoryClaims)
+				.set({
+					status: "superseded",
+					supersededById: targetId,
+					decidedAt: source.decidedAt ?? at,
+					decidedBy: source.decidedBy ?? "owner",
+					decisionNote: `merged into ${targetId}`,
+					updatedAt: at,
+				})
+				.where(eq(memoryClaims.id, sourceId))
+				.run();
+			if (source.status === "approved") {
+				tx.update(memoryClaims)
+					.set({
+						status: "approved",
+						decidedAt: target.decidedAt ?? at,
+						decidedBy: target.decidedBy ?? "owner",
+						updatedAt: at,
+					})
+					.where(eq(memoryClaims.id, targetId))
+					.run();
+			} else {
+				tx.update(memoryClaims)
+					.set({ updatedAt: at })
+					.where(eq(memoryClaims.id, targetId))
+					.run();
+			}
+		});
+		this.record("claim.merge", targetId, {
+			sourceId,
+			scopeKey: target.scopeKey,
+		});
+		return this.toDto(this.rowOf(targetId));
+	}
+
+	private toSimilarDto(row: ClaimRow): SimilarClaimDto {
+		return {
+			id: row.id,
+			subject: row.subject,
+			predicate: row.predicate,
+			scopeKey: row.scopeKey,
+			statementPreview: row.statementPreview,
+			status: row.status,
+			evidenceCount: this.evidenceOf(row.id).length,
+		};
 	}
 
 	list(filter: ClaimListFilter = {}): ClaimDto[] {
@@ -688,4 +980,47 @@ export class ClaimService {
 			updatedAt: row.updatedAt,
 		};
 	}
+}
+
+function similarityNormalize(text: string): string {
+	return normalizeText(text)
+		.toLowerCase()
+		.replace(/[\p{P}\p{S}\s]+/gu, "");
+}
+
+function ngrams(text: string): Set<string> {
+	const chars = [...similarityNormalize(text)];
+	const grams = new Set<string>();
+	if (chars.length === 0) {
+		return grams;
+	}
+	if (chars.length < 2) {
+		grams.add(chars.join(""));
+		return grams;
+	}
+	for (const size of [2, 3]) {
+		if (chars.length < size) {
+			continue;
+		}
+		for (let index = 0; index + size <= chars.length; index += 1) {
+			grams.add(chars.slice(index, index + size).join(""));
+		}
+	}
+	return grams;
+}
+
+/** Jaccard similarity over character bigrams/trigrams; local and deterministic. */
+export function claimSimilarity(left: string, right: string): number {
+	const a = ngrams(left);
+	const b = ngrams(right);
+	if (a.size === 0 || b.size === 0) {
+		return 0;
+	}
+	let intersection = 0;
+	for (const gram of a) {
+		if (b.has(gram)) {
+			intersection += 1;
+		}
+	}
+	return intersection / (a.size + b.size - intersection);
 }
