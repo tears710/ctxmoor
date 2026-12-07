@@ -121,7 +121,7 @@ export function isAgentKind(value: unknown): value is AgentKind {
 }
 
 function describeError(body: TrpcEnvelope<unknown> | null, status: number) {
-	const detail = body?.error?.data?.code ?? body?.error?.message ?? "";
+	const detail = body?.error?.message ?? body?.error?.data?.code ?? "";
 	return translateCurrent("daemon.requestFailed", {
 		status,
 		detail: detail ? ` · ${detail}` : "",
@@ -205,6 +205,20 @@ export function bindOwner(code: string): Promise<OwnerStatus> {
 
 export function fetchDaemonSnapshot(): Promise<ContextSnapshot> {
 	return trpcRequest<ContextSnapshot>("console.snapshot", { method: "GET" });
+}
+
+/** Daemon liveness through the console proxy (remote mode targets the tunnel). */
+export async function fetchDaemonHealth(): Promise<boolean> {
+	try {
+		const response = await fetch(`${apiBase()}/healthz`, { cache: "no-store" });
+		if (!response.ok) return false;
+		const body = (await response.json().catch(() => null)) as {
+			status?: string;
+		} | null;
+		return body?.status === "ok";
+	} catch {
+		return false;
+	}
 }
 
 export function startDaemonScan(): Promise<unknown> {

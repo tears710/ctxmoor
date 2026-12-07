@@ -26,7 +26,7 @@ import {
 	ScreenError,
 	ScreenSkeleton,
 } from "@/features/context/ui";
-import { type TranslationKey, useT } from "@/lib/i18n";
+import { type TranslateFn, type TranslationKey, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/context/knowledge-bases")({
 	component: KnowledgeBasesScreen,
@@ -67,6 +67,19 @@ function slug(value: string): string {
 		.replace(/[^a-z0-9]+/g, "-")
 		.replace(/^-+|-+$/g, "");
 	return text || "default";
+}
+
+const CREATE_ERROR_KEYS: Record<string, TranslationKey> = {
+	SOURCE_NAME_EXISTS: "console.knowledgeBases.errNameTaken",
+	INVALID_INPUT: "console.knowledgeBases.errInvalidConfig",
+};
+
+function createErrorMessage(cause: unknown, t: TranslateFn): string {
+	const message = cause instanceof Error ? cause.message : String(cause);
+	for (const [code, key] of Object.entries(CREATE_ERROR_KEYS)) {
+		if (message.includes(code)) return t(key);
+	}
+	return message;
 }
 
 function KnowledgeBasesScreen() {
@@ -178,7 +191,7 @@ function KnowledgeBasesScreen() {
 		try {
 			await createWith(quick.config);
 		} catch (cause) {
-			setActionError(cause instanceof Error ? cause.message : String(cause));
+			setActionError(createErrorMessage(cause, t));
 		} finally {
 			setBusy(false);
 		}
@@ -203,7 +216,7 @@ function KnowledgeBasesScreen() {
 			}
 			await createWith(config);
 		} catch (cause) {
-			setActionError(cause instanceof Error ? cause.message : String(cause));
+			setActionError(createErrorMessage(cause, t));
 		} finally {
 			setBusy(false);
 		}
@@ -216,7 +229,7 @@ function KnowledgeBasesScreen() {
 			await action();
 			await load();
 		} catch (cause) {
-			setActionError(cause instanceof Error ? cause.message : String(cause));
+			setActionError(createErrorMessage(cause, t));
 		} finally {
 			setRowBusy(null);
 		}

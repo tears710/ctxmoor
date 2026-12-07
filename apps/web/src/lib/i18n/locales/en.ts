@@ -641,6 +641,10 @@ export const en: Dictionary = {
 			description:
 				"Connect six kinds of knowledge bases at once: local folders, DingTalk/Feishu docs, QMind, Bailian and ima. Bodies are encrypted before they are stored, and only the scopes you grant are read.",
 			redetect: "Detect again",
+			errNameTaken:
+				"A knowledge base with this name already exists. Pick another name.",
+			errInvalidConfig:
+				"Knowledge base config is incomplete: check the target folder/space and required fields.",
 			providersTitle: "Choose a knowledge source",
 			providersDescription:
 				"Status comes from real checks on this machine. Unready cards show the next step.",
@@ -842,6 +846,8 @@ export const en: Dictionary = {
 				denied: "Denied",
 				pending: "Pending approval",
 				approved: "Approved",
+				succeeded: "Succeeded",
+				error: "Error",
 			},
 			actorOwner: "Owner",
 			actorSystem: "System",

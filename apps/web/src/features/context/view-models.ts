@@ -72,6 +72,14 @@ export const AUDIT_RESULT_META: Record<
 		labelKey: "console.viewModels.auditResult.approved",
 		tone: "violet",
 	},
+	succeeded: {
+		labelKey: "console.viewModels.auditResult.succeeded",
+		tone: "healthy",
+	},
+	error: {
+		labelKey: "console.viewModels.auditResult.error",
+		tone: "risk",
+	},
 };
 
 const ACTOR_META: Record<string, { label: string; tone: StatusTone }> = {

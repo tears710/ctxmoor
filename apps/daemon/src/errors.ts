@@ -21,6 +21,7 @@ export type DomainErrorCode =
 	| "KEYCHAIN_UNAVAILABLE"
 	| "SOURCE_NOT_FOUND"
 	| "SOURCE_PAUSED"
+	| "SOURCE_NAME_EXISTS"
 	| "SOURCE_SYNC_FAILED"
 	| "CONTENT_KEY_UNAVAILABLE"
 	| "IM_CHANNEL_NOT_FOUND"
@@ -59,10 +60,13 @@ export function toTRPCError(error: unknown): unknown {
 		return error;
 	}
 	if (error instanceof DomainError) {
+		const code: TRPCError["code"] = NOT_FOUND_CODES.has(error.code)
+			? "NOT_FOUND"
+			: error.code === "SOURCE_NAME_EXISTS"
+				? "CONFLICT"
+				: "PRECONDITION_FAILED";
 		return new TRPCError({
-			code: NOT_FOUND_CODES.has(error.code)
-				? "NOT_FOUND"
-				: "PRECONDITION_FAILED",
+			code,
 			message: error.code,
 		});
 	}

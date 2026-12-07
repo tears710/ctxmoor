@@ -67,6 +67,16 @@ const FILTERS = [
 		| "console.audit.filterApproval";
 }>;
 
+function auditActor(
+	t: TranslateFn,
+	snapshot: ContextSnapshot,
+	event: { actor: string; policy: Record<string, unknown> },
+) {
+	return event.policy.action === "owner.bind"
+		? { label: t("console.viewModels.actorOwner"), tone: "violet" as const }
+		: actorLabel(snapshot, event.actor);
+}
+
 function policySummary(policy: Record<string, unknown>): string {
 	return Object.entries(policy)
 		.map(([key, value]) => `${key}: ${String(value)}`)
@@ -247,11 +257,8 @@ function AuditScreen() {
 						<ul className="space-y-1">
 							{filtered.map((event) => {
 								const active = event.id === selected?.id;
-								const actor = actorLabel(snapshot, event.actor);
-								const result = AUDIT_RESULT_META[event.result] ?? {
-									label: event.result,
-									tone: "neutral" as const,
-								};
+								const actor = auditActor(t, snapshot, event);
+								const resultMeta = AUDIT_RESULT_META[event.result];
 								return (
 									<li key={event.id}>
 										<button
@@ -274,8 +281,8 @@ function AuditScreen() {
 											<span className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-[10.5px]">
 												{policySummary(event.policy)}
 											</span>
-											<StatusPill tone={result.tone}>
-												{t(result.labelKey)}
+											<StatusPill tone={resultMeta?.tone ?? "neutral"}>
+												{resultMeta ? t(resultMeta.labelKey) : event.result}
 											</StatusPill>
 										</button>
 									</li>
@@ -302,7 +309,7 @@ function AuditScreen() {
 									{[
 										[t("console.audit.fieldEvent"), selected.id],
 										["Trace", selected.traceId],
-										["Actor", actorLabel(snapshot, selected.actor).label],
+										["Actor", auditActor(t, snapshot, selected).label],
 										[
 											t("console.audit.fieldResult"),
 											auditResultLabel(t, selected.result),
@@ -399,11 +406,8 @@ function AuditScreen() {
 									})}
 								</div>
 								{replay.events.map((event) => {
-									const actor = actorLabel(snapshot, event.actor);
-									const result = AUDIT_RESULT_META[event.result] ?? {
-										label: event.result,
-										tone: "neutral" as const,
-									};
+									const actor = auditActor(t, snapshot, event);
+									const resultMeta = AUDIT_RESULT_META[event.result];
 									return (
 										<div
 											key={event.id}
@@ -418,8 +422,8 @@ function AuditScreen() {
 											<span className="text-muted-foreground min-w-0 flex-1 truncate font-mono">
 												{policySummary(event.policy)}
 											</span>
-											<StatusPill tone={result.tone}>
-												{t(result.labelKey)}
+											<StatusPill tone={resultMeta?.tone ?? "neutral"}>
+												{resultMeta ? t(resultMeta.labelKey) : event.result}
 											</StatusPill>
 										</div>
 									);

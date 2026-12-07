@@ -9,8 +9,8 @@ import {
 	Sparkles,
 	Terminal,
 } from "lucide-react";
+import { fetchDaemonHealth } from "@/features/context/daemon-client";
 import { type TranslationKey, useT } from "@/lib/i18n";
-import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/")({
 	component: HomeComponent,
@@ -47,7 +47,11 @@ const features: Array<{
 
 function HomeComponent() {
 	const t = useT();
-	const healthCheck = useQuery(trpc.healthCheck.queryOptions());
+	const healthCheck = useQuery({
+		queryKey: ["daemon-health"],
+		queryFn: fetchDaemonHealth,
+		refetchInterval: 30_000,
+	});
 
 	return (
 		<div className="mx-auto w-full max-w-6xl px-4 py-10 sm:py-16">

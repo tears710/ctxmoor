@@ -443,7 +443,7 @@ export class SourceService {
 			.where(eq(sourceConnections.name, input.name))
 			.get();
 		if (existing) {
-			throw new DomainError("INVALID_INPUT");
+			throw new DomainError("SOURCE_NAME_EXISTS");
 		}
 		const at = this.now();
 		const row: SourceRow = {

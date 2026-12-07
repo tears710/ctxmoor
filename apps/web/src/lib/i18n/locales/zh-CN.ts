@@ -600,6 +600,8 @@ export const zhCN = {
 			description:
 				"一次性接好六类知识库：本地目录、钉钉/飞书文档、QMind、百炼与 ima。正文仍先加密再入库，只读取你授权的范围。",
 			redetect: "重新检测",
+			errNameTaken: "同名知识库已存在，请换一个名称。",
+			errInvalidConfig: "知识库配置不完整：请检查目标目录/空间与必填项。",
 			providersTitle: "选择知识库来源",
 			providersDescription:
 				"状态来自本机真实检测；未就绪的项会在卡片上给出下一步。",
@@ -790,6 +792,8 @@ export const zhCN = {
 				denied: "拒绝",
 				pending: "待审批",
 				approved: "已批准",
+				succeeded: "已成功",
+				error: "失败",
 			},
 			actorOwner: "所有者",
 			actorSystem: "系统",
