@@ -83,7 +83,7 @@
 - 控制台接线核实：`apps/web/src/routes/context/` 页面均走 `features/context/daemon-client.ts` 的手写 fetch 封装（`trpcRequest`，非 `@trpc/client`），默认数据源是 live 的 `console.snapshot`；mock 仅在显式 `?mock=` 开关下可达。故 design/README.md 的「六主屏已接真实 tRPC」与「M2/M3 待实施」均已过期，本批改为不写死页面数量的表述（`cookie-bridge.tsx` 属他会话在制品，未纳入断言）。
 - design/README.md §6 修正：步骤 3 改「自动化已验证（m1-smoke.json 12 步全 pass、433 checks / 0 fail），真机 H1 未执行」；步骤 4 改「页面与 C0 已落地，C1 Recipe 未开工」；步骤 5 改「已完成，真机 Keychain 属 H1」；步骤 6 保持「待启动」——`dispatch/` 下确实没有对比度或键盘焦点证据。§1 的「全仓 488 测试通过」改为 566。
 - 根 README 修正批次 3 遗留的错误映射断言：`DomainError` 的十个 `*_NOT_FOUND` → `NOT_FOUND`、`SOURCE_NAME_EXISTS` → `CONFLICT`、其余 → `PRECONDITION_FAILED`（`apps/daemon/src/errors.ts:58`）；`ContextError` 另有映射表（`apps/daemon/src/routers/errors.ts:4`）。`apps/docs` 的 `guides/daemon.md` 与 `reference/security.md` 原本已写对，未改，故本批不需要重跑 docs build。
-- **未做（属待裁决）**：`product-backlog.json` 的 `codebase` 字段仍是 `.`——既过期又含公司用户名，改动属身份脱敏，留给「git 历史与公司邮箱」裁决项一并处理。
+- ~~**未做（属待裁决）**：`product-backlog.json` 的 `codebase` 字段仍是 `.`~~ ——已在批次 13 随裁决 3A/4A 改为 `"."`，`architecture-closure.delivery.json` 的两处绝对路径同时改为仓库相对路径。
 - 未验证项：`dispatch/m1-acceptance.json` 是 2026-12-06 快照（`testsPassed: 406`），本批未重写历史证据，只在 S23 的 evidence 里注明数字未随后续批次更新；H1 真机项、键盘焦点与对比度验证仍未执行。
 - 批次 3 遗留的 env 漂移（`.env.schema` 声明 `CTXMOOR_DAEMON_HOST`/`CTXMOOR_DAEMON_DATABASE_PATH` 但 `loadEnv()` 只读 `CTXMOOR_DAEMON_DB_PATH`、host 是常量；`CTXMOOR_CONSOLE_TOKEN` 被解析但无路由消费）**本批未修**：改 env schema 会触发 varlock codegen 并影响他会话，超出本批「文档状态」范围，仍开放。
 
@@ -157,18 +157,34 @@
 - **本批固化为契约的行为（改动前需先立决策）**：脱敏深度按「从 payload 根算层」= 6，深层置 `null` 不抛错；`listActionRequests` 的负 limit 语义是丢最旧行；`getActionRequest` 不区分「无权查看」与「不存在」是刻意的不可区分性，不要把 `NOT_FOUND` 改成 `FORBIDDEN`。
 - 未验证项：无新增未执行验证；本批未改文档站页面，未跑 `apps/docs` build。决策并发（两个调用同时 `decideActionRequest`）未做并发实测，只用顺序二次决策构造 `INVALID_STATE`。
 
-## 待用户裁决（不自动执行）
+### 批次 13（开源就绪：八项裁决落地）
 
-| 项 | 为什么不能自动做 |
-| --- | --- |
-| LICENSE 选择 | 法律后果；首页已写「开源」，选 BUSL/Elastic 需同步改文案 |
-| 首页定位文案 | roadmap 与 product-judgement 指向不同主线，需先定一个 |
-| 移除硬编码个人域名 | `vercel.json` / `tauri.conf.json` 是在跑的生产配置，改了会断线上与桌面更新 |
-| git 历史与公司邮箱 | 涉及职务作品权属，须先确认再在隔离克隆重写 |
-| 云 auth 是否改为可选 | 决定陌生人能否 10 分钟上手，属产品边界决策 |
-| 遥测默认改为显式同意 | 会改变现有线上数据采集口径 |
-| 重新锁定 `bun.lock` 到公共 registry | 冷缓存安装与所有 Docker 构建当前必失败（见批次 4 遗留项）；`bun.lock` 是共享文件，且会改变国内贡献者的下载源 |
-| daemon 是否容器化 | 需放开 `DAEMON_HOST` 常量或加转发 shim，两者都动 spec §4/§11 的 loopback 不变量；容器内也拿不到宿主 Keychain 与文件系统 |
+- 变更文件：`LICENSE`、`NOTICE`、12 个 `package.json` + `apps/web/src-tauri/Cargo.toml` 的 license 字段、根 `README.md`、`apps/docs/.../guides/installation.md`、首页文案（`locales/{zh-CN,en}.ts` 的 landing hunk 与 `routes/index.tsx`）、`apps/web/vercel.mjs`（新增，删除 `apps/web/vercel.json`）、`apps/web/scripts/tauri-build.ts`、`scripts/release-manifest.ts`、`apps/web/.env.schema`、`apps/web/src/lib/{auth-mode,analytics,analytics-consent,analytics-consent.test}.ts`、`components/analytics-consent-banner.tsx`、`routes/{login,__root}.tsx`、`routes/context/route.tsx`、`i18n/index.tsx` 注释、`bun.lock`、`design/` 两处绝对路径。无新依赖。
+- 用户八项裁决全部取 A，逐项落地：
+  1. **A · Apache-2.0**：LICENSE 全文（201 行）+ NOTICE + 所有 workspace 包与 Tauri crate 加 `license` 字段；README 状态块改为指向 LICENSE，不再写「未选许可证」。
+  2. **A · 控制面定位**：README 与 docs 本已一致，只改仍停留在 starter 文案的首页——hero/状态卡/features 重写为注册、最小 pack、可回放证据、逐层授权，CTA 改指控制台与 onboarding；roadmap 记下固定口径。locale 文件的 landing hunk 用 `git apply --cached` 单独暂存，并发会话的其余约 80 行改动保持未暂存、未提交。
+  3. **A · 移除硬编码个人域名**：`vercel.json` 的 rewrites 不能读 env，改为构建期 `vercel.mjs`，端点取 `CTXMOOR_AUTH_ORIGIN`/`CTXMOOR_API_ORIGIN`（回落 `VITE_AUTH_URL`/`VITE_SERVER_URL`），都缺则构建失败；Tauri 更新端点改由 `CTXMOOR_UPDATER_ENDPOINT` 经 `scripts/tauri-build.ts` 注入 `--config`，未设置时仅告警；release manifest 接受 `--base-url` 或 `CTXMOOR_RELEASE_BASE_URL`；登录页 host 提示从硬编码 `auth.example.com` 改为读 `VITE_AUTH_URL`。
+  4. **A · 历史与公司邮箱**：在隔离克隆 `ctx-moor-public`（`git clone --no-hardlinks --single-branch`）内用 `git filter-branch` 统一作者/提交者为 `Tears710 <tears710@users.noreply.github.com>`，并替换树内绝对路径；主仓未重写、未推送。
+  5. **A · 云 auth 可选**：`VITE_CTXMOOR_AUTH_MODE=local` 时 `routes/context/route.tsx` 返回 null session、`/login` 直接重定向进控制台，访问由 daemon owner 绑定把关；安装指南新增「Console without cloud login」，说明 todos/feedback 等云页面在无 server 时不可用。
+  6. **A · 遥测显式同意**：`analytics-consent.ts`（localStorage，storage 抛错或不可用时降级为「未决定」）+ 双语横幅；`initAnalytics` 仅在 granted 后初始化，denied 持久化后不再打扰；6 个单测覆盖默认、往返、未知值、重置、抛错与 null storage。
+  7. **A · 重锁 `bun.lock`**：1067 条 tarball URL 由 `registry.npmmirror.com` 改为 `registry.npmjs.org`，`bun install --frozen-lockfile` 校验「no changes」。
+  8. **A · daemon 不容器化**：沿用既有记录——loopback 不变量与宿主 Keychain/文件系统，容器化需放开 `DAEMON_HOST` 或加 shim，均破坏 spec §4/§11；README 与 spec 已写明，本批无代码改动。
+- 部署前提（未验证，需在部署侧补）：线上 Vercel 项目须先设 `CTXMOOR_AUTH_ORIGIN`/`CTXMOOR_API_ORIGIN`（或保留原 `VITE_*`），否则下次构建按设计失败；桌面发布须设 `CTXMOOR_UPDATER_ENDPOINT`，否则包内无更新端点且构建只告警。
+- 已知瑕疵：local 模式下 `ConsoleUserMenu` 仍显示「未登录」（`apps/web/src/features/context/user-menu.tsx` 属并发会话在制品，本批未动）；个人 token 的写/治理 scope 仍未服务（既有已知限制，未变）。
+- 未验证项：未在真实 Vercel/Tauri 环境触发构建；隔离克隆的重写结果与任何发布动作仍需用户执行；`bun run verify` 888 pass / 0 fail，`bunx biome ci .` 0 error（58 warning / 8 info 为既有基线）。
+
+## 裁决记录（八项均取 A，已落地）
+
+| 项 | 原顾虑 | 裁决与落地 |
+| --- | --- | --- |
+| LICENSE 选择 | 法律后果；首页已写「开源」 | A：Apache-2.0，LICENSE + NOTICE + 各包 license 字段 |
+| 首页定位文案 | roadmap 与 product-judgement 指向不同主线 | A：统一为控制面定位，首页文案重写 |
+| 移除硬编码个人域名 | 会断线上与桌面更新的顾虑 | A：env/构建期注入；部署侧补 env 后照常工作，未设则构建失败而非静默断链 |
+| git 历史与公司邮箱 | 职务作品权属 | A：隔离克隆重写，主仓不动 |
+| 云 auth 是否可选 | 产品边界 | A：`VITE_CTXMOOR_AUTH_MODE=local`，无云登录也能进控制台 |
+| 遥测默认显式同意 | 改变采集口径 | A：默认不发，允许后才初始化 |
+| 重锁 `bun.lock` | 共享文件 + 国内下载源 | A：公共 registry，frozen 校验通过 |
+| daemon 容器化 | 破坏 loopback 不变量 | A：不容器化，文档已写明理由 |
 
 ## 每批交付要求
 
