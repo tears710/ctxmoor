@@ -3,8 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
 	ArrowRight,
-	CreditCard,
 	Database,
+	Gavel,
 	ShieldCheck,
 	Sparkles,
 	Terminal,
@@ -17,10 +17,10 @@ export const Route = createFileRoute("/")({
 });
 
 const stack = [
-	{ label: "Better Auth", tone: "bg-indigo-400" },
-	{ label: "tRPC", tone: "bg-cyan-400" },
-	{ label: "Drizzle", tone: "bg-emerald-400" },
-	{ label: "Polar", tone: "bg-violet-400" },
+	{ label: "Local daemon", tone: "bg-indigo-400" },
+	{ label: "MCP gateway", tone: "bg-cyan-400" },
+	{ label: "SQLite · Postgres", tone: "bg-emerald-400" },
+	{ label: "Tauri", tone: "bg-violet-400" },
 ];
 
 const features: Array<{
@@ -39,7 +39,7 @@ const features: Array<{
 		descriptionKey: "landing.features.aiDescription",
 	},
 	{
-		icon: CreditCard,
+		icon: Gavel,
 		titleKey: "landing.features.billingTitle",
 		descriptionKey: "landing.features.billingDescription",
 	},
@@ -79,13 +79,13 @@ function HomeComponent() {
 					</div>
 
 					<div className="flex flex-wrap items-center gap-3">
-						<Link to="/dashboard">
+						<Link to="/context">
 							<Button size="lg" className="group">
 								{t("landing.openDashboard")}
 								<ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
 							</Button>
 						</Link>
-						<Link to="/ai">
+						<Link to="/context/onboarding">
 							<Button size="lg" variant="outline">
 								<Sparkles />
 								{t("landing.tryAiChat")}
@@ -143,7 +143,7 @@ function HomeComponent() {
 								ok
 							/>
 							<StatusRow
-								icon={CreditCard}
+								icon={Gavel}
 								label={t("landing.billing")}
 								value={t("landing.billingValue")}
 								ok
@@ -164,9 +164,8 @@ function HomeComponent() {
 								<span className="text-cyan-400">➜</span> bun run dev
 							</p>
 							<p className="text-foreground/80">
-								auth:3003 <span className="text-muted-foreground">·</span>{" "}
-								web:3001 <span className="text-muted-foreground">·</span>{" "}
-								api:3000
+								daemon:8787 <span className="text-muted-foreground">·</span>{" "}
+								web:3001
 							</p>
 							<p className="text-emerald-400">ready in 412ms</p>
 						</div>
