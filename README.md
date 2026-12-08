@@ -66,7 +66,9 @@ data plane. There is currently no sync between them.
 - macOS for the credential broker and the browser cookie bridge — both use the
   macOS Keychain. Everything else runs on Linux.
 - A Postgres database and a Better Auth instance if you want to sign in to the
-  console. The daemon itself does not need them to start.
+  console. The daemon itself does not need them to start. Set
+  `VITE_CTXMOOR_AUTH_MODE=local` to run the console without cloud login; access
+  is then gated by the daemon owner binding alone.
 - Rust 1.92+ and Xcode command line tools only for the Tauri desktop build.
 
 ## Quickstart

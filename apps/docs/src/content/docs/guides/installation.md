@@ -116,6 +116,14 @@ the daemon, so the browser talks to a single origin.
 The daemon needs `CTXMOOR_DAEMON_AUTH_URL` pointing at your auth instance. It
 falls back to `VITE_AUTH_URL`, then to `http://127.0.0.1:3003`.
 
+### Console without cloud login
+
+Set `VITE_CTXMOOR_AUTH_MODE=local` to run the console with no auth service. The
+`/context` route skips the Better Auth session and is gated only by the daemon
+owner binding; `/login` redirects straight into the console. `VITE_SERVER_URL` is
+still compiled in for the cloud-only pages (todos, feedback), which fail without
+a server — the console itself does not use them.
+
 On first run, paste the confirmation code the daemon printed into the console to
 bind this machine.
 

@@ -49,6 +49,7 @@ import {
 } from "@/features/context/preferences";
 import { ConsoleUserMenu, initialsOf } from "@/features/context/user-menu";
 import { authClient } from "@/lib/auth-client";
+import { isLocalAuthMode } from "@/lib/auth-mode";
 import { useT } from "@/lib/i18n";
 import "@/styles/context-shell.css";
 
@@ -83,6 +84,7 @@ async function loadSession(): Promise<SessionData> {
 
 export const Route = createFileRoute("/context")({
 	beforeLoad: async ({ location }) => {
+		if (isLocalAuthMode) return { session: null };
 		const sessionData = await loadSession();
 		if (!sessionData) {
 			throw redirect({
