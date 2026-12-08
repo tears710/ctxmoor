@@ -13,9 +13,11 @@ It does not run your agents, train models, or replace your editor. It owns the
 authorization and evidence layer underneath them.
 
 > **Status: pre-release.** The local daemon and console are implemented and
-> covered by an automated gate (506 tests). There is no release artifact, no
-> chosen license yet, and several capabilities are macOS-only. Read
+> covered by an automated gate (`bun run verify`). There is no release artifact
+> yet, and several capabilities are macOS-only. Read
 > [Known limitations](#known-limitations) before relying on it.
+>
+> Licensed under [Apache-2.0](./LICENSE).
 
 ## What it does
 
