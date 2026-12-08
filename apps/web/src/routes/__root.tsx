@@ -10,6 +10,7 @@ import {
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { useEffect, useRef } from "react";
 
+import { AnalyticsConsentBanner } from "@/components/analytics-consent-banner";
 import { AppUpdater } from "@/components/app-updater";
 import { FeedbackOutboxFlusher } from "@/components/feedback-outbox-flusher";
 import Header from "@/components/header";
@@ -117,6 +118,7 @@ function RootComponent() {
 					</main>
 				</div>
 				<Toaster richColors />
+				<AnalyticsConsentBanner />
 				<AppUpdater />
 				<FeedbackOutboxFlusher />
 			</ThemeProvider>
