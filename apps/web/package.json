@@ -12,7 +12,7 @@
 		"check-types": "vite build && tsc --noEmit",
 		"tauri": "tauri",
 		"desktop:dev": "tauri dev",
-		"desktop:build": "tauri build",
+		"desktop:build": "bun run scripts/tauri-build.ts",
 		"env:generate": "varlock codegen"
 	},
 	"dependencies": {

@@ -4,8 +4,8 @@
   "status": "current",
   "command": "deliver",
   "type": "architecture",
-  "input": "./.archify/architecture-ctxmoor-capability-loop-20261205-151643/candidate.json",
-  "output": "./design/ow-context-platform/architecture-closure.html",
+  "input": ".archify/architecture-ctxmoor-capability-loop-20261205-151643/candidate.json",
+  "output": "design/ow-context-platform/architecture-closure.html",
   "specification": {
     "sha256": "aae56e289afa8c2433865b5ed943505e5d03bd27ea04f4824afd14d93cdac268",
     "bytes": 7966

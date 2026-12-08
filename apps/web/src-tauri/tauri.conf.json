@@ -25,7 +25,10 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg"],
+    "targets": [
+      "app",
+      "dmg"
+    ],
     "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
@@ -40,8 +43,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhGMkM0MDM5Nzc0QjcyREQKUldUZGNrdDNPVUFzajQ3ZEEwQm5PaE5WUnY3Z1RkaE9rb1B0UnA3RDRMRjBndnlaUHFOTzRibUsK",
-      "endpoints": ["https://dl.example.com/ctxmoor/latest.json"]
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhGMkM0MDM5Nzc0QjcyREQKUldUZGNrdDNPVUFzajQ3ZEEwQm5PaE5WUnY3Z1RkaE9rb1B0UnA3RDRMRjBndnlaUHFOTzRibUsK"
     }
   }
 }

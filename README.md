@@ -170,6 +170,22 @@ Personal tokens currently expose a **read-only subset**; write and govern scopes
 are stored on the token but not yet served. Agent keys use the full lease-based
 surface.
 
+## Deployment
+
+The repository carries no production hostnames.
+
+- **Console (Vercel)**: `apps/web/vercel.mjs` builds the rewrites from
+  `CTXMOOR_AUTH_ORIGIN` and `CTXMOOR_API_ORIGIN` (falling back to `VITE_AUTH_URL`
+  and `VITE_SERVER_URL`). The build fails if neither is set, rather than shipping
+  rewrites that point nowhere.
+- **Desktop (Tauri)**: `bun run desktop:build` injects the updater endpoint from
+  `CTXMOOR_UPDATER_ENDPOINT`. Without it the bundle ships with no update endpoint
+  and the build logs a warning.
+- **Release manifest**: `scripts/release-manifest.ts` takes `--base-url` or
+  `CTXMOOR_RELEASE_BASE_URL`.
+- **Analytics**: PostHog is off until the visitor allows it in the consent
+  banner. Without a token the banner never appears and nothing is sent.
+
 ## Verification
 
 ```bash

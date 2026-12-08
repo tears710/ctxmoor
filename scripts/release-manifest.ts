@@ -41,10 +41,14 @@ if (version !== PRODUCT_VERSION) {
 	);
 }
 
-const baseUrl = (option("base-url") ?? "https://dl.example.com/ctxmoor").replace(
-	/\/$/,
-	"",
-);
+const baseUrl = (
+	option("base-url") ?? process.env.CTXMOOR_RELEASE_BASE_URL
+)?.replace(/\/$/, "");
+if (!baseUrl) {
+	throw new Error(
+		"Pass --base-url or set CTXMOOR_RELEASE_BASE_URL, e.g. https://dl.example.com/ctxmoor.",
+	);
+}
 const notes = option("notes") ?? "";
 
 type Artifact = { platform: string; path: string };
