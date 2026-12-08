@@ -32,6 +32,7 @@
 | 9 | 兜底项：给 `agent-service` 补单元测试（Agent Key 生成/哈希/Bearer 解析/连接片段，此前零直接断言） | ✅ 已提交 | `cdaed73`；verify 659 pass / 0 fail（5593 expect，57 文件）；biome ci 0 error / 391 文件（58 warning、8 info） |
 | 10 | 兜底项：给 `grant-service` 补单元测试（授权门禁：scope 天花板/收窄/工具授权/吊销/矩阵/diff，此前只被当构造 helper 用） | ✅ 已提交 | `bc0e45d`；verify 734 pass / 0 fail（5797 expect，58 文件）；biome ci 0 error / 392 文件（58 warning、8 info） |
 | 11 | 兜底项：给 `services/ids.ts` 补单元测试（ULID 生成器，全仓零直接断言；附带三套 id 生成器与 `idSchema` 的一致性核对） | ✅ 已提交 | `51c2e15`；verify 766 pass / 0 fail（6124 expect，59 文件）；biome ci 0 error / 393 文件（58 warning、8 info） |
+| 12 | 兜底项：给 `services/action-service.ts` 补单元测试（风险分级、payload 递归脱敏、决策状态机与 DTO 投影） | ✅ 已提交 | `422c3bf`；verify 882 pass / 0 fail（6363 expect，60 文件）；biome ci 0 error / 394 文件（58 warning、8 info） |
 
 ## 批次遗留项
 
@@ -146,6 +147,15 @@
   - **`newUlid` 没有同样的守卫**：实测 `newUlid(1.5)` 产出 `000000000undefined…`、`newUlid(-1)` 产出 10 段 `undefined` 拼接，均超 `idSchema` 的 64 字符上限。scanner 只无参调用（`scanner/service.ts:197`），故同样不可达。
   - `idSchema` 的 ULID 段字符类 `[0-9A-HJKMNP-TV-Za-z]+` 允许小写，故并不强制 Crockford；`createId` 的 base36 小写后缀正是靠这一点通过校验。
 - 未验证项：无新增未执行验证；本批未改文档站页面，未跑 `apps/docs` build。对 NaN / Infinity / 非整数输入只断言「不是合法的 26 字符 ULID」，不把垃圾输出固化为期望值。三套生成器的并发唯一性未做并发实测，只用同进程连续抽样与跨进程对照。
+
+### 批次 12（action-service 补测）
+
+- 变更文件：新增 `apps/daemon/test/action-service.test.ts`（116 个用例，9 个 describe），台账本身。无源码、接口、Schema 变化，无新依赖；不建库、不碰并发会话在改的 `source-service.ts`、`knowledge-*.ts`、`local-discovery.ts`、`routers/*`。
+- **交付链路异常（如实记录）**：该文件由 04:25 的自动化跑在提交批次 11 之后写成，随后 04:54–07:48 的 7 次 cron 全部在 ~11s 内失败（`execution-failure/unknown`），任务在 08:00 到期。根因是任务绑定的 `qwencloud-cn` 自定义模型命中 provider 侧 `429 Your token-plan quota has been exhausted`（同机 07:15 的日报任务同因失败），不是代码问题。本批由人工接手：先独立跑该文件（116 pass），再跑全仓门禁与 biome，然后按显式路径提交。
+- 选它的理由：台账 1–11 已提交，主流程里唯一还有执行权却零直接断言的 service 就是 `action-service.ts`——它横在 `file.write` / `webhook.post` 前面做风险分级与审批。此前只有 `action-executor` 相关测试经它间接行事，`classifyRequest`、脱敏深度、非法状态迁移都没有直接用例。
+- 覆盖要点：`resolveActionFacts` 仅对有副作用的类型判风险、只升不降；`classifyRequest` 的 g1/g2/g3 边界与未知类型兜底；`createActionRequest` 的对象键与值都在第 6 层内脱敏、第 7 层起整支置 `null` 而非泄漏、脱敏不影响风险判定；持久化（id 前缀、状态初值、时间戳、agent 隔离）；`listActionRequests` 默认上限 100、负 limit 丢最旧而非报错、先过滤后截断；`decideActionRequest` 状态机（重复决策 `INVALID_STATE`、未知 id `NOT_FOUND`、服务层允许空 `decidedBy`）；`getActionRequest` 对他人请求与不存在一视同仁、各状态可读、只读、返回已脱敏 payload；`toActionDto` 恰好 13 个字段、不暴露 `updatedAt` 与原始 JSON、畸形 payload/receipt 退化为 `{}`。
+- **本批固化为契约的行为（改动前需先立决策）**：脱敏深度按「从 payload 根算层」= 6，深层置 `null` 不抛错；`listActionRequests` 的负 limit 语义是丢最旧行；`getActionRequest` 不区分「无权查看」与「不存在」是刻意的不可区分性，不要把 `NOT_FOUND` 改成 `FORBIDDEN`。
+- 未验证项：无新增未执行验证；本批未改文档站页面，未跑 `apps/docs` build。决策并发（两个调用同时 `decideActionRequest`）未做并发实测，只用顺序二次决策构造 `INVALID_STATE`。
 
 ## 待用户裁决（不自动执行）
 
