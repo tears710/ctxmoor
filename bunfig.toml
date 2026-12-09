@@ -1,1 +1,6 @@
 env = false
+
+# Vite resolves peer imports of hoisted packages (react, react-dom) from the
+# repository root; bun's isolated layout leaves them only in each workspace.
+[install]
+linker = "hoisted"
