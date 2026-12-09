@@ -17,6 +17,11 @@ authorization and evidence layer underneath them.
 > yet, and several capabilities are macOS-only. Read
 > [Known limitations](#known-limitations) before relying on it.
 >
+> **Under active development.** Interfaces, schemas and CLI surfaces can change
+> without notice. If you share the same need, you are welcome to join in — open
+> an issue to discuss the direction before sending large changes.
+> 项目仍在进行中，欢迎有共同需求的同学一起共创：先开 issue 聊聊方向，再动手改代码。
+>
 > Licensed under [Apache-2.0](./LICENSE).
 
 ## What it does
