@@ -55,22 +55,23 @@ describe("knowledge base auto discovery", () => {
 		try {
 			const vault = join(home, "Notes");
 			mkdirSync(vault);
-			const configDir = join(
-				home,
-				"Library",
-				"Application Support",
-				"obsidian",
-			);
-			mkdirSync(configDir, { recursive: true });
-			writeFileSync(
-				join(configDir, "obsidian.json"),
-				JSON.stringify({
-					vaults: {
-						v1: { path: vault },
-						v2: { path: join(home, "missing") },
-					},
-				}),
-			);
+			// The discovery service picks the config directory per platform, so
+			// seed every location the test might run on.
+			for (const configDir of [
+				join(home, "Library", "Application Support", "obsidian"),
+				join(home, ".config", "obsidian"),
+			]) {
+				mkdirSync(configDir, { recursive: true });
+				writeFileSync(
+					join(configDir, "obsidian.json"),
+					JSON.stringify({
+						vaults: {
+							v1: { path: vault },
+							v2: { path: join(home, "missing") },
+						},
+					}),
+				);
+			}
 
 			h.db
 				.insert(memoryClaims)
