@@ -1,5 +1,7 @@
 # ctxmoor
 
+**English** · [简体中文](./README.zh-CN.md)
+
 A local-first context and capability control plane for AI agents.
 
 You already run agents — Claude Code, Codex, Qoder, Cursor. Each one keeps its own
@@ -20,7 +22,6 @@ authorization and evidence layer underneath them.
 > **Under active development.** Interfaces, schemas and CLI surfaces can change
 > without notice. If you share the same need, you are welcome to join in — open
 > an issue to discuss the direction before sending large changes.
-> 项目仍在进行中，欢迎有共同需求的同学一起共创：先开 issue 聊聊方向，再动手改代码。
 >
 > Licensed under [Apache-2.0](./LICENSE).
 
@@ -321,18 +322,17 @@ Report vulnerabilities privately — see [SECURITY.md](./SECURITY.md).
 
 ## Known limitations
 
-| Area              | Limitation                                                                                                                                               |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Platform          | Credential broker and cookie bridge are macOS-only; the `file` secret backend is test-only                                                               |
-| Desktop           | Tauri builds are unsigned and un-notarized; macOS `app`/`dmg` targets only                                                                               |
-| Cloud             | No daemon↔cloud sync. The cloud provides auth, billing and an AI proxy only                                                                              |
-| Knowledge sources | Obsidian and ima are self-contained; DingTalk, Feishu, QMind and Bailian need their own CLI or API key                                                   |
-| Actions           | Three adapters (`file.write`, `webhook.post`, `email.send`); `email.send` needs an external mail bridge                                                  |
-| Sharing           | Export packages are preview-only; `exports.share` records an audit entry but does not deliver                                                            |
-| Personal tokens   | MCP write/govern scopes are not served yet                                                                                                               |
-| Tests             | No browser or end-to-end tests; the console UI has no component tests                                                                                    |
-| Distribution      | The daemon is not published as a package and is not containerised; Compose covers Postgres, auth and the console                                         |
-| Dependencies      | `bun.lock` pins a China-mirror tarball that now 404s (`@polar-sh/adapter-utils@1.1.1`); cold-cache installs and Docker builds fail until it is re-locked |
+| Area              | Limitation                                                                                                       |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Platform          | Credential broker and cookie bridge are macOS-only; the `file` secret backend is test-only                       |
+| Desktop           | Tauri builds are unsigned and un-notarized; macOS `app`/`dmg` targets only                                       |
+| Cloud             | No daemon↔cloud sync. The cloud provides auth, billing and an AI proxy only                                      |
+| Knowledge sources | Obsidian and ima are self-contained; DingTalk, Feishu, QMind and Bailian need their own CLI or API key           |
+| Actions           | Three adapters (`file.write`, `webhook.post`, `email.send`); `email.send` needs an external mail bridge          |
+| Sharing           | Export packages are preview-only; `exports.share` records an audit entry but does not deliver                    |
+| Personal tokens   | MCP write/govern scopes are not served yet                                                                       |
+| Tests             | No browser or end-to-end tests; the console UI has no component tests                                            |
+| Distribution      | The daemon is not published as a package and is not containerised; Compose covers Postgres, auth and the console |
 
 ## Contributing
 
