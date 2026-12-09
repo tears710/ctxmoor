@@ -2,10 +2,7 @@ import type { Dirent } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, extname, join } from "node:path";
-import {
-	DEFAULT_EXTENSIONS,
-	isSensitiveBasename,
-} from "./source-service";
+import { DEFAULT_EXTENSIONS, isSensitiveBasename } from "./source-service";
 
 /**
  * Read-only metadata scan of the usual local export folders. Files are never
@@ -228,7 +225,11 @@ async function walk(
 
 export async function discoverLocalTree(): Promise<LocalDiscovery> {
 	const home = homedir();
-	const roots = [join(home, "Desktop"), join(home, "Documents"), join(home, "Downloads")];
+	const roots = [
+		join(home, "Desktop"),
+		join(home, "Documents"),
+		join(home, "Downloads"),
+	];
 	const counter: Counter = {
 		entries: 0,
 		files: 0,
