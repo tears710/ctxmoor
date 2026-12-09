@@ -24,6 +24,17 @@ authorization and evidence layer underneath them.
 >
 > Licensed under [Apache-2.0](./LICENSE).
 
+## Demo
+
+An 80-second walkthrough of the console: scan the machine, ingest sources, compile
+a task pack, review a pending G3 action, and replay the audit trail.
+
+[![Watch the demo](./assets/screenshots/overview.png)](./assets/demo/demo.mp4)
+
+The video is committed at [`assets/demo/demo.mp4`](./assets/demo/demo.mp4)
+(1280×720, 1.2 MB, no audio). Screenshots and video come from a throwaway demo
+database seeded by a read-only scan; no document bodies are shown.
+
 ## What it does
 
 The product loop, end to end:
@@ -42,6 +53,81 @@ The product loop, end to end:
    the agent's own claims.
 7. **Revoke / delete** — revocation takes effect on the next call. Deletion removes
    raw and derived content while keeping a non-content audit explanation.
+
+## Screenshots
+
+Every capability below is a real screen from the demo dataset.
+
+**Get started**
+
+| Overview                                                                                                | Onboarding                                                                                                           |
+| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| ![Today: agents, active packs, pending approvals and runtime leases](./assets/screenshots/overview.png) | ![Four-step activation: scan, confirm scopes, compile a pack, connect an agent](./assets/screenshots/onboarding.png) |
+
+**Ingest**
+
+| Sources                                                                                                         | Knowledge bases                                                                                                            |
+| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| ![Auto-discovered sources with a read-only scan and encrypted sync](./assets/screenshots/knowledge-sources.png) | ![Six knowledge-base providers: Obsidian, DingTalk, Feishu, QMind, Bailian, ima](./assets/screenshots/knowledge-bases.png) |
+| ![Lazy home-directory tree with per-folder opt-in](./assets/screenshots/local-files.png)                        | ![IM bridge reusing local DingTalk, Feishu and WeChat sessions](./assets/screenshots/im.png)                               |
+
+**Inventory and agents**
+
+| Skills and MCP                                                                                  | Capability registry                                                                                        |
+| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| ![What each local agent actually has installed, read-only](./assets/screenshots/skills-mcp.png) | ![Grant matrix: allow, read-only, draft or deny per agent and tool](./assets/screenshots/capabilities.png) |
+| ![Per-agent keys, leases and recent calls](./assets/screenshots/agents.png)                     | ![Evidence-backed entity graph with deterministic relations](./assets/screenshots/ontology.png)            |
+| ![Identity merge candidates across sources, review-only](./assets/screenshots/identity.png)     | ![Pack quality: coverage, conflict, failure and cost](./assets/screenshots/quality.png)                    |
+
+**Authorization**
+
+| Context packs                                                                                  | Twins                                                                                                |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| ![Task-scoped minimum context with a token budget and preview](./assets/screenshots/packs.png) | ![A twin applies one pack with a narrower scope and its own persona](./assets/screenshots/twins.png) |
+| ![Approval center: G1 auto, G2 tagged, G3 human approval](./assets/screenshots/governance.png) | ![Remote access through a user-supplied tunnel and scoped token](./assets/screenshots/remote.png)    |
+
+**Evidence**
+
+| Audit replay                                                                              | Redacted export                                                                                       |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| ![Every allow and deny with the full authorization chain](./assets/screenshots/audit.png) | ![Export packages contain paths, hashes and versions, never bodies](./assets/screenshots/exports.png) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+	subgraph machine["Your machine — loopback only"]
+		direction TB
+		console["Console<br/>React + TanStack Router<br/>browser or Tauri"]
+		daemon["ctxmoor daemon<br/>Bun + Hono · 127.0.0.1:8787"]
+		trpc["tRPC control plane<br/>/trpc and same-origin proxy"]
+		gateway["MCP gateway<br/>/mcp · Streamable HTTP"]
+		broker["Credential broker<br/>Keychain locators, never plaintext"]
+		adapters["Source and knowledge adapters<br/>local tree · Obsidian · ima<br/>DingTalk · Feishu · QMind · Bailian<br/>agent session logs"]
+		db[("SQLite<br/>owner binding · encrypted content<br/>versions · leases · audit")]
+		daemon --- trpc
+		daemon --- gateway
+		daemon --- broker
+		daemon --- adapters
+		daemon --- db
+	end
+
+	subgraph cloud["Optional cloud services"]
+		auth["Better Auth<br/>human sessions"]
+		api["Cloud API<br/>AI proxy · version endpoint"]
+	end
+
+	agents["AI agents<br/>Claude Code · Codex · Qoder"] -->|"Bearer agent key"| gateway
+	console -->|"tRPC"| trpc
+	console -.->|"sign-in"| auth
+	daemon -.->|"verify session"| auth
+	console -.->|"rewrites"| api
+```
+
+The daemon is the only component that touches your files, the Keychain and the
+local database. It binds loopback and owns a separate SQLite database; the cloud
+is optional and holds no context data. Agents reach it through the MCP gateway
+with an agent key, never through the console's tRPC surface.
 
 ## Repository layout
 
@@ -256,6 +342,4 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) and
 
 ## License
 
-**Not yet chosen.** Until a license file is added, all rights are reserved and
-the code is not licensed for reuse. Do not treat this repository as open source
-yet.
+[Apache-2.0](./LICENSE).
